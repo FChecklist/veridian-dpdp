@@ -1,4 +1,4 @@
-// "My data": what we hold about the signed-in person, a way to ask for a copy, a correction or erasure, and a place to name a nominee
+// "My data": what we hold about the signed-in person, a way to ask for a copy, a correction or deletion, and a place to name a nominee
 // (DPDP Act sections 11, 12 and 14). Backed by drizzle/0752. Short, plain words; every control has an accessible name.
 import { useCallback, useEffect, useState } from "react"
 import type { DpdpClient } from "../lib/client"
@@ -7,7 +7,7 @@ import type { MyDataPayload, RightKind } from "../lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-const KIND_LABEL: Record<RightKind, string> = { access: "A copy of my data", correction: "Correct my data", erasure: "Erase my data" }
+const KIND_LABEL: Record<RightKind, string> = { access: "A copy of my data", correction: "Correct my data", erasure: "Delete my data" }
 
 export function MyData({ client, onClose }: { client: DpdpClient; onClose: () => void }) {
   const [data, setData] = useState<MyDataPayload | null>(null)

@@ -14,7 +14,7 @@ import { GuidedError } from "@/components/GuidedError"
 // bottom-right so it never collides with BillingPanel's own pill
 // (bottom-left, one org's own billing).
 function formatRupees(paise: number | null): string {
-  return paise == null ? "--" : `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return paise == null ? "--" : `₹${(paise / 100).toLocaleString("en-IN")}`
 }
 
 export function OwnerPaymentAdmin({ client }: { client: DpdpClient }) {

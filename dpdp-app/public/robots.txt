@@ -35,4 +35,4 @@ Disallow: /copy/
 Disallow: /ai/
 Disallow: /api/
 
-Sitemap: https://veridian-aios.com/sitemap.xml
+Sitemap: https://dpdp.veridian-aios.com/sitemap.xml

@@ -24,6 +24,8 @@
 // canonical, X-Robots-Tag noindex, absent from the sitemap and llms*.txt,
 // linked from nowhere -- but NOT a private prefix (no robots Disallow, so a
 // crawler that finds it can still read the noindex).
+import { HOME_COPY } from "./home-copy.mjs"
+import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
 import { companyFooterParts, loadFacts, pageTitle, subjectTopicsClause } from "./facts.mjs"
 
 import { LEGACY_APP_ORIGIN, PUBLIC_ORIGIN, SITE_ORIGIN } from "./site-origin.mjs"
@@ -133,17 +135,12 @@ export const PWA = {
 }
 FACT_COPY.push('rel="manifest" href="/manifest.webmanifest"', 'name="theme-color" content="#3B3FB6"')
 
-/** The shared family block in every public footer (owner order 2026-10-18): the Rs 1 payment test and the links to the other things we make. ONE function writes it, so the
- * generated pages, the three landings (between BEGIN/END markers) and the eight hand-kept legal pages (inserted with the same text) are byte-identical; src/lib/company-footer.test.ts
- * and scripts/check-public-surface.mjs pin that. It sits in the footer after the legal links and before the company ownership line, which stays the last line. */
-export const PAYTEST_URL = "https://itservices-rajat-agarwal.pages.dev/paytest/?from=DPD"
+/** The shared family block in every public footer (owner order 2026-10-18, trimmed 2026-12-02 for 0.2.2): the payments line and the links to the other things made by the same
+ * seller. ONE function writes it, so the generated pages, the three landings (between BEGIN/END markers) and the eight hand-kept legal pages (inserted with the same text) are
+ * byte-identical; src/lib/company-footer.test.ts and scripts/check-public-surface.mjs pin that. It sits in the footer after the legal links and before the version line and the
+ * company ownership line, which stays the last line.
+ * 0.2.2 (owner order, 2 Dec 2026): the public "Test a payment (₹1)" link is gone from every footer, and so are the links to the retired game sites (old pages.dev addresses). */
 export const FAMILY_LINKS = [
-  ["All games", "https://corporate-games.pages.dev"],
-  ["Tambola", "https://corporate-tambola.pages.dev"],
-  ["Bingo", "https://corporate-bingo.pages.dev"],
-  ["Tic Tac Toe", "https://corporate-tic-tac-toe.pages.dev"],
-  ["Snakes and Ladders", "https://corporate-snakes-and-ladders.pages.dev"],
-  ["Luck by Chance", "https://corporate-luck-by-chance.pages.dev"],
   ["Startup Coach", "https://rajat-agarwal-startup-coach.pages.dev"],
   ["IT Services by Rajat Agarwal", "https://itservices-rajat-agarwal.pages.dev"],
 ]
@@ -151,8 +148,7 @@ export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,
   `  <p class="uf-text">Safe online payment through Razorpay.</p>`,
-  `  <p class="uf-pay"><a class="uf-pay-link" href="${PAYTEST_URL}" rel="noopener">Test a payment (Rs 1)</a></p>`,
-  `  <p class="uf-title">More from us</p>`,
+  `  <p class="uf-title">More from the same maker</p>`,
   `  <ul class="uf-links">`,
   ...FAMILY_LINKS.map(([label, href]) => `    <li><a href="${href}" rel="noopener">${label}</a></li>`),
   `  </ul>`,
@@ -161,6 +157,18 @@ export const FAMILY_BLOCK_LINES = [
 /** The block as one string (no indentation); callers indent it to the page. */
 export const FAMILY_BLOCK = FAMILY_BLOCK_LINES.join("\n")
 FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
+
+/** The site version printed in every footer ("Version 0.2.3"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
+ * and forgets the others fails. */
+export const SITE_VERSION = "0.2.3"
+export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
+FACT_COPY.push(VERSION_LINE)
+
+/** The Devanagari mark (owner rulings 27 Nov and 2 Dec 2026): the first child of <body> on every page, top centre, small and quiet, aria-hidden, no link, no tooltip. check-two-doors.mjs has one narrow exception for exactly this element. One string, written by
+ * the generator, inserted by hand into the other pages, and pinned on every deployed page by src/lib/release-0-2-2.test.ts. */
+/** The Devanagari number 139 (U+0967 U+0969 U+096F), the one decorative mark. Never written as a Latin "139" beside it. */
+export const MARK_139_TEXT = "१३९"
+export const MARK_139 = `<div class="mark139" lang="hi" aria-hidden="true" style="position:fixed;top:0;left:50%;transform:translateX(-50%);font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;letter-spacing:0;opacity:.55;z-index:1;pointer-events:none;user-select:none">${MARK_139_TEXT}</div>`
 
 /** The ownership line at the end of every public footer (coordinator, 2026-10-02), from facts.company. */
 const COMPANY_FOOTER = companyFooterParts(FACTS)
@@ -255,28 +263,23 @@ export const PUBLIC_PAGES = [
     path: "/",
     source: "index.html",
     title: pageTitle(FACTS, "/"),
-    h1: "Compliance that outlasts the person who set it up.",
+    h1: HOME_COPY.h1,
     jsonLd: ["Organization", "WebSite", "SoftwareApplication"],
     mustContain: [
       "VERy INDIAN",
       // The three points, numbered 1-3 (owner, 2026-10-01): exactly the facts file's list.
       ...FACTS.three_things,
-      // The tagline band and the questions section (owner, 2026-11-02).
-      "What is the data?",
-      "Where is it?",
-      "With whom is it?",
-      "VERIDIAN is an independent, third-party system.",
-      "You never know when you will need it.",
-      "Not data-cleaning software. Your data stays where it is.",
-      "All your questions",
-      // Exactly two ways in (owner, 2026-10-01), worded as the redesigned home page words them (owner, 2026-10-02).
-      "CA · CS · Legal · Audit firm",
-      "Doing it for my clients →",
-      "Company · School · NGO",
-      "Doing it for ourselves →",
-      'href="/dpdp-firm/"',
-      'href="/dpdp-institution/"',
-      "Already have an account? Sign in",
+      // The firm-first home page (owner order, 24 Nov 2026): its copy lives in src/lib/home-copy.mjs and index.html is generated from it.
+      HOME_COPY.lead,
+      HOME_COPY.lead2,
+      ...HOME_COPY.words.map((w) => w.meaning),
+      HOME_COPY.weekly.title,
+      HOME_COPY.stepsTitle,
+      HOME_COPY.cta.label,
+      `href="${HOME_COPY.cta.href}"`,
+      'href="/terms/"',
+      HOME_COPY.accountantLine,
+      "Already a Partner or a client? Sign in",
       FACTS.brand.share_ask,
       ...FACT_COPY,
     ],
@@ -290,7 +293,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For CA, CS, audit and legal firms",
       "Give each client a set of controls. Chase the answers by email. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. Rs 99 for your first 3 months (up to 10 clients), then Rs 999 a month with 10 clients included and Rs 50 for each further client, or half price by the year (effectively about Rs 499 a month, under Rs 50 per client per month for 10 clients).",
+      "Start free and build your list. ₹99 for your first 3 months (up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
       "Add each client",
       "Every client has its own file",
       "Checks and sign-off",
@@ -310,9 +313,9 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For companies, institutions, schools and NGOs",
       "Get a set of controls. Give each control to a person. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. Rs 99 for your first 3 months, then Rs 999 a month, or Rs 5,994 a year (half price, effectively about Rs 499 a month).",
+      "Start free and build your list. ₹99 for your first 3 months, then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
       "Open your organisation",
-      "Parents' consent, on a link",
+      "Parents' consent, on one page",
       "Start with what you hold",
       'href="/app/?edition=institution"',
       ...LANDING_COPY,
@@ -436,8 +439,15 @@ if (FACTS.proof.enabled) PUBLIC_PAGES.push(PROOF_PAGE)
  * sitemap or llms*.txt, linked from nowhere. Not a private prefix. */
 export const HIDDEN_PAGES = FACTS.proof.enabled ? [] : [{ prefix: PROOF_PAGE.path, source: PROOF_PAGE.source }]
 
-/** Every URL the sitemap lists: the public pages, then the legal pages. */
-export const SITEMAP_PAGES = [...PUBLIC_PAGES, ...LEGAL_PAGES]
+/** The pages listed to crawlers (sitemap, llms files, crawler-access list). The organisation-direct page is built but left out while the switch
+ * (src/lib/org-direct.mjs) is off; it is redirected to /partner/ then. Switch on: it is listed again. */
+export function listedPages(enabled = ORG_DIRECT_ENABLED) {
+  return PUBLIC_PAGES.filter((p) => enabled || p.path !== "/dpdp-institution/")
+}
+export const LISTED_PAGES = listedPages()
+
+/** Every URL the sitemap lists: the listed public pages, then the legal pages. */
+export const SITEMAP_PAGES = [...LISTED_PAGES, ...LEGAL_PAGES]
 
 export function pageUrl(path) {
   return PUBLIC_ORIGIN + path

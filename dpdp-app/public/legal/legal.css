@@ -41,7 +41,7 @@ footer .uf-family{max-width:44rem;margin:20px auto 0;padding:16px 16px 14px;back
 .uf-family .uf-pay-link{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:#3b3fb6;color:#fff;font-size:14px;font-weight:700;text-decoration:none}
 .uf-family .uf-links{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .uf-family .uf-links li{margin:0;padding:0}
-.uf-family .uf-links a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:#eceaff;color:#2b2e8f;font-size:14px;font-weight:600;text-decoration:none}
+.uf-family .uf-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:#eceaff;color:#2b2e8f;font-size:14px;font-weight:600;text-decoration:none}
 .uf-family a:focus-visible{outline:3px solid #f5820a;outline-offset:2px}
 @media (max-width:560px){h1{font-size:23px}table{font-size:14px}}
 /* Phones: a table is read one row at a time, so the page never scrolls sideways (checked at 320, 375 and 430 px). */

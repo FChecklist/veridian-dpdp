@@ -29,7 +29,7 @@ export const PAY_PROOF_SUBJECT_PREFIX = "Invoice payment proof"
 
 export type PaymentProofMail = {
   orgId: string
-  /** Already formatted for a person, e.g. "Rs 9,999". */
+  /** Already formatted for a person, e.g. "₹9,999". */
   amountLabel: string
   interval: "pack" | "month" | "year"
   /** Whatever the customer typed in the UTR / reference box; may be empty. */

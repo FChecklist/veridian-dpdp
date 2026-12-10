@@ -26,7 +26,7 @@ import { GuidedError } from "@/components/GuidedError"
 // everything works. The state and the price come from dpdp_my_account.
 //
 // The prices below are ONLY the fallback for an older organisation that has
-// no account row yet (the plan table's Organisation price, Rs 999 a month and
+// no account row yet (the plan table's Organisation price, ₹999 a month and
 // half of twelve months for a year). A real account's price is read through
 // dpdp_my_account (the plan table, the trial pack, and for a Professional the
 // number of clients); it is never typed into a screen.

@@ -22,9 +22,11 @@ export const SITE_ORIGIN = "https://dpdp.veridian-aios.com"
 // guards can refuse both hosts, and so the smoke test can probe it.
 export const LEGACY_APP_ORIGIN = "https://app.veridian-aios.com"
 
-// The host the PUBLIC pages are indexed under (SEO, 2026-10-01): the
-// canonical, og:url, sitemap, robots Sitemap line, JSON-LD @id/url and
-// llms*.txt all say this origin. The same Cloudflare Pages project answers on
-// all three hosts with identical files; the public pages on SITE_ORIGIN (and
-// on LEGACY_APP_ORIGIN) stay reachable but canonicalise here. No trailing slash.
-export const PUBLIC_ORIGIN = "https://veridian-aios.com"
+// The host the PUBLIC pages are indexed under: the canonical, og:url, sitemap,
+// robots Sitemap line, JSON-LD @id/url and llms*.txt all say this origin.
+// Owner order, 1 Dec 2026: the DPDP product is at dpdp.veridian-aios.com, and
+// veridian-aios.com and www. redirect to it (a Cloudflare zone rule, not in this
+// repository), so the canonical host is dpdp. (it was the apex from 2026-10-01).
+// Same host as SITE_ORIGIN today, kept as its own constant: the two mean
+// different things. No trailing slash.
+export const PUBLIC_ORIGIN = "https://dpdp.veridian-aios.com"
