@@ -10,6 +10,10 @@
 // a byte-identical /robots.txt and the same private-prefix headers.
 // It makes GET requests only, plus one POST that must be refused for want of a
 // bearer. It changes nothing.
+import { HOME_COPY } from "../src/lib/home-copy.mjs"
+import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
+// The organisation page is served only while its switch is on; off, it answers 302 to the Partner door (checked below).
+const ORG_PAGES = ORG_DIRECT_ENABLED ? ["/dpdp-institution/"] : []
 const ORIGIN = (process.argv[2] || process.env.DPDP_ORIGIN || "https://dpdp.veridian-aios.com").replace(/\/+$/, "")
 const FUNCTIONS = process.env.DPDP_FUNCTIONS || "https://pcrjmlpuqsbocqfwoxod.supabase.co/functions/v1"
 const failures = []
@@ -34,9 +38,13 @@ async function get(path, init) {
 }
 
 // 1. Every public page answers, as HTML.
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/partner/terms/", "/ai-assistant/", "/proof/", "/app/", "/act/", "/unsubscribe/", "/copy/"]) {
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/partner/terms/", "/ai-assistant/", "/proof/", "/app/", "/act/", "/unsubscribe/", "/copy/"]) {
   const r = await get(p)
   check(r.status === 200 && /text\/html/.test(r.type), `${p} answers 200 as HTML`, `${r.status} ${r.type}`)
+}
+if (!ORG_DIRECT_ENABLED) {
+  const r = await get("/dpdp-institution/")
+  check(r.status === 302 && /\/partner\/$/.test(r.headers.get("location") || ""), "/dpdp-institution/ answers 302 to /partner/ while the switch is off", `${r.status} ${r.headers.get("location") || ""}`)
 }
 for (const p of ["/llms.txt", "/robots.txt", "/sitemap.xml"]) {
   const r = await get(p)
@@ -70,7 +78,7 @@ for (const p of ["/app/", "/act/", "/copy/", "/unsubscribe/"]) {
 }
 
 // 2. The two edition landing pages open the app, never the old Next.js login.
-for (const [path, edition] of [["/dpdp-firm/", "firm"], ["/dpdp-institution/", "institution"]]) {
+for (const [path, edition] of [["/dpdp-firm/", "firm"], ...ORG_PAGES.map((p) => [p, "institution"])]) {
   const r = await get(path)
   check(r.body.includes(`href="/app/?edition=${edition}"`), `${path}: "Start free" opens /app/?edition=${edition}`)
   check(!/\/dpdp\/login/.test(r.body), `${path}: no link to the old /dpdp/login`)
@@ -79,32 +87,32 @@ for (const [path, edition] of [["/dpdp-firm/", "firm"], ["/dpdp-institution/", "
 const root = await get("/")
 check(!/\/dpdp\/login/.test(root.body), "/: no link to the old /dpdp/login")
 const sitemap = await get("/sitemap.xml")
-check(sitemap.body.includes("/dpdp-firm/") && sitemap.body.includes("/dpdp-institution/"), "the sitemap lists both edition pages")
+check(sitemap.body.includes("/dpdp-firm/") && sitemap.body.includes("/dpdp-institution/") === ORG_DIRECT_ENABLED, "the sitemap lists the firm edition page, and the organisation page only while the switch is on")
 check(sitemap.body.includes("/partner/"), "the sitemap lists the Sales Partner page")
 const refJs = await get("/ref.js")
 check(refJs.status === 200 && /javascript/i.test(refJs.type) && refJs.body.includes("dpdp-referral"), "/ref.js is served as JavaScript and keeps the referral code", `${refJs.status} ${refJs.type}`)
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/ai-assistant/"]) check((await get(p)).body.includes('<script defer src="/ref.js"></script>'), `${p} loads /ref.js`)
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/ai-assistant/"]) check((await get(p)).body.includes('<script defer src="/ref.js"></script>'), `${p} loads /ref.js`)
 // First-party monitoring (2026-10-02): the script is served and every public page loads it; the endpoint answers a beacon with 204
 // (an empty batch and a private-path event, so nothing is stored by the smoke), and the report is a 404 without the key.
 // The redesigned home page (2026-10-02): the three-dot colour theme script is served and loaded by the home page only; /new is gone (301 to /).
 const themeJs = await get("/theme.js")
 check(themeJs.status === 200 && /javascript/i.test(themeJs.type) && themeJs.body.includes("veridian-theme"), "/theme.js is served as JavaScript", `${themeJs.status} ${themeJs.type}`)
-check(root.body.includes('<script src="/theme.js"></script>') && root.body.includes("Compliance that <em>outlasts</em>"), "/: the redesigned home page loads /theme.js")
+check(root.body.includes('<script src="/theme.js"></script>') && root.body.includes(HOME_COPY.h1), "/: the firm-first home page loads /theme.js")
 const oldPreview = await get("/new/", { redirect: "manual" })
 check(oldPreview.status === 301 && (oldPreview.headers.get("location") || "").replace(/^https?:\/\/[^/]+/, "") === "/", "/new/ answers 301 to /", `${oldPreview.status} ${oldPreview.headers.get("location")}`)
 const rumJs = await get("/rum.js")
 check(rumJs.status === 200 && /javascript/i.test(rumJs.type) && rumJs.body.includes("/api/telemetry"), "/rum.js is served as JavaScript and posts to /api/telemetry", `${rumJs.status} ${rumJs.type}`)
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/rum.js"></script>'), `${p} loads /rum.js`)
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/rum.js"></script>'), `${p} loads /rum.js`)
 const visitJs = await get("/visit.js")
 check(visitJs.status === 200 && /javascript/i.test(visitJs.type) && visitJs.body.includes("/api/visit"), "/visit.js is served as JavaScript and posts to /api/visit", `${visitJs.status} ${visitJs.type}`)
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/visit.js"></script>'), `${p} loads /visit.js`)
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/visit.js"></script>'), `${p} loads /visit.js`)
 const pwaJs = await get("/pwa.js")
 check(pwaJs.status === 200 && /javascript/i.test(pwaJs.type) && pwaJs.body.includes("/sw.js"), "/pwa.js is served as JavaScript and registers /sw.js", `${pwaJs.status} ${pwaJs.type}`)
 const swJs = await get("/sw.js")
 check(swJs.status === 200 && /javascript/i.test(swJs.type) && swJs.body.includes("/offline.html") && /no-cache/i.test(swJs.headers.get("cache-control") || ""), "/sw.js is served as JavaScript, names /offline.html and is sent no-cache", `${swJs.status} ${swJs.type} ${swJs.headers.get("cache-control")}`)
 const manifestJson = await get("/manifest.webmanifest")
 check(manifestJson.status === 200 && manifestJson.body.includes('"start_url": "/"') && manifestJson.body.includes("icon-512.png"), "/manifest.webmanifest opens and names the 512 icon", String(manifestJson.status))
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/pwa.js"></script>'), `${p} loads /pwa.js`)
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/ai-assistant/", "/privacy/", "/terms/"]) check((await get(p)).body.includes('<script defer src="/pwa.js"></script>'), `${p} loads /pwa.js`)
 const visitBeacon = await get("/api/visit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ off: 1, p: "/", d: "desktop" }) })
 check(visitBeacon.status === 204, "POST /api/visit (a count-only ping) answers 204", String(visitBeacon.status))
 for (const body of [{ e: [] }, { e: [{ k: "pv", p: "/app/", d: "|desktop" }] }]) {
@@ -121,17 +129,17 @@ check(sitemap.body.includes("/ai-assistant/"), "the sitemap lists the free AI as
 const aiPage = await get("/ai-assistant/")
 check(!/noindex/i.test(aiPage.headers.get("x-robots-tag") || "") && !/<meta name="robots"/i.test(aiPage.body), "/ai-assistant/ is indexable (no noindex header, no robots meta)")
 check(aiPage.body.includes('class="btn" href="/app/">Get your free AI assistant</a>'), '/ai-assistant/: "Get your free AI assistant" opens /app/')
-check(aiPage.body.includes('<link rel="canonical" href="https://veridian-aios.com/ai-assistant/" />'), "/ai-assistant/ is canonical on the apex")
-for (const p of ["/", "/dpdp-firm/", "/dpdp-institution/", "/about/", "/partner/", "/ai-assistant/"]) check((await get(p)).body.includes('class="nav-ai"'), `${p} has the Free AI assistant pill in the header`)
+check(aiPage.body.includes('<link rel="canonical" href="https://dpdp.veridian-aios.com/ai-assistant/" />'), "/ai-assistant/ is canonical on the apex")
+for (const p of ["/", "/dpdp-firm/", ...ORG_PAGES, "/about/", "/partner/", "/ai-assistant/"]) check((await get(p)).body.includes('class="nav-ai"'), `${p} has the Free AI assistant pill in the header`)
 check(root.body.includes("Your free DPDP AI assistant") && root.body.includes('href="/ai-assistant/"'), "/: the free AI assistant highlight is on the home page and links to /ai-assistant/")
 const partner = await get("/partner/")
 check(!/noindex/i.test(partner.headers.get("x-robots-tag") || "") && !/<meta name="robots"/i.test(partner.body), "/partner/ is indexable (no noindex header, no robots meta)")
 check(partner.body.includes('class="btn" href="/app/">Become a Sales Partner</a>'), '/partner/: "Become a Sales Partner" opens /app/')
-check(partner.body.includes('href="/partner/terms/"') && partner.body.includes("on the 10th") && partner.body.includes("Rs 500"), "/partner/: links the terms and states the payout day and the minimum")
+check(partner.body.includes('href="/partner/terms/"') && partner.body.includes("on the 10th") && partner.body.includes("₹500"), "/partner/: links the terms and states the payout day and the minimum")
 const partnerTerms = await get("/partner/terms/")
 check(!/noindex/i.test(partnerTerms.headers.get("x-robots-tag") || "") && !/<meta name="robots"/i.test(partnerTerms.body), "/partner/terms/ is indexable (no noindex header, no robots meta)")
 check(partnerTerms.body.includes("Version 1.0.") && partnerTerms.body.includes("Tax (TDS) is deducted where the law requires it and shown on your statement."), "/partner/terms/ shows its version and the TDS sentence")
-check(partnerTerms.body.includes('<link rel="canonical" href="https://veridian-aios.com/partner/terms/" />'), "/partner/terms/ is canonical on the apex")
+check(partnerTerms.body.includes('<link rel="canonical" href="https://dpdp.veridian-aios.com/partner/terms/" />'), "/partner/terms/ is canonical on the apex")
 check(sitemap.body.includes("/partner/terms/"), "the sitemap lists the Sales Partner terms")
 
 // 3. The external AI work link: an unknown token is refused the same way on every route, and nothing leaks.

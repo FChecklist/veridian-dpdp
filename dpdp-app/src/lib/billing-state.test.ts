@@ -115,7 +115,7 @@ describe("plans, prices and the client cap", () => {
     expect(yearOffLabel(10)).toBe("17% off")
   })
 
-  test("the owner's price examples to the paisa: the base price covers ten clients, each client beyond adds Rs 50 a month (Rs 300 a year), counted on the real number", () => {
+  test("the owner's price examples to the paisa: the base price covers ten clients, each client beyond adds ₹50 a month (₹300 a year), counted on the real number", () => {
     const month = (clients: number) => monthlyTotalPaise(firm.monthlyPaise, firm.includedClients, firm.extraClientMonthlyPaise, clients)
     const year = (clients: number) => yearlyChargePaise(month(clients), firm.yearlyMonthsCharged)
     expect([0, 1, 10].map(month)).toEqual([99900, 99900, 99900])
@@ -124,7 +124,7 @@ describe("plans, prices and the client cap", () => {
     // no tiers: 11 clients is one client more than 10, not a jump to a bigger plan
     expect(month(11) - month(10)).toBe(5000)
     expect(month(101) - month(100)).toBe(5000)
-    expect(year(11) - year(10)).toBe(30000) // Rs 300 a year for each client beyond ten
+    expect(year(11) - year(10)).toBe(30000) // ₹300 a year for each client beyond ten
     // an Organisation has no clients to count
     const org = plans[0]
     expect(monthlyTotalPaise(org.monthlyPaise, org.includedClients, org.extraClientMonthlyPaise, 7)).toBe(99900)
@@ -138,32 +138,32 @@ describe("plans, prices and the client cap", () => {
     expect(packLength(30)).toBe("1 month")
     expect(packLength(45)).toBe("45 days")
     expect(packLength(60)).toBe("2 months")
-    expect(ladderLine(firm)).toBe("Rs 99 for 3 months, then Rs 999 a month or Rs 5,994 a year (50% off, effectively about Rs 499 a month).")
-    expect(ladderLine(plans[0])).toBe("Rs 99 for 3 months, then Rs 999 a month or Rs 5,994 a year (50% off, effectively about Rs 499 a month).")
-    expect(clientsLine(firm)).toBe("Includes 10 clients, then Rs 50 a month (Rs 300 a year) for each further client.")
+    expect(ladderLine(firm)).toBe("₹99 for 3 months, then ₹999 a month or ₹5,994 a year (50% off, effectively about ₹499 a month).")
+    expect(ladderLine(plans[0])).toBe("₹99 for 3 months, then ₹999 a month or ₹5,994 a year (50% off, effectively about ₹499 a month).")
+    expect(clientsLine(firm)).toBe("Includes 10 clients, then ₹50 a month (₹300 a year) for each further client.")
     // without the year's months (an older caller) it says the month only
-    expect(clientsLine({ includedClients: 10, extraClientMonthlyPaise: 5000 })).toBe("Includes 10 clients, then Rs 50 a month for each further client.")
+    expect(clientsLine({ includedClients: 10, extraClientMonthlyPaise: 5000 })).toBe("Includes 10 clients, then ₹50 a month for each further client.")
     expect(clientsLine(plans[0])).toBeNull()
     // the ladder follows the database: change the pack, the price or the year and the words move with it
-    expect(ladderLine({ ...firm, packPricePaise: 19900, packDays: 45, monthlyPaise: 149900, yearlyMonthsCharged: 8 })).toBe("Rs 199 for 45 days, then Rs 1,499 a month or Rs 11,992 a year (33% off, effectively about Rs 999 a month).")
+    expect(ladderLine({ ...firm, packPricePaise: 19900, packDays: 45, monthlyPaise: 149900, yearlyMonthsCharged: 8 })).toBe("₹199 for 45 days, then ₹1,499 a month or ₹11,992 a year (33% off, effectively about ₹999 a month).")
     // a year that saves nothing says nothing about a monthly equivalent
-    expect(ladderLine({ ...firm, yearlyMonthsCharged: 12 })).toBe("Rs 99 for 3 months, then Rs 999 a month or Rs 11,988 a year.")
+    expect(ladderLine({ ...firm, yearlyMonthsCharged: 12 })).toBe("₹99 for 3 months, then ₹999 a month or ₹11,988 a year.")
   })
 
-  test("a year is said as 'effectively about Rs 499 a month' (Rs 499.50, never rounded up), and the ten-client yearly plan as 'under Rs 50 per client per month' (Rs 49.95, never Rs 49)", () => {
-    expect(yearAsMonthlyPhrase(99900, 6)).toBe("effectively about Rs 499 a month")
-    expect(yearAsMonthlyPhrase(299900, 6)).toBe("effectively about Rs 1,499 a month") // Rs 17,994 a year = Rs 1,499.50
-    expect(yearAsMonthlyPhrase(100000, 6)).toBe("effectively Rs 500 a month") // an exact figure carries no "about"
+  test("a year is said as 'effectively about ₹499 a month' (₹499.50, never rounded up), and the ten-client yearly plan as 'under ₹50 per client per month' (₹49.95, never ₹49)", () => {
+    expect(yearAsMonthlyPhrase(99900, 6)).toBe("effectively about ₹499 a month")
+    expect(yearAsMonthlyPhrase(299900, 6)).toBe("effectively about ₹1,499 a month") // ₹17,994 a year = ₹1,499.50
+    expect(yearAsMonthlyPhrase(100000, 6)).toBe("effectively ₹500 a month") // an exact figure carries no "about"
     expect(yearAsMonthlyPhrase(99900, 12)).toBeNull() // no saving, nothing to say
-    expect(yearlyPerClientPhrase(firm)).toBe("under Rs 50 per client per month")
-    expect(yearlyPerClientPhrase({ ...firm, monthlyPaise: 100000 })).toBe("Rs 50 per client per month") // exactly Rs 50 each: not "under"
+    expect(yearlyPerClientPhrase(firm)).toBe("under ₹50 per client per month")
+    expect(yearlyPerClientPhrase({ ...firm, monthlyPaise: 100000 })).toBe("₹50 per client per month") // exactly ₹50 each: not "under"
     expect(yearlyPerClientPhrase(plans[0])).toBeNull() // an Organisation has no clients to divide by
-    expect(yearlyPerClientLine(firm)).toBe("On the yearly plan, 10 clients come to under Rs 50 per client per month.")
+    expect(yearlyPerClientLine(firm)).toBe("On the yearly plan, 10 clients come to under ₹50 per client per month.")
     expect(yearlyPerClientLine(plans[0])).toBeNull()
-    // never the wrong figure, and the monthly plan is not claimed to be under Rs 50 (it is Rs 99.90 a client)
+    // never the wrong figure, and the monthly plan is not claimed to be under ₹50 (it is ₹99.90 a client)
     for (const t of [yearAsMonthlyPhrase(99900, 6), yearlyPerClientPhrase(firm), yearlyPerClientLine(firm), ladderLine(firm)]) {
-      expect(t).not.toMatch(/Rs 49\b/) // "Rs 499" is the intended figure; "Rs 49" alone would be the wrong one
-      expect(t).not.toContain("Rs 500 a month")
+      expect(t).not.toMatch(/₹49\b/) // "₹499" is the intended figure; "₹49" alone would be the wrong one
+      expect(t).not.toContain("₹500 a month")
     }
     expect(ladderLine(firm)).not.toMatch(/per client/)
   })
@@ -171,13 +171,13 @@ describe("plans, prices and the client cap", () => {
   test("the soft ask at the first-e-mail step says the pack and what follows it, from the account's numbers; nothing when the pack is gone", () => {
     const money = { monthPaise: 99900, yearlyMonthsCharged: 6, pack: { available: true, pricePaise: 9900, days: 90, maxClients: 10 }, perClient: { includedClients: 10, extraMonthlyPaise: 5000 } }
     expect(packNudgeLines(money, "firm")).toEqual([
-      "Rs 99 for 3 months, then Rs 999 a month or Rs 5,994 a year (50% off, effectively about Rs 499 a month).",
-      "Includes 10 clients, then Rs 50 a month (Rs 300 a year) for each further client.",
-      "On the yearly plan, 10 clients come to under Rs 50 per client per month.",
+      "₹99 for 3 months, then ₹999 a month or ₹5,994 a year (50% off, effectively about ₹499 a month).",
+      "Includes 10 clients, then ₹50 a month (₹300 a year) for each further client.",
+      "On the yearly plan, 10 clients come to under ₹50 per client per month.",
       "The trial pack covers up to 10 clients.",
     ])
     // an Organisation has no clients to count, so it hears the ladder only
-    expect(packNudgeLines({ ...money, perClient: { includedClients: 0, extraMonthlyPaise: 0 } }, "institution")).toEqual(["Rs 99 for 3 months, then Rs 999 a month or Rs 5,994 a year (50% off, effectively about Rs 499 a month)."])
+    expect(packNudgeLines({ ...money, perClient: { includedClients: 0, extraMonthlyPaise: 0 } }, "institution")).toEqual(["₹99 for 3 months, then ₹999 a month or ₹5,994 a year (50% off, effectively about ₹499 a month)."])
     expect(packNudgeLines({ ...money, pack: { ...money.pack, available: false } }, "firm")).toBeNull()
     // the wizard shows it above the send button, and the button is not disabled by it
     const wizard = readFileSync(join(import.meta.dir, "..", "components", "onepage", "FirstVisitWizard.tsx"), "utf8")
@@ -200,7 +200,7 @@ describe("plans, prices and the client cap", () => {
     expect(canAddClient(0, 0)).toBe(false)
     expect(canAddClient(5000, null)).toBe(true) // null = no limit
     expect(capMessage(10, 10, 5000)).toBe(
-      "Your trial pack covers up to 10 client organisations. To add more, start the monthly or yearly plan: it covers any number of clients (Rs 50 a month for each client beyond 10).",
+      "Your trial pack covers up to 10 client organisations. To add more, start the monthly or yearly plan: it covers any number of clients (₹50 a month for each client beyond 10).",
     )
   })
 
@@ -211,7 +211,7 @@ describe("plans, prices and the client cap", () => {
   })
 
   test("the earnings example: clients x fee, minus what the firm pays for that many clients; bad input is treated as zero; it is labelled an example", () => {
-    // 20 clients at Rs 500: income 10,000; the firm pays Rs 999 + 10 x Rs 50 = Rs 1,499
+    // 20 clients at ₹500: income 10,000; the firm pays ₹999 + 10 x ₹50 = ₹1,499
     const cost = monthlyTotalPaise(firm.monthlyPaise, firm.includedClients, firm.extraClientMonthlyPaise, 20)
     expect(cost).toBe(149900)
     expect(earningsExample(20, 500, cost)).toEqual({ clients: 20, feePerClientRupees: 500, monthlyIncomeRupees: 10000, planPriceRupees: 1499, netRupees: 8501 })
@@ -219,8 +219,8 @@ describe("plans, prices and the client cap", () => {
     expect(earningsExample(Number.NaN, Number.NaN, 0)).toMatchObject({ clients: 0, feePerClientRupees: 0, netRupees: 0 })
     expect(earningsExample(2.9, 100, 0).clients).toBe(2)
     expect(EARNINGS_DISCLAIMER).toBe("Example, not a guarantee.")
-    expect(formatRupees(99900)).toBe("Rs 999")
-    expect(formatRupees(599400)).toBe("Rs 5,994")
+    expect(formatRupees(99900)).toBe("₹999")
+    expect(formatRupees(599400)).toBe("₹5,994")
   })
 
   test("no price is typed into a screen: none of the account screens contains a rupee figure or the old plan tiers", () => {
@@ -228,15 +228,15 @@ describe("plans, prices and the client cap", () => {
     for (const f of ["PaymentDue.tsx", "EarningsCalculator.tsx", "OwnerAccountsAdmin.tsx"]) {
       const t = readFileSync(join(import.meta.dir, "..", "components", f), "utf8").replace(/borderRadius: 999/g, "") // a pill's radius is not a price
       expect(t, f).not.toMatch(figure)
-      expect(t, `${f}: a typed rupee amount`).not.toMatch(/\bRs\.? ?\d/)
+      expect(t, `${f}: a typed rupee amount`).not.toMatch(/(?:\bRs\.?|₹) ?\d/)
     }
     // BillingPanel holds exactly two typed numbers, the fallback for an organisation with no account (dpdp-pay-logic.test.ts pins them to the plan table)
     const panel = readFileSync(join(import.meta.dir, "..", "components", "BillingPanel.tsx"), "utf8").split("\n")
       .filter((l) => !/^\s*\/\//.test(l) && !/^const (MONTHLY|YEARLY)_PAISE = /.test(l)).join("\n").replace(/borderRadius: 999/g, "")
     expect(panel, "BillingPanel.tsx").not.toMatch(figure)
-    expect(panel, "BillingPanel.tsx: a typed rupee amount").not.toMatch(/\bRs\.? ?\d/)
+    expect(panel, "BillingPanel.tsx: a typed rupee amount").not.toMatch(/(?:\bRs\.?|₹) ?\d/)
     const screens = readFileSync(join(import.meta.dir, "..", "components", "Screens.tsx"), "utf8").replace(/borderRadius: 999/g, "")
     expect(screens).not.toMatch(figure)
-    expect(screens, "Screens.tsx: a typed rupee amount").not.toMatch(/\bRs\.? ?\d/)
+    expect(screens, "Screens.tsx: a typed rupee amount").not.toMatch(/(?:\bRs\.?|₹) ?\d/)
   })
 })

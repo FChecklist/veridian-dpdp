@@ -785,3 +785,46 @@ body.hm {
     grid-template-columns: 1fr;
   }
 }
+
+/* Firm-first home (owner order, 24 Nov 2026): the generated "home-firm-first" block in index.html. Same tokens as the rest of the page. */
+.hm-hero .hm-lead { max-width: 40rem; margin-top: 14px; }
+.hm-cta { margin-top: 26px; }
+.hm .hm-cta-btn { padding: 14px 30px; font-size: 1.0625rem; }
+.hm-cta-note, .hm-notice { margin-top: 10px; font-size: 0.9375rem; color: var(--ink2); }
+.hm-notice a { text-decoration: underline; }
+.hm-ddd h2, .hm-steps-bg h2, .hm-firms h2 { font: 700 clamp(1.5rem, 3vw, 2rem) Sora, sans-serif; color: var(--ink); }
+.hm-words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; counter-reset: w; }
+.hm-word { position: relative; padding: 22px; border-radius: 20px; background: var(--soft); border-top: 5px solid var(--a); counter-increment: w; }
+.hm-word-2 { border-top-color: var(--violet); }
+.hm-word-3 { border-top-color: #0b5f26; }
+.hm-word b { display: block; font: 700 1.5rem Sora, sans-serif; color: var(--ink); }
+.hm-word b::before { content: counter(w) ". "; color: var(--ink2); }
+.hm-word span { display: block; margin-top: 6px; font-size: 1.0625rem; line-height: 1.5; color: var(--ink2); }
+.hm-word:not(:last-child)::after { content: "\2192"; position: absolute; right: -16px; top: 50%; font-size: 1.5rem; color: var(--violet); }
+.hm-weekly { margin-top: 26px; padding: 16px 20px; border-radius: 14px; border: 1px solid var(--line); background: #fff; font-size: 1.0625rem; line-height: 1.6; color: var(--ink2); }
+.hm-weekly b { color: var(--ink); }
+.hm-arrows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin: 30px 0 0; padding: 0; list-style: none; counter-reset: s; }
+.hm-arrows li { position: relative; padding: 22px; border-radius: 20px; background: var(--soft); counter-increment: s; }
+.hm-arrows h3::before { content: counter(s); display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 10px; border-radius: 50%; background: var(--violet); color: #fff; font: 700 0.9375rem Sora, sans-serif; }
+.hm-arrows p { margin-top: 8px; font-size: 0.9375rem; line-height: 1.55; color: var(--ink2); }
+.hm-arrows li:not(:last-child)::after { content: "\2192"; position: absolute; right: -26px; top: 50%; font-size: 1.5rem; color: var(--violet); }
+.hm-two { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 899px) {
+  .hm-words, .hm-arrows, .hm-two { grid-template-columns: 1fr; }
+  /* One column: the arrows point down. */
+  .hm-word:not(:last-child)::after, .hm-arrows li:not(:last-child)::after { content: "\2193"; right: auto; left: 50%; top: auto; bottom: -26px; }
+}
+
+/* Firms hero (owner order, 28 Nov 2026, v0.1.0): two buttons, and the two firm-language sections. Light: no images, no scripts. */
+.hm-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.hm-cta2 { font: 600 1.0625rem Sora, sans-serif; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; padding: 12px 4px; }
+.hm-why h2, .hm-evolve h2 { font: 700 clamp(1.5rem, 3vw, 2rem) Sora, sans-serif; color: var(--ink); }
+.hm-sec-lead { max-width: 44rem; margin-top: 12px; font-size: 1.0625rem; line-height: 1.6; color: var(--ink2); }
+.hm-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; }
+.hm-cards li { padding: 22px; border-radius: 20px; background: var(--soft); border-top: 5px solid var(--violet); }
+.hm-cards h3 { font: 700 1.125rem Sora, sans-serif; color: var(--ink); }
+.hm-cards p { margin-top: 8px; font-size: 1rem; line-height: 1.55; color: var(--ink2); }
+.hm-cards a { color: var(--ink); text-decoration: underline; }
+.hm-evolve .hm-cards li { border-top-color: var(--a); }
+@media (max-width: 899px) { .hm-cards { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .hm .hm-cta-btn { display: block; text-align: center; } .hm-cta-row { gap: 4px; } }

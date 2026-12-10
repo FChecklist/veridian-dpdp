@@ -135,8 +135,8 @@ export function packLength(days: number): string {
 }
 
 /**
- * What a year comes to a month, in the owner's words: Rs 5,994 a year is Rs 499.50 a month, said "effectively about Rs 499 a month" (the whole rupees
- * below it, with "about", because the exact figure has paise). Says "effectively Rs 500 a month" with no "about" when the figure is exact. Null when
+ * What a year comes to a month, in the owner's words: ₹5,994 a year is ₹499.50 a month, said "effectively about ₹499 a month" (the whole rupees
+ * below it, with "about", because the exact figure has paise). Says "effectively ₹500 a month" with no "about" when the figure is exact. Null when
  * the year saves nothing (nothing to say).
  */
 export function yearAsMonthlyPhrase(monthlyPaise: number, yearlyMonthsCharged: number): string | null {
@@ -147,8 +147,8 @@ export function yearAsMonthlyPhrase(monthlyPaise: number, yearlyMonthsCharged: n
 }
 
 /**
- * For a Professional: what each of the included clients costs a month on the YEARLY plan, said "under Rs 50 per client per month" (Rs 5,994 / 10 clients
- * / 12 months = Rs 49.95, so "under Rs 50", never "Rs 49"). Says it only for the yearly plan: on the monthly plan the same ten clients are Rs 99.90 each.
+ * For a Professional: what each of the included clients costs a month on the YEARLY plan, said "under ₹50 per client per month" (₹5,994 / 10 clients
+ * / 12 months = ₹49.95, so "under ₹50", never "₹49"). Says it only for the yearly plan: on the monthly plan the same ten clients are ₹99.90 each.
  * Null for a plan with no included clients.
  */
 export function yearlyPerClientPhrase(p: Pick<PlanWire, "monthlyPaise" | "yearlyMonthsCharged" | "includedClients">): string | null {
@@ -160,7 +160,7 @@ export function yearlyPerClientPhrase(p: Pick<PlanWire, "monthlyPaise" | "yearly
   return `${exact ? "" : "under "}${formatRupees(rupees * 100)} per client per month`
 }
 
-/** The yearly-plan line for a Professional: "On the yearly plan, 10 clients come to under Rs 50 per client per month." Null when there are no included clients. */
+/** The yearly-plan line for a Professional: "On the yearly plan, 10 clients come to under ₹50 per client per month." Null when there are no included clients. */
 export function yearlyPerClientLine(p: Pick<PlanWire, "monthlyPaise" | "yearlyMonthsCharged" | "includedClients">): string | null {
   const phrase = yearlyPerClientPhrase(p)
   return phrase ? `On the yearly plan, ${p.includedClients} clients come to ${phrase}.` : null
@@ -168,7 +168,7 @@ export function yearlyPerClientLine(p: Pick<PlanWire, "monthlyPaise" | "yearlyMo
 
 /**
  * The whole ladder in one calm line, shown BEFORE anyone pays the trial pack so that what follows it is no surprise:
- * "Rs 99 for 3 months, then Rs 999 a month or Rs 5,994 a year (50% off, effectively about Rs 499 a month)." The numbers come from the plan the database sent.
+ * "₹99 for 3 months, then ₹999 a month or ₹5,994 a year (50% off, effectively about ₹499 a month)." The numbers come from the plan the database sent.
  */
 export function ladderLine(p: Pick<PlanWire, "monthlyPaise" | "yearlyMonthsCharged" | "packPricePaise" | "packDays">): string {
   const off = yearOffLabel(p.yearlyMonthsCharged)
@@ -198,7 +198,7 @@ export function packNudgeLines(
 
 /**
  * For a Professional: what the monthly price includes and what each further client adds, by the month and (when the year's months are known) by the
- * year: "Includes 10 clients, then Rs 50 a month (Rs 300 a year) for each further client." Null for a plan with no clients.
+ * year: "Includes 10 clients, then ₹50 a month (₹300 a year) for each further client." Null for a plan with no clients.
  */
 export function clientsLine(p: Pick<PlanWire, "includedClients" | "extraClientMonthlyPaise"> & { yearlyMonthsCharged?: number }): string | null {
   if (!(p.includedClients > 0)) return null
@@ -223,7 +223,7 @@ export function capMessage(cap: number, includedClients: number, extraClientMont
 }
 
 export function formatRupees(paise: number): string {
-  return `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
 
 // ---- the firm page's earnings calculator ----

@@ -5,7 +5,7 @@ import type { AdminPayoutRun, PartnerStatementPayload } from "./rpc-types"
 
 describe("partner helpers", () => {
   test("money reads with two decimals", () => {
-    expect(rupees(199980)).toBe("Rs 1,999.80")
+    expect(rupees(199980)).toBe("₹1,999.80")
     expect(rupees(null)).toBe("--")
     expect(rupeesPlain(5)).toBe("0.05")
   })
@@ -26,7 +26,7 @@ describe("partner helpers", () => {
       totals: { madePaise: 199980, paidGrossPaise: 199980, paidTdsPaise: 19998, paidNetPaise: 179982, stillWaitingPaise: 0 },
     }
     const out = statementCsv(s)
-    expect(out).toContain("Made on,Basis,Rate %,Gross (Rs),TDS (Rs),Net (Rs),Status,Payable on,Paid on")
+    expect(out).toContain("Made on,Basis,Rate %,Gross (INR),TDS (INR),Net (INR),Status,Payable on,Paid on")
     expect(out).toContain("2026-10-01,Yearly payment,20,1999.80,199.98,1799.82,Paid,2026-10-31,2026-11-10")
     expect(out).toContain("2026-11-10,2026-10,UPI,UTR1234567,1,1999.80,199.98,1799.82")
     expect(out).toContain("Tax (TDS) is deducted where the law requires it and shown on your statement.")

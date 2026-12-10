@@ -21,7 +21,7 @@ const panel = readFileSync(join(SRC, "components", "BillingPanel.tsx"), "utf8")
 const helper = readFileSync(join(SRC, "lib", "payment-proof-mail.ts"), "utf8")
 
 const ORG = "0123456789abcdef0123456789abcdef"
-const sample: PaymentProofMail = { orgId: ORG, amountLabel: "Rs 9,999", interval: "year", reference: "412345678901" }
+const sample: PaymentProofMail = { orgId: ORG, amountLabel: "₹9,999", interval: "year", reference: "412345678901" }
 
 function parts(url: string): { to: string; subject: string; body: string } {
   const m = /^mailto:([^?]+)\?subject=([^&]*)&body=(.*)$/s.exec(url)
@@ -66,7 +66,7 @@ describe("payment proof by email goes to the one public mailbox", () => {
     const { body } = parts(paymentProofMailto(sample))
     expect(body).toBe(paymentProofBody(sample))
     expect(body).toContain(`Org: ${ORG}`)
-    expect(body).toContain("Amount: Rs 9,999 (yearly)")
+    expect(body).toContain("Amount: ₹9,999 (yearly)")
     expect(body).toContain("Reference: 412345678901")
     expect(body).toContain("attach your payment screenshot")
   })

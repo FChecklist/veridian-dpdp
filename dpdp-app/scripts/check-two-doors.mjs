@@ -30,14 +30,11 @@
 //     withdrawn 2026-10-01 -- check-public-surface.mjs proves they are gone.)
 // (e) SAME CONTENT FOR MACHINES AND PEOPLE: no <script> on a public page
 //     other than JSON-LD (check-public-surface.mjs proves the rest).
-// (g) ONE PUBLIC HOST (SEO, 2026-10-01): no public surface LINKS to the
-//     signed-in app's host (dpdp.veridian-aios.com) and none names the legacy app
-//     host (app.veridian-aios.com) at all -- the public pages are indexed under
-//     veridian-aios.com alone, so a canonical, sitemap entry, llms.txt line,
-//     JSON-LD value or link that says dpdp. or app. is a split-index bug. The
-//     owner-approved sentence "dpdp.veridian-aios.com is Indian software ..."
-//     (data/veridian-facts.yaml one_line) names the host as a plain word, not
-//     as a link, and is the one thing allowed.
+// (g) ONE PUBLIC HOST (SEO 2026-10-01; host changed by owner order, 1 Dec 2026):
+//     the public pages are indexed under dpdp.veridian-aios.com (the apex and
+//     www. redirect to it). No public surface names the legacy app host
+//     (app.veridian-aios.com) at all, and none carries an absolute address into
+//     a private prefix of the public host (/app/, /act/, /ai/, ...).
 // (f) THE BRAND LINE (WO-014 §1): no variant spelling of "VERy INDIAN" and
 //     no "Made in India" anywhere in dist/ or in the sources; every
 //     occurrence of the line on a public surface is byte-identical to the
@@ -87,9 +84,9 @@ export function scanWall(text, { robots = false } = {}) {
 // ------------------------------------------------- (g) one public host
 /** Every place `text` points at the signed-in app's host. The legacy host
  * (LEGACY_APP_ORIGIN, app.) is refused wherever it appears. The current host
- * (SITE_ORIGIN, dpdp.) is refused as an address -- after `//` (a URL, a
- * canonical, a JSON-LD id) or before `/` (a path) -- but its bare name may
- * appear in the owner-approved product sentence. */
+ * (SITE_ORIGIN, dpdp.) is also the public host (owner order, 1 Dec 2026), so
+ * what is refused is an address on it that points into a private prefix
+ * (PRIVATE_PAGES: /app/, /act/, /unsubscribe/, /copy/, /p/, /ai/). */
 export function findAppHost(text) {
   const out = []
   const snippet = (m) => text.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, " ")
@@ -97,7 +94,8 @@ export function findAppHost(text) {
   const current = new URL(SITE_ORIGIN).host
   const esc = (h) => h.replace(/\./g, "\\.")
   for (const m of text.matchAll(new RegExp(esc(legacy), "gi"))) out.push({ host: legacy, snippet: snippet(m) })
-  for (const m of text.matchAll(new RegExp(`(?://${esc(current)}|${esc(current)}/)`, "gi"))) out.push({ host: current, snippet: snippet(m) })
+  const privateNames = PRIVATE_PAGES.map((q) => q.prefix.replace(/\//g, "")).join("|")
+  for (const m of text.matchAll(new RegExp(`${esc(current)}(?::\\d+)?/+(?:${privateNames})(?![\\w-])`, "gi"))) out.push({ host: current, snippet: snippet(m) })
   return out
 }
 
@@ -271,7 +269,9 @@ export function findHiddenText(html, css) {
       if (how.length && hasLetters(innerOf(html, at))) out.push({ kind: `inline ${how.join(", ")}`, detail: tag })
     }
     if (/\shidden(?:\s|=|>|\/)/i.test(tag) && hasLetters(innerOf(html, at))) out.push({ kind: "hidden attribute", detail: tag })
-    if (/\saria-hidden\s*=\s*"true"/i.test(tag) && hasLetters(innerOf(html, at))) out.push({ kind: 'aria-hidden="true" with text', detail: tag })
+    // The one narrow exception (owner ruling 2 Dec 2026): the decorative Devanagari mark, class "mark139", whose whole text is exactly U+0967 U+0969 U+096F.
+    const isMark139 = /\sclass\s*=\s*"mark139"/i.test(tag) && innerOf(html, at).trim() === "१३९"
+    if (!isMark139 && /\saria-hidden\s*=\s*"true"/i.test(tag) && hasLetters(innerOf(html, at))) out.push({ kind: 'aria-hidden="true" with text', detail: tag })
     const classes = /\sclass\s*=\s*"([^"]*)"/i.exec(tag)?.[1]?.split(/\s+/) ?? []
     for (const c of classes) {
       if (hidden.has(c) && hasLetters(innerOf(html, at))) out.push({ kind: `class .${c} (${hidden.get(c).join(", ")})`, detail: tag })
@@ -435,7 +435,7 @@ function main() {
   for (const rel of publicSurfaceFiles()) {
     if (!has(rel)) continue
     const hits = findAppHost(read(rel))
-    expect(hits.length === 0, `${rel}: names the app host -- ${hits.map((h) => `${h.host} (…${h.snippet}…)`).join("; ")} (public pages are indexed under ${PUBLIC_HOST})`)
+    expect(hits.length === 0, `${rel}: names the legacy host or a private app address -- ${hits.map((h) => `${h.host} (…${h.snippet}…)`).join("; ")} (public pages are indexed under ${PUBLIC_HOST})`)
   }
   if (has("sitemap.xml")) {
     const locs = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])

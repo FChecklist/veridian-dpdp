@@ -43,8 +43,9 @@ function surfaceSource(rel: string): string {
   return read(`public/${rel}`)
 }
 
-// (g) SEO, 2026-10-01: the public pages are indexed under the apex alone, and
-// name neither app host (dpdp., the signed-in app; app., the legacy host).
+// (g) SEO 2026-10-01, host changed by owner order 1 Dec 2026: the public pages
+// are indexed under dpdp. alone. The legacy host (app.) is refused everywhere,
+// and so is any address into a private prefix of dpdp.
 describe("(g) one public host: findAppHost()", () => {
   test("catches the app host in a canonical, a sitemap loc, an llms line and a JSON-LD id", () => {
     for (const planted of [
@@ -52,10 +53,13 @@ describe("(g) one public host: findAppHost()", () => {
       `<loc>https://app.veridian-aios.com/</loc>`,
       `- [About](https://app.veridian-aios.com/about/)`,
       `{"@id":"https://app.veridian-aios.com/#organization"}`,
-      `<link rel="canonical" href="https://dpdp.veridian-aios.com/about/" />`,
-      `<loc>https://dpdp.veridian-aios.com/</loc>`,
-      `- [About](https://dpdp.veridian-aios.com/about/)`,
-      `{"@id":"https://dpdp.veridian-aios.com/#organization"}`,
+      `<link rel="canonical" href="https://dpdp.veridian-aios.com/app/" />`,
+      `<loc>https://dpdp.veridian-aios.com/act/</loc>`,
+      `- [Link](https://dpdp.veridian-aios.com/ai/abc)`,
+      `{"@id":"https://dpdp.veridian-aios.com/p/#x"}`,
+      `<a href="https://dpdp.veridian-aios.com/unsubscribe">stop</a>`,
+      `"//dpdp.veridian-aios.com/copy?x=1"`,
+      `dpdp.veridian-aios.com/app`,
     ]) {
       expect(findAppHost(`clean. ${planted}. clean`).length, planted).toBe(1)
     }
@@ -66,12 +70,13 @@ describe("(g) one public host: findAppHost()", () => {
     expect(findAppHost("see https://app.veridian-aios.com/app/").map((h) => h.host)).toEqual(["app.veridian-aios.com"])
   })
 
-  test("does not fire on the apex, the mail address or the bare word app", () => {
-    expect(PUBLIC_HOST).toBe("veridian-aios.com")
-    expect(findAppHost("https://veridian-aios.com/about/ dpdp@veridian-aios.com the app is private")).toEqual([])
+  test("does not fire on public pages of dpdp., the share link, the mail address or the bare word app", () => {
+    expect(PUBLIC_HOST).toBe("dpdp.veridian-aios.com")
+    expect(findAppHost("https://dpdp.veridian-aios.com/about/ https://dpdp.veridian-aios.com/ai-assistant/ https://dpdp.veridian-aios.com/partner/ https://dpdp.veridian-aios.com/pricing/")).toEqual([])
+    expect(findAppHost("https://veridian-aios.com/ dpdp@veridian-aios.com dpdp.veridian-aios.com is Indian software, the app is private")).toEqual([])
   })
 
-  test("every committed public surface is on the apex", () => {
+  test("no committed public surface names the legacy host or a private app address", () => {
     for (const rel of publicSurfaceFiles()) expect(findAppHost(surfaceSource(rel)), rel).toEqual([])
   })
 })

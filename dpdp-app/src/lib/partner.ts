@@ -2,10 +2,10 @@
 // Pure TypeScript, no imports from the app, so bun tests run it.
 import type { AdminPayoutRun, PartnerStatementPayload } from "./rpc-types"
 
-/** "Rs 1,999.80" -- always two decimals, the way a statement is read. */
+/** "₹1,999.80" -- always two decimals, the way a statement is read. */
 export function rupees(paise: number | null | undefined): string {
   if (paise === null || paise === undefined) return "--"
-  return `Rs ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 /** "1999.80" for a CSV cell. */
@@ -32,17 +32,17 @@ export function statementCsv(s: PartnerStatementPayload): string {
   const rows: Array<Array<string | number | null | undefined>> = [
     ["VERIDIAN Sales Partner statement"], ["Month", s.period], ["Partner", s.email], [],
     ["Commission lines"],
-    ["Made on", "Basis", "Rate %", "Gross (Rs)", "TDS (Rs)", "Net (Rs)", "Status", "Payable on", "Paid on"],
+    ["Made on", "Basis", "Rate %", "Gross (INR)", "TDS (INR)", "Net (INR)", "Status", "Payable on", "Paid on"],
     ...s.lines.map((l) => [l.madeOn, BASIS[l.basis] ?? l.basis, l.ratePercent, rupeesPlain(l.grossPaise), rupeesPlain(l.tdsPaise), rupeesPlain(l.netPaise), STATUS[l.status] ?? l.status, l.payableOn, l.paidOn ?? ""]),
     [], ["Payouts in the month"],
-    ["Paid on", "For month", "Method", "Reference", "Commissions", "Gross (Rs)", "TDS (Rs)", "Net (Rs)"],
+    ["Paid on", "For month", "Method", "Reference", "Commissions", "Gross (INR)", "TDS (INR)", "Net (INR)"],
     ...s.payouts.map((p) => [p.paidOn, p.period, p.method === "upi" ? "UPI" : "Bank transfer", p.reference, p.commissions, rupeesPlain(p.grossPaise), rupeesPlain(p.tdsPaise), rupeesPlain(p.netPaise)]),
     [], ["Totals"],
-    ["Commissions made in the month (Rs)", rupeesPlain(s.totals.madePaise)],
-    ["Paid in the month: gross (Rs)", rupeesPlain(s.totals.paidGrossPaise)],
-    ["Paid in the month: TDS (Rs)", rupeesPlain(s.totals.paidTdsPaise)],
-    ["Paid in the month: net (Rs)", rupeesPlain(s.totals.paidNetPaise)],
-    ["Still waiting or payable (Rs)", rupeesPlain(s.totals.stillWaitingPaise)],
+    ["Commissions made in the month (INR)", rupeesPlain(s.totals.madePaise)],
+    ["Paid in the month: gross (INR)", rupeesPlain(s.totals.paidGrossPaise)],
+    ["Paid in the month: TDS (INR)", rupeesPlain(s.totals.paidTdsPaise)],
+    ["Paid in the month: net (INR)", rupeesPlain(s.totals.paidNetPaise)],
+    ["Still waiting or payable (INR)", rupeesPlain(s.totals.stillWaitingPaise)],
     [], ["Tax (TDS) is deducted where the law requires it and shown on your statement."],
   ]
   return csv(rows)
@@ -51,7 +51,7 @@ export function statementCsv(s: PartnerStatementPayload): string {
 /** The Owner's payout list for the bank / UPI app: only partners who meet the minimum. The Reference column is left empty, to fill with the UTR. */
 export function payoutRunCsv(run: AdminPayoutRun): string {
   const rows: Array<Array<string | number | null | undefined>> = [
-    ["Partner email", "Payee name", "Method", "UPI id", "Account number", "IFSC", "PAN", "Commissions", "Gross (Rs)", "TDS (Rs)", "Net to pay (Rs)", "For month", "Reference (UTR)"],
+    ["Partner email", "Payee name", "Method", "UPI id", "Account number", "IFSC", "PAN", "Commissions", "Gross (INR)", "TDS (INR)", "Net to pay (INR)", "For month", "Reference (UTR)"],
     ...run.partners.filter((p) => p.meetsMinimum).map((p) => [
       p.email, p.accountName ?? p.name, p.method === "upi" ? "UPI" : "Bank transfer", p.upiId, p.accountNumber, p.ifsc, p.pan,
       p.commissions, rupeesPlain(p.grossPaise), rupeesPlain(p.tdsPaise), rupeesPlain(p.netPaise), run.period, "",

@@ -802,7 +802,7 @@ b {
 .chooser .wordmark { padding-left: 42px; }
 
 /* ---- the shared family footer block (2026-10-18) ----
-   The Rs 1 payment test and the links to the other things we make. The same HTML on every public page (written by one function in
+   The ₹1 payment test and the links to the other things we make. The same HTML on every public page (written by one function in
    src/lib/public-surface.mjs); a bright card inside the footer, text 14px, every link at least 40px tall. A copy of these rules sits in
    public/legal/legal.css for the hand-kept legal pages; src/lib/company-footer.test.ts pins that the two stay the same. */
 .uf-family{max-width:44rem;margin:20px auto 0;padding:16px 16px 14px;background:#fffdf9;color:#1c2b3a;border:1px solid #d9d4c7;border-radius:14px;text-align:left}
@@ -813,7 +813,7 @@ b {
 .uf-family .uf-pay-link{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:#3b3fb6;color:#fff;font-size:14px;font-weight:700;text-decoration:none}
 .uf-family .uf-links{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .uf-family .uf-links li{margin:0;padding:0}
-.uf-family .uf-links a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:#eceaff;color:#2b2e8f;font-size:14px;font-weight:600;text-decoration:none}
+.uf-family .uf-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:#eceaff;color:#2b2e8f;font-size:14px;font-weight:600;text-decoration:none}
 .uf-family a:focus-visible{outline:3px solid #f5820a;outline-offset:2px}
 
 /* The line each edition landing closes on, set on the page itself (it used to sit inside the dark footer). */
