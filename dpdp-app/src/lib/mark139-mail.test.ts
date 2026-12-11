@@ -61,13 +61,31 @@ describe("139 mark helpers", () => {
 })
 
 describe("139 mark on outbound mail", () => {
+  // S-B2 (0.2.5 follow-up): the mark must be the FIRST thing in every mail, not merely before the first paragraph.
   test("resendPayload puts the mark at the top of both the HTML and the text part", () => {
     const out = buildOutbound("monday", "Your receipt", {})
     const p = resendPayload("person@example.com", out, { html: "<html><body><p>Receipt</p></body></html>", text: "Receipt" })
     const html = String(p.html)
     const text = String(p.text)
+    // The text part's very first characters are the mark.
     expect(text.startsWith(`${MARK_139_TEXT}\n`)).toBe(true)
-    expect(html.indexOf('class="mark139"')).toBeLessThan(html.indexOf("Receipt"))
+    // In the HTML part the mark is the first element after <body>: nothing sits between the two.
+    expect(html).toMatch(/<body[^>]*>\s*<div class="mark139"[^>]*>१३९<\/div>\s*<p>Receipt<\/p>/)
+  })
+
+  test("a mail body with no <body> tag still starts with the mark", () => {
+    const out = buildOutbound("monday", "Fragment", {})
+    const p = resendPayload("person@example.com", out, { html: "<p>Fragment</p>", text: "Fragment" })
+    expect(String(p.html).startsWith('<div class="mark139"')).toBe(true)
+  })
+
+  test("no template hand-places the mark (it is only ever added by the helper, at the top)", () => {
+    // A template that writes class="mark139" itself could put it at the bottom. Only the helper module may write it.
+    const offenders = walk(FUNCTIONS)
+      .filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !f.endsWith(join("_shared", "mark139.ts")))
+      .filter((f) => readFileSync(f, "utf8").includes('class="mark139"'))
+      .map((f) => f.slice(FUNCTIONS.length + 1).replace(/\\/g, "/"))
+    expect(offenders).toEqual([])
   })
 
   test("every function that calls the Resend send API marks its mail (via resendPayload or the inbound withMark139Text)", () => {

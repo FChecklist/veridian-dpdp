@@ -18,6 +18,8 @@ Newest first. One entry per release: version, release date, then what / why / wh
 
 **Tests.** `bun test` in `dpdp-app`: base 0b5289a 823 pass, 14 fail, 7 errors; PR head 444f7fe 834 pass, 10 fail; this release 835 pass, 9 fail (the "no mail says Rs" check now passes). No new failures. The remaining failures are long-standing and unrelated to mail: missing folders in this tree (`drizzle/`, `src/app/dpdp/_components/`) and the missing `src/lib/dpdp-public-surface` module (OWNER-NEEDED, see the PR). Build: `tsc` fails on `src/lib/public-surface.test.ts` with TS2307 (missing `src/lib/dpdp-public-surface`), same as the base.
 
+**S-B2 follow-up (same 0.2.5 release, no version change).** Audit of every outbound mail sender in this repo: all of them already put the mark at the top through `resendPayload` or `withMark139Text`, so no template needed moving. Tests tightened in `src/lib/mark139-mail.test.ts`: the mark must be the first element after `<body>` and the first characters of the text part, and no template may write `class="mark139"` by hand. `src/lib/public-surface.test.ts`: the import of `../../../src/lib/dpdp-public-surface` and the one test that used it (the edition-landings check) were removed, because that module is not in this public-safe copy. The same test passes (50 of 50) in `FChecklist/compliance-tracker`, where the import resolves. No other test changed. Counts after this follow-up: 886 pass, 8 fail, 6 load errors (before: 835 pass, 9 fail, 7 load errors). The remaining failures are missing `drizzle/` and `src/app/dpdp/_components/` folders, not code defects.
+
 ---
 
 ## 0.2.3 - 2026-12-03 (PATCH) - The Devanagari mark, the rupee sign in e-mails, kinder words for removing data
