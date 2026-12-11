@@ -1,0 +1,114 @@
+# VERIDIAN DPDP site: changelog
+
+Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
+
+## 0.2.3 - 2026-12-03 (PATCH) - The Devanagari mark, the rupee sign in e-mails, kinder words for removing data
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+Adds the १३९ mark to every page and e-mail; ₹ in all e-mails; kinder words for removing data.
+
+**Why.** Owner ruling of 2 Dec 2026 (checklist-50 rows 16 and 51, items CL-DPDP-07 and CL-DPDP-08).
+
+**What.**
+- **The mark.** The Latin "139" is replaced by the Devanagari number १३९ (U+0967 U+0969 U+096F): its own element, `lang="hi"`, `aria-hidden="true"`, class `mark139`, no link, no tooltip, no Latin "139" beside it, 8px at 55% opacity, top centre, first child of `<body>` on every served page (static pages, the Vite app shell pages, the generated home, edition and facts pages, and the frozen /original/ copy). One string, `MARK_139` in `src/lib/public-surface.mjs`, still writes the generated pages. `scripts/check-two-doors.mjs` has one narrow exception to its aria-hidden rule: class `mark139` whose whole text is exactly १३९.
+- **Kinder words (CL-DPDP-08).** Signed-in screens say "delete" (the word the legal pages use) where they said "erase": My data ("Delete my data"), the Prove panel (title, hint, box labels, list names), the guide's wording for the blocked account and the matching box label, the request and outcome labels, and the evidence pack heading. What each action does is unchanged; the wire values (`erasure`, `erased`), RPC names and the guide's matchers for server messages are unchanged.
+- **Version** 0.2.3 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer ("Version 0.2.3") and the health route.
+
+**Tests.** `src/lib/release-0-2-3.test.ts` (mark once in an aria-hidden element on every served page, /original/ included; the mail send points; no "erase" in user-facing text). Existing 0.2.2 tests were moved to the new mark and version.
+- **E-mails** (supabase/functions, deployed separately): every mail ends with the १३९ mark once, added where mail leaves (`_shared/mark139.ts` via `resendPayload`, the inbound replies and both auth-mail routes); the invoice, partner-payout and payment labels show the rupee sign (₹) instead of "Rs". Tests: `src/lib/release-0-2-3.test.ts` checks the real send points; the mail tests that pinned the old text now expect the mark and ₹.
+
+## 0.2.2 - 2026-12-02 (PATCH) - Legal-page fixes from the owner's rulings of 2 Dec 2026
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Owner rulings of 2 Dec 2026 (ops-register pending ids VP-2, VP-3, VP-4, VP-6, VP-8, VP-9 and ruling X8, binding): the public pages must not print the seller's street, building, city, state, postal code or a personal Gmail, must write money with the rupee sign, must not carry tick boxes, and every page must carry the version line, the "139" mark and a health address for monitors.
+
+**What.**
+- **Address (X8).** The seller's place is now only "India" in `data/veridian-facts.yaml`, the generated pages (/about/, /partner/terms/, the JSON-LD of every landing, `llms-full.txt`) and the hand-kept pages (terms, privacy, disclaimer, pricing, refund, shipping, contact). The public e-mail on every page is `dpdp@veridian-aios.com`; the personal Gmail is gone. The arbitration seat and the courts in the Terms and the Disclaimer now read "India" (they named Ghaziabad). The Edge Function receipt template `supabase/functions/_shared/billing-mail.ts` (a separate deploy, not shipped by this site deploy) and `src/app/disclaimer/page.tsx` carry the same change so the three stay equal.
+- **Rupee sign (VP-8).** "Rs 999" is now "₹999" on every public page, in the app and in the owner screens; CSV headers of the partner statements use "(INR)" so a spreadsheet never shows wrong characters.
+- **Footers (VP-2, VP-3).** The public "Test a payment (Rs 1)" link is removed, and so are the links to the retired game sites (old pages.dev addresses). The block keeps the Razorpay line and two links (Startup Coach, IT Services by Rajat Agarwal) under "More from the same maker".
+- **Tick boxes (VP-4).** The "I have read the Sales Partner terms ... and I accept them" box is gone (the button now reads "Continue", the terms stay a link); the "This control really does not apply. I understand ..." box is gone (a plain sentence says it is recorded in the History). The sign-up and payment boxes (`TermsBox.tsx`, K2/K3) are NOT changed: the database refuses without them. That needs an owner decision and an Edge Function change.
+- **Home claim (VP-6).** "Prove it - with an uneditable record, held by a third party for 10 years ..." is replaced by "Prove it - with a dated record of each step, kept with the firm, that stays on after the person who set it up has moved on."
+- **Version line, 139 mark, health route (VP-9).** Every footer says "Version 0.2.2". The "139" mark (top centre, 6px, bold) is the first child of `<body>` on every served page (not on the frozen `/original/` copy). `GET /api/status/health` answers 200 `{"ok":true,"version":"0.2.2"}` with no secret and no database call; `scripts/site-health.mjs` now probes it.
+
+**Where.** `data/veridian-facts.yaml`, `src/lib/public-surface.mjs`, `scripts/generate-public-facts.mjs`, `scripts/check-public-surface.mjs`, `functions/api/status/`, the hand-kept pages under `public/`, `src/components/SalesPartner.tsx`, `src/components/onepage/JobActions.tsx`, and the money strings in `src/`.
+
+**Logic.** One facts file and one footer block still write every shared surface; the generator was extended (mark, version line, country-only address) and `--check` pins the generated pages. The build now also fails if any built page lacks the mark, names an address word or a Gmail, or writes "Rs 99".
+
+**Input / output.** No new input. Output: the pages above; one new route.
+
+**Tests.** `src/lib/release-0-2-2.test.ts` (address words, "Rs" money, tick boxes, the 139 mark, the version line, the health route, the removed links and claim). Existing tests were moved to the new text.
+
+**Not changed / not verified.** No Cloudflare, DNS, Vercel or payment-switch change. Edge Functions (`dpdp-pay`, `dpdp-invoice-email`, `dpdp-partner-email`) still format money as "Rs" in e-mails: they are money code and need their own audits. The seller's phone number is still printed (the ruling names the address and the Gmail only). The legal wording is unchanged apart from the place names and still needs the owner's sign-off (gate G8). The Playwright e2e specs were edited but not run (RAM).
+
+## 0.2.1 - 2026-12-01 (PATCH) - Search engines are told dpdp.veridian-aios.com
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Owner order, 1 Dec 2026: the DPDP product is at `dpdp.veridian-aios.com`, and `veridian-aios.com` and `www.veridian-aios.com` redirect to it. This settles the open item in `DEPLOY.md` section 6. The canonical tags named the redirecting apex.
+
+**What.** Canonical, `og:url`, `og:image`, `twitter:image`, JSON-LD `@id`/`url`/`logo`, the sitemap, the `robots.txt` Sitemap line, `llms*.txt` and the facts file's `site` and `company_site` now say `https://dpdp.veridian-aios.com`. The IndexNow ping and the two canonical checks of the live smoke follow.
+
+**Guard.** "One public host" used to refuse any address on `dpdp.`. It now refuses an address on `dpdp.` that points into a private prefix (`/app/`, `/act/`, `/unsubscribe/`, `/copy/`, `/p/`, `/ai/`). The legacy `app.` host is still refused everywhere, and tests also refuse indexing tags that name the old apex.
+
+**Not changed.** No Cloudflare redirect or setting. Sign-in, magic-link, payment-return, AI work link and e-mail link addresses (they use `SITE_ORIGIN` or their own constants, not `PUBLIC_ORIGIN`). The share link (`brand.share_url`, `https://veridian-aios.com/`), which redirects and keeps `?ref=`. The visible "Website" line in the Disclaimer. `scripts/site-health.mjs` and the live-smoke workflow's apex run. Payment-test links.
+
+**Tests.** The pinned host tests were moved to the new value.
+
+## 0.2.0 - 2026-11-30 (MINOR) - Home message and logo on top of main
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**What.**
+- **Home message** for firms (owner orders 24, 25 and 28 Nov): DPDP is regular data hygiene, Discover / Decide / Do, the two Partner kinds, one way in ("Become a partner firm"). The organisation-direct door stays hidden behind `ORG_DIRECT_ENABLED`.
+- **Gentler wording** (audit of PR 2219): firms "can help" in place of "will be needed"; no statement that a client cannot confirm its own work or that the first talk is easy.
+- **Logo:** new shield mark (option C; options A and B kept in `brand/logo-options/`) in `logo.svg`, `logo-mark.svg`, `logo.png`, `og-image.png`, the favicons, the touch icon and the app icons.
+- **Address:** PR 2219 proposed naming `veridian-aios.com` as the main address. That is withdrawn: on 30 Nov that host answered 301 to `dpdp.veridian-aios.com`. Canonical tags still name the apex, as main has them (open owner decision, see `DEPLOY.md` section 6).
+- **Facts file:** `data/veridian-facts.yaml` is main's version 2 with one change (the home page's one-line summary for `llms.txt`): its first sentence names `dpdp.veridian-aios.com`, and main's corrected claims are kept ("Each control names the law it comes from ... or is marked as good practice"). PR 2219's version 3 is not carried over.
+- **Weekly screens:** main's Identify, Classify, Prove screens are the weekly routine in the app. The earlier Discover / Decide / Do app panel and its draft migration 0760 are removed. The home page still uses the words Discover, Decide, Do (open owner decision).
+- **Also carried from the same branch line, not on main before:** firm and client dashboards, the Moneypenny chat mount point, and the optional mail pass-through in `dpdp-inbound-mail` (off unless `MARKETING_FORWARD_TO` is set).
+- **Sign-in and payment code:** as on main.
+
+- **Organisation sign-up is closed while `ORG_DIRECT_ENABLED` is false:** the app refuses to open an organisation account; `/dpdp-institution/` answers 302 and `/dpdp-institutions` 301 to `/partner/`; the page is `noindex` and left out of the sitemap and `llms` files. An organisation link now shows a note and the professional choice, not a ready Firm form.
+- **Organisation offer removed from public text:** the Organisation row on `/pricing/` (existing organisation accounts see their price in the app), the link on the 404 page, and the home summary in `llms.txt`.
+- **Home page sections removed** (with their tests): the sample DPDP file card, the tagline band, "All your questions", the firm contact block and the two-door chooser.
+- **Dashboards:** "Done this week" is now "All three steps done" (it was never limited to a week). The Age column and "Oldest pending" show for a firm only when the data has a date (the server sends none today); the home page no longer says the firm sees how old each item is.
+- **Wording:** no mention of an e-mail invitation (nothing is e-mailed when a client is added).
+- **Live smoke check** follows the switch and the new home headline.
+- **Mail pass-through** (Edge Function, not shipped by the site deploy): only the webhook forwards, never the reconcile job; the copy says it is plain text and names attachments it leaves out.
+
+**Why.** PR 2219 failed audit: it sat on an already-merged base and lacked main's corrections and weekly screens.
+
+Audit of PR 2222 (head `bd1931013`) is the source of the organisation, dashboard, invitation, smoke and mail points above.
+
+**Tests.** The unit and mock end-to-end checks run in CI on the pull request.
+
+## 0.1.0 - 2026-11-28 (MINOR) - Home page speaks to CA, CS, audit and law firms
+
+**What.** The home page hero and the sections below it were rewritten in firm language.
+- Hero: new short headline, a subline that keeps the "not an IT problem, regular data hygiene, apart from the IT team" idea, and two buttons: "Become a partner firm" (/partner/) and "See how it works" (#how).
+- New section "Why CA, CS, audit and law firms will be needed to Discover. Decide. Do." (5 cards; reworded in 0.2.0).
+- New section "How it can evolve a practice and add another service" (5 cards, a link to /pricing/, and the partner button).
+- Kept: nav, Free AI assistant, Sales Partner, Sign in, the three words Discover / Decide / Do, the weekly text, the 3 steps, the two Partner kinds, the Terms line.
+
+**Why.** Owner order, 28 Nov 2026: the whole message should speak to CA, CS, audit and law firms (the Partner door).
+
+**Where.** `src/lib/home-copy.mjs` (all copy), rendered by `scripts/generate-home.mjs` into `index.html` between the `home-firm-first` markers; `src/home.css` (styles at the end); `public/llms-full.txt` (regenerated); `public/version.json` (new); `package.json` version.
+
+**How.** Edit the copy module, run `node scripts/generate-home.mjs` and `node scripts/generate-public-facts.mjs`. The hero rewrite of 28 Nov itself added no script, image, font or dependency (the logo images changed separately, see 0.2.0). Page weight grows by a few kilobytes of text and 14 lines of CSS.
+
+**Logic.** Every claim is taken from the product as it is: each client is added by name and followed in one place (no client e-mail is sent today, so none is claimed); nothing to install and no client system connected; a dated record at each step; plans priced by client count (shown on /pricing/, no amount printed on the home page); VERIDIAN keeps the record and the firm gives professional judgement. Left out on purpose, because the repo does not support it: white-label, any fee amount, any commission figure, any certification promise, any legal duty to audit. House rules kept: no "my" or "your", sentences of 22 words or fewer, no tick box, no banned claim word, no penalty figure, no date. The hero rewrite of 28 Nov itself left title, meta description, Open Graph and JSON-LD as they were on its branch.
+
+**Input.** Owner order and the copy in `HOME_COPY`.
+
+**Output.** Home page HTML (static), `llms-full.txt`, `version.json`.
+
+**Tests.** `bun test --isolate src/lib` (home-copy.test.ts rewritten for the new copy; public-surface.test.ts h1, button and link allow-list updated); e2e specs `home-firm-first` and `agent-by-role` updated for the new h1 and button names (run after a mock build, not run on the boss laptop). Static checks: HTML tag balance, link targets, colour contrast of the new CSS (same tokens as the existing sections).
+
+### 0.1.0 audit fix (28 Nov 2026, PR 2221 AUDIT: FAIL)
+Copy only. Removed the false claim that each client gets an e-mail invitation (the add-client step says nothing is e-mailed yet), in the evolve card and in step 2 of "How it works". Softened two opinions: "Clients can look to...", "Many clients may look for...". Dashboard wording removed from the firm sections. Tests re-pinned.
+
+## 0.0.1 - before 2026-11-28
+
+Firm-first home page (home-message branch, 25 Nov 2026). Not versioned until now.

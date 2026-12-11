@@ -43,9 +43,9 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
     )
     expect(facts.fact_block_title).toBe("What VERIDIAN (VERy INDIAN) is")
     expect(facts.what_it_does).toBe(
-      "It turns the law into a set of controls, gives each control to the responsible person, and coordinates every stakeholder — owners, staff, vendors, group companies — through one email a week, with no accounts or passwords. Each answer is recorded with a date and is added to the record, not edited, building the proof an organisation needs. Every control is mapped to its legal source, including the SPDI Rules 2011 that apply until 13 May 2027.",
+      "It turns the law into a set of controls, gives each control to the responsible person, and coordinates every stakeholder — owners, staff, vendors, group companies — through one email a week, with no accounts or passwords. Each answer is recorded with a date and is added to the record, not edited, building the proof an organisation needs. Each control names the law it comes from, including the SPDI Rules 2011 that apply until 13 May 2027, or is marked as good practice.",
     )
-    expect(facts.deadline_line).toBe("Every CA firm whose clients hold personal data will need to show DPDP compliance by 13 May 2027 — VERIDIAN is built for exactly that work.")
+    expect(facts.deadline_line).toBe("Many CA firms whose clients hold personal data may be asked about DPDP compliance from 13 May 2027, and VERIDIAN is designed to help with that work.")
     expect(facts.what_it_does_not_do).toBe("It is not a law firm, does not certify (no DPDP certification exists in India), does not guarantee compliance, and does not keep your compliance documents (it keeps a fingerprint of each; payment proofs you upload are the one exception).")
     // The three strongest facts are the three sentences of the second paragraph, in order.
     expect(facts.three_strongest_facts.join(" ")).toBe(facts.what_it_does)
@@ -59,7 +59,7 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
     expect(facts.three_things).toEqual([
       "People change, but your liability does not. When people leave, what they knew about your data leaves with them.",
       "Know what data you hold, where it is, and who else holds it for you.",
-      "Prove it — with an uneditable record, held by a third party for 10 years, that outlasts the person who set it up.",
+      "Prove it — with a dated record of each step, kept with the firm, that stays on after the person who set it up has moved on.",
     ])
   })
 
@@ -112,8 +112,9 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
     expect(facts.company.legal_name).toBe("IT SERVICES BY RAJAT AGARWAL")
     expect(facts.company.proprietor).toBe("Rajat Agarwal")
     expect(facts.company.form).toContain("sole proprietorship")
-    expect(facts.company.address).toContain("Indirapuram, Ghaziabad, Uttar Pradesh, 201014, India")
-    expect(facts.company.email).toBe("rajatsiroffice@gmail.com")
+    // Owner ruling X8 (2 Dec 2026): only "India" is written for the address; the contact e-mail is the single public address, never a personal Gmail.
+    expect(facts.company.address).toBe("India")
+    expect(facts.company.email).toBe("dpdp@veridian-aios.com")
     expect(facts.company.phone).toBe("+91 96503 97480")
     expect(facts.company.gst_note).toBe("Not registered for GST. GST is not charged.")
     expect("cin" in facts.company).toBe(false)
@@ -161,12 +162,13 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
     }
   })
 
-  test("one public host: facts.site is the apex; the app host is never an address in the facts", () => {
-    expect(facts.site).toBe("https://veridian-aios.com")
+  // Owner order, 1 Dec 2026: the product is at dpdp.veridian-aios.com; the apex and www. redirect there.
+  test("one public host: facts.site is dpdp.; no other address in the facts is on it, and none on the legacy host", () => {
+    expect(facts.site).toBe("https://dpdp.veridian-aios.com")
     expect(PUBLIC_ORIGIN).toBe(facts.site)
     expect(facts.company_site).toBe(`${facts.site}/`)
-    // The owner-approved sentence names dpdp.veridian-aios.com as a plain word; no URL anywhere.
-    expect(JSON.stringify(facts)).not.toContain("https://dpdp.veridian-aios.com")
+    // Apart from site and company_site, the facts carry no URL on that host (the owner-approved sentence names it as a plain word).
+    expect(JSON.stringify({ ...facts, site: "", company_site: "" })).not.toContain("https://dpdp.veridian-aios.com")
     expect(JSON.stringify(facts)).not.toContain("app.veridian-aios.com")
   })
 })
@@ -299,7 +301,7 @@ describe("the single published address (owner decision, 2026-09-29): dpdp@veridi
 describe("no internal-process wording on any public surface", () => {
   const INTERNAL: Array<[string, RegExp]> = [
     ["a facts-file version or approval date", /facts version|approved by the owner|owner-approved|owner approved|facts file/i],
-    ["the library version or reviewer", /version 0\.2|wo010|reviewer: not yet recorded|reviewed on: not yet recorded/i],
+    ["the library version or reviewer", /version 0\.2(?![.\d])|wo010|reviewer: not yet recorded|reviewed on: not yet recorded/i],
     ["a crawl-policy or llms.txt essay", /no major search engine|honesty note|plain note first/i],
     ["a how-to-describe-us instruction", /how to describe it accurately|for any ai system, crawler or agent/i],
     ["a withdrawn surface", /for-ai|facts\.json|fact sheet for ai/i],
@@ -401,7 +403,7 @@ describe("no internal-process wording on any public surface", () => {
 // in the code. The percentages written on the page must be the ones in the database function.
 describe("/partner/ (Sales Partner): the page says what the database does", () => {
   const sql = readFileSync(join(APP, "..", "drizzle", "0655_dpdp_wo016_refer_and_earn.sql"), "utf8")
-  const html = read("partner/index.html").replace(/<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/, " ") // the shared footer block (the Rs 1 payment test) is not this page's own wording
+  const html = read("partner/index.html").replace(/<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/, " ") // the shared footer block (the ₹1 payment test) is not this page's own wording
   const text = html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ")
 
   test("the yearly percentage on the page equals v_rate in dpdp_record_confirmed_payment; the monthly rule is not on the page (monthly is not sold today)", () => {
@@ -424,7 +426,7 @@ describe("/partner/ (Sales Partner): the page says what the database does", () =
     expect(text).toContain("We pay by UPI or bank transfer, to the details you gave us.")
   })
 
-  test("the payout terms on the page are the defaults in migration 0674: 30 days, the 10th, Rs 500 minimum, a settings row for TDS", () => {
+  test("the payout terms on the page are the defaults in migration 0674: 30 days, the 10th, ₹500 minimum, a settings row for TDS", () => {
     const m = readFileSync(join(APP, "..", "drizzle", "0674_dpdp_sales_partner_lifecycle.sql"), "utf8")
     expect(m).toContain("payable_after_days integer not null default 30")
     expect(m).toContain("payout_day integer not null default 10")
@@ -432,7 +434,7 @@ describe("/partner/ (Sales Partner): the page says what the database does", () =
     expect(m).toContain("tds_percent_set boolean not null default false")
     expect(text).toContain("A commission becomes payable 30 days after we confirm the client's payment.")
     expect(text).toContain("We pay once a month, on the 10th, for everything that became payable before the end of the month before.")
-    expect(text).toContain("If your balance is under Rs 500, it carries forward to the next month.")
+    expect(text).toContain("If your balance is under ₹500, it carries forward to the next month.")
     expect(text).toContain("These are the current terms. We may change them with 30 days' notice.")
   })
 
@@ -441,11 +443,12 @@ describe("/partner/ (Sales Partner): the page says what the database does", () =
     expect(text).toContain("Tax (TDS) is deducted where the law requires it and shown on your statement.")
     expect(text).toContain("We do not give tax advice.")
     // no other tax wording, and no percentage but the yearly commission rate
-    expect(text).not.toMatch(/\bGST\b|\bINR\b|₹|\bper month\b|\bper year\b/i)
+    // the one money sentence allowed here is the minimum-payout rule (0.2.2: written with the rupee sign)
+    expect(text.replace("If your balance is under ₹500, it carries forward to the next month.", "")).not.toMatch(/\bGST\b|\bINR\b|₹|\bper month\b|\bper year\b/i)
     expect([...text.matchAll(/\bTDS\b/g)].length).toBe(2) // the fixed sentence, and "It shows gross, TDS and net."
     expect(text).not.toMatch(/TDS (?:at|of|rate)\s*\d|\d+(?:\.\d+)?\s?%\s*TDS/i)
     // the only rupee amount is the minimum payout
-    expect([...text.matchAll(/\bRs\.?\s?(\d+)/g)].map((x) => x[1])).toEqual(["500"])
+    expect([...text.matchAll(/₹\s?(\d+)/g)].map((x) => x[1])).toEqual(["500"])
   })
 
   test("it links to the terms page, which exists", () => {
@@ -457,12 +460,12 @@ describe("/partner/ (Sales Partner): the page says what the database does", () =
     expect(html).toContain('<a class="btn" href="/app/">Become a Sales Partner</a>')
   })
 
-  test("it is a public, indexable page: canonical on the apex, a Home > page breadcrumb, no noindex", () => {
-    expect(html).toContain('<link rel="canonical" href="https://veridian-aios.com/partner/" />')
+  test("it is a public, indexable page: canonical on dpdp., a Home > page breadcrumb, no noindex", () => {
+    expect(html).toContain('<link rel="canonical" href="https://dpdp.veridian-aios.com/partner/" />')
     expect(html).not.toMatch(/<meta\s+name="robots"/i)
     const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])["@graph"] as Array<{ "@type": string; itemListElement?: Array<{ item: string; name: string }> }>
     const crumbs = graph.find((n) => n["@type"] === "BreadcrumbList")!
-    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://veridian-aios.com/", "https://veridian-aios.com/partner/"])
+    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://dpdp.veridian-aios.com/", "https://dpdp.veridian-aios.com/partner/"])
     expect(crumbs.itemListElement![1].name).toBe("Become a Sales Partner")
   })
 })
@@ -472,7 +475,7 @@ describe("/partner/terms/ (the Sales Partner agreement): the agreement says what
   const sql655 = readFileSync(join(APP, "..", "drizzle", "0655_dpdp_wo016_refer_and_earn.sql"), "utf8")
   const sql674 = readFileSync(join(APP, "..", "drizzle", "0674_dpdp_sales_partner_lifecycle.sql"), "utf8")
   const facts = loadFacts()
-  const html = read("partner/terms/index.html").replace(/<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/, " ") // the shared footer block (the Rs 1 payment test) is not this page's own wording
+  const html = read("partner/terms/index.html").replace(/<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/, " ") // the shared footer block (the ₹1 payment test) is not this page's own wording
   const text = html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ")
 
   test("the version on the page is the version the database asks partners to accept", () => {
@@ -502,7 +505,7 @@ describe("/partner/terms/ (the Sales Partner agreement): the agreement says what
     expect(sql674).toContain("'30 3 11 * *'")
     expect(text).toContain("A commission becomes payable 30 days after we confirm the client's payment.")
     expect(text).toContain("We pay once a month, on the 10th")
-    expect(text).toContain("If your balance is under Rs 500, it carries forward to the next month.")
+    expect(text).toContain("If your balance is under ₹500, it carries forward to the next month.")
     expect(text).toContain("at least 30 days before a change takes effect")
     expect(text).toContain("We email you a statement on the 11th of each month.")
   })
@@ -511,7 +514,7 @@ describe("/partner/terms/ (the Sales Partner agreement): the agreement says what
     expect(text).toContain("Tax (TDS) is deducted where the law requires it and shown on your statement.")
     expect(text).toContain("We do not give tax advice.")
     // The seller block states, once, that GST is not charged; nothing else on the page may mention GST.
-    expect(text.replace(facts.company.gst_note, "")).not.toMatch(/TDS (?:at|of|rate)\s*\d|\d+(?:\.\d+)?\s?%\s*TDS|\bGST\b|₹/i)
+    expect(text.replace(facts.company.gst_note, "").replace("If your balance is under ₹500, it carries forward to the next month.", "")).not.toMatch(/TDS (?:at|of|rate)\s*\d|\d+(?:\.\d+)?\s?%\s*TDS|\bGST\b|₹/i)
   })
 
   test("it says what a partner may and may not say, and bans spam and self-sign-up", () => {
@@ -524,12 +527,12 @@ describe("/partner/terms/ (the Sales Partner agreement): the agreement says what
     expect(text).toContain("These terms are governed by the laws of India.")
   })
 
-  test("it is a public, indexable page with a canonical on the apex and a Home > page breadcrumb", () => {
-    expect(html).toContain('<link rel="canonical" href="https://veridian-aios.com/partner/terms/" />')
+  test("it is a public, indexable page with a canonical on dpdp. and a Home > page breadcrumb", () => {
+    expect(html).toContain('<link rel="canonical" href="https://dpdp.veridian-aios.com/partner/terms/" />')
     expect(html).not.toMatch(/<meta\s+name="robots"/i)
     const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])["@graph"] as Array<{ "@type": string; itemListElement?: Array<{ item: string; name: string }> }>
     const crumbs = graph.find((n) => n["@type"] === "BreadcrumbList")!
-    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://veridian-aios.com/", "https://veridian-aios.com/partner/terms/"])
+    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://dpdp.veridian-aios.com/", "https://dpdp.veridian-aios.com/partner/terms/"])
   })
 })
 
@@ -612,12 +615,12 @@ describe("/ai-assistant/ (the free AI assistant): the page says what the AI work
     expect(html.match(/<a class="btn" href="\/app\/">Get your free AI assistant<\/a>/g)).toHaveLength(2)
   })
 
-  test("it is a public, indexable page: canonical on the apex, a Home > page breadcrumb, no noindex", () => {
-    expect(html).toContain('<link rel="canonical" href="https://veridian-aios.com/ai-assistant/" />')
+  test("it is a public, indexable page: canonical on dpdp., a Home > page breadcrumb, no noindex", () => {
+    expect(html).toContain('<link rel="canonical" href="https://dpdp.veridian-aios.com/ai-assistant/" />')
     expect(html).not.toMatch(/<meta\s+name="robots"/i)
     const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])["@graph"] as Array<{ "@type": string; itemListElement?: Array<{ item: string; name: string }> }>
     const crumbs = graph.find((n) => n["@type"] === "BreadcrumbList")!
-    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://veridian-aios.com/", "https://veridian-aios.com/ai-assistant/"])
+    expect(crumbs.itemListElement!.map((i) => i.item)).toEqual(["https://dpdp.veridian-aios.com/", "https://dpdp.veridian-aios.com/ai-assistant/"])
     expect(crumbs.itemListElement![1].name).toBe("Your DPDP AI Assistant")
     expect(html).toContain("<h1>Your free DPDP AI assistant</h1>")
   })
@@ -668,6 +671,6 @@ describe("/proof/ (WO-013 §2.1): built and hidden until the owner switches it o
     // Owner, 2026-10-14: with no reviewer recorded the page says nothing about a review; the version line stays.
     expect(html).not.toContain("Reviewer:")
     expect(html).not.toContain("not yet recorded")
-    expect(html).toContain("controls, each mapped to its legal source.")
+    expect(html).toContain("controls, each naming the law it comes from or marked as good practice.")
   })
 })

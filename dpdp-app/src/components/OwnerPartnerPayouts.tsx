@@ -122,7 +122,7 @@ export function OwnerPartnerPayouts({ client }: { client: DpdpClient }) {
               <p style={small}>Payable {settings.payableAfterDays} days after the payment is confirmed. Paid once a month on the {settings.payoutDay}th.</p>
               <div className="flex gap-2 items-end flex-wrap" style={{ marginTop: 6 }}>
                 <label style={{ fontSize: 12 }}>TDS % (0 if none)<br /><input value={tds} onChange={(e) => setTds(e.target.value)} inputMode="decimal" style={{ width: 80, border: "1px solid var(--dpdp-line)", borderRadius: 6, padding: "4px 6px" }} /></label>
-                <label style={{ fontSize: 12 }}>Minimum payout (Rs)<br /><input value={min} onChange={(e) => setMin(e.target.value)} inputMode="decimal" style={{ width: 90, border: "1px solid var(--dpdp-line)", borderRadius: 6, padding: "4px 6px" }} /></label>
+                <label style={{ fontSize: 12 }}>Minimum payout (₹)<br /><input value={min} onChange={(e) => setMin(e.target.value)} inputMode="decimal" style={{ width: 90, border: "1px solid var(--dpdp-line)", borderRadius: 6, padding: "4px 6px" }} /></label>
                 <button type="button" disabled={busy === "settings"} onClick={() => void saveSettings()} style={btn}>Save</button>
               </div>
               {!settings.tdsPercentSet && <p style={{ ...small, color: "var(--dpdp-r)", marginTop: 6 }}>The TDS percentage is not set. Set it (your CA decides; 0 is allowed) before you can mark a payout as paid.</p>}

@@ -29,7 +29,7 @@ function shareUrl(code: string | null): string {
 }
 
 function formatRupees(paise: number): string {
-  return `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
 
 export function ShareVeridian({ client, orgId, role, onOpenPartner }: { client: DpdpClient; orgId: string; role: ShareRole; onOpenPartner?: () => void }) {
