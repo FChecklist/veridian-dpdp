@@ -158,9 +158,9 @@ export const FAMILY_BLOCK_LINES = [
 export const FAMILY_BLOCK = FAMILY_BLOCK_LINES.join("\n")
 FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
-/** The site version printed in every footer ("Version 0.2.3"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
+/** The site version printed in every footer ("Version 0.2.4"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.2.3"
+export const SITE_VERSION = "0.2.4"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 

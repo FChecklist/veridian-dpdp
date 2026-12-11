@@ -22,8 +22,10 @@ export const REMINDER_KINDS: readonly ReminderKind[] = ["trial10", "trial3", "tr
 
 export type Rendered = { subject: string; text: string; html: string }
 
+// Money is written with the Indian rupee sign (U+20B9) and never with the old two-letter prefix, as the owner ruled for every e-mail (version 0.2.4).
+// The amount itself is formatted exactly as before (Indian digit grouping, no decimals).
 export function rupees(paise: number): string {
-  return `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
 
 function esc(s: string): string {
@@ -51,8 +53,10 @@ export function dateLabel(ymdOrIso: string): string {
 /** Who issues the receipt. Same values as company.* in dpdp-app/data/veridian-facts.yaml; a test pins them equal. The seller is a sole proprietorship that is not registered for GST: no GSTIN, no CIN, and GST is not charged. */
 export const SELLER = {
   legalName: "IT SERVICES BY RAJAT AGARWAL",
-  address: "B-1105, Shipra Krishna Vista, Indirapuram, Ghaziabad, Uttar Pradesh, 201014, India",
-  email: "rajatsiroffice@gmail.com",
+  // Owner ruling X8 (2 Dec 2026): the seller's place is written as "India" only. The street address was removed from receipts because it is a private address.
+  address: "India",
+  // The one public address (owner decision 29 Sep 2026, data/veridian-facts.yaml contact). It replaces a personal Gmail that was printed on every receipt.
+  email: "dpdp@veridian-aios.com",
   phone: "+91 96503 97480",
   gstNote: "Not registered for GST. GST is not charged.",
 } as const
@@ -103,13 +107,13 @@ export type ReminderInput = {
 }
 
 // ONE WAY TO PAY (Owner decision, 2026-11-02, PR #2193): online, on Razorpay's own page -- no bank transfer, no UPI/UTR steps, no "I have paid" button.
-// The prices below are the live pricing page's (drizzle/0755, 0756): Rs 99 trial pack for 3 months, Rs 999 a month, the yearly plan (priceLabel, read from
-// the database by the caller), and Rs 50 a month / Rs 300 a year for each Professional client beyond 10. A test pins them, so a change of price cannot leave
+// The prices below are the live pricing page's (drizzle/0755, 0756): ₹99 trial pack for 3 months, ₹999 a month, the yearly plan (priceLabel, read from
+// the database by the caller), and ₹50 a month / ₹300 a year for each Professional client beyond 10. A test pins them, so a change of price cannot leave
 // an old number in an e-mail unnoticed.
 const PAY_LINES = (priceLabel: string, appUrl: string): string[] => [
   `To continue, open your owner page, press Billing (bottom left), and then Pay online:`,
   appUrl,
-  `You can choose the Rs 99 trial pack for 3 months, Rs 999 a month, or the yearly plan at ${priceLabel} a year. A Professional firm with more than 10 clients adds Rs 50 a month, or Rs 300 a year, for each extra client.`,
+  `You can choose the ₹99 trial pack for 3 months, ₹999 a month, or the yearly plan at ${priceLabel} a year. A Professional firm with more than 10 clients adds ₹50 a month, or ₹300 a year, for each extra client.`,
   `Razorpay's own page opens and you pay there -- your payment details are entered on Razorpay's page, never on ours. We email you a receipt once the payment is confirmed.`,
 ]
 
@@ -149,7 +153,7 @@ export function renderReminder(r: ReminderInput): Rendered {
         ``,
         `To renew (${r.priceLabel} for the year), open your owner page, press Billing (bottom left), and then Pay online:`,
         r.appUrl,
-        `Razorpay's own page opens and you pay there -- your payment details are entered on Razorpay's page, never on ours. A Professional firm with more than 10 clients adds Rs 300 a year for each extra client. We email you a receipt once the payment is confirmed. If you pay a little late, everything still works for a few days first.`,
+        `Razorpay's own page opens and you pay there -- your payment details are entered on Razorpay's page, never on ours. A Professional firm with more than 10 clients adds ₹300 a year for each extra client. We email you a receipt once the payment is confirmed. If you pay a little late, everything still works for a few days first.`,
       ]
       break
   }

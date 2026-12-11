@@ -2,6 +2,24 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.4 - 2026-12-11 (PATCH) - Rupee sign and seller contact in the e-mails; outbound mark NOT yet applied
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Mail findings for release S-B2 (11 Dec 2026): the e-mails still printed "Rs" and a personal Gmail address, and the outbound mail path did not carry the 139 mark.
+
+**What.**
+- **Rupee sign.** The money helper in `supabase/functions/_shared/billing-mail.ts` and `supabase/functions/dpdp-invoice-email/index.ts` writes ₹ instead of "Rs"; the price text in the receipt and reminders uses ₹ too. Amount formatting is unchanged.
+- **Seller contact.** The seller's place is "India" only (owner ruling X8) and the contact e-mail is `dpdp@veridian-aios.com`, the single public address approved 29 Sep 2026 (`data/veridian-facts.yaml`). The personal Gmail and the street address are gone from the receipt's `SELLER`.
+- **Outbound mark: not applied.** The mail mark helper that 0.2.3 describes (`supabase/functions/_shared/mark139.ts`) is not in this tree or in any branch, and no mail path applies the mark. There was no working pattern to copy, so nothing was added to `mail-outbound.ts`. Open item for the owner.
+- **Version** 0.2.4 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer and the health route.
+
+**Not changed.** The receipt still prints the seller's phone number (not named in the ruling). Other mail code still writes "Rs" (`supabase/functions/dpdp-partner-email/render.ts`, `supabase/functions/dpdp-pay/logic.ts`); it needs its own change.
+
+**Tests.** See the pull request for the before and after counts.
+
+---
+
 ## 0.2.3 - 2026-12-03 (PATCH) - The Devanagari mark, the rupee sign in e-mails, kinder words for removing data
 
 `released` is the date of this release record. This entry does not say that it has been deployed.

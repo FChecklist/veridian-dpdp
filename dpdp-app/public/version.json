@@ -1,6 +1,6 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "released": "2026-12-03",
   "change": "The Devanagari mark on every page and at the end of every e-mail, the rupee sign in e-mails, kinder words for removing data (delete, not erase)",
   "changelog": "dpdp-app/CHANGELOG.md"
