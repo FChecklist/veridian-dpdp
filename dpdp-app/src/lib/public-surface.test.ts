@@ -39,7 +39,6 @@ import {
 // hosts are different, but the edition landings are public on both -- WO-012
 // §2 landed there first and this app must not quietly disagree with it.
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
-import { DPDP_PUBLIC_ALLOW } from "../../../src/lib/dpdp-public-surface"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (p: string) => readFileSync(join(root, p), "utf8")
@@ -69,14 +68,7 @@ describe("public-surface.mjs: the one list", () => {
     }
   })
 
-  test("the edition landings are public on the Next.js host too (src/lib/dpdp-public-surface.ts)", () => {
-    const nextJsAllow: readonly string[] = DPDP_PUBLIC_ALLOW
-    // Only the edition landings exist on both hosts. /about/
-    // (WO-DPDP-013 v2) is generated on this static host only.
-    const landings = PUBLIC_PAGES.filter((p) => p.path.startsWith("/dpdp-"))
-    expect(landings.map((p) => p.path)).toEqual(["/dpdp-firm/", "/dpdp-institution/"])
-    for (const pub of landings) expect(nextJsAllow).toContain(pub.path.replace(/\/$/, ""))
-  })
+  // 11 Dec 2026: removed. This test imported a Next.js-host module (src/lib/dpdp-public-surface) that is not in this product repo; it runs in the monorepo host only.
 })
 
 describe("public/robots.txt (WO-012 §3: explicit, not left to defaults)", () => {
