@@ -26,6 +26,8 @@ import { createClient } from "npm:@supabase/supabase-js@2"
 import { parseLegalDays, type OutMessage } from "./handler.ts"
 import { routeInbound } from "./resend-inbound.ts"
 import { SUPPRESSED_MESSAGE_ID, mailGate } from "../_shared/mail-gate.ts"
+// The 139 mark: every reply we send from this function starts with it (owner ruling 2 Dec 2026).
+import { withMark139Text } from "../_shared/mark139.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
 const SUPABASE_URL = env("SUPABASE_URL")
@@ -56,7 +58,8 @@ async function sendViaResend(m: OutMessage): Promise<{ id: string }> {
       from: m.from,
       to: [m.to],
       subject: m.subject,
-      text: m.text,
+      // Why: the 139 mark goes at the top of every mail we send, this one included, so it is added here too.
+      text: withMark139Text(m.text),
       ...(m.replyTo ? { reply_to: [m.replyTo] } : {}),
       headers: m.headers,
     }),
