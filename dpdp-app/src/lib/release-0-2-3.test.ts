@@ -36,7 +36,8 @@ export function markProblemsHtml(html: string): string[] {
   else {
     if (!/\saria-hidden="true"/.test(el[2])) out.push('the mark element is not aria-hidden="true"')
     if (!/\slang="hi"/.test(el[2])) out.push('the mark element has no lang="hi"')
-    if (!/\sclass="mark139"/.test(el[2])) out.push('the mark element is not class "mark139"')
+    // GATES rule 7 adds "notranslate" beside "mark139", so the class list may carry it.
+    if (!/\sclass="mark139(?:\s+notranslate)?"/.test(el[2])) out.push('the mark element is not class "mark139"')
     if (/\shref=|\stitle=/i.test(el[2])) out.push("the mark has a link or a tooltip")
   }
   if (/<a\b[^>]*>\s*(?:<[^>]+>\s*)*१३९/i.test(html)) out.push("the mark is inside a link")
@@ -83,7 +84,7 @@ const DIST = existsSync(join(root, "dist")) ? walk("dist").filter((f) => f.endsW
 describe("0.2.3 (a): the Devanagari mark on every page", () => {
   test("the constant is the Devanagari number, aria-hidden, lang hi, class mark139, with no Latin digits", () => {
     expect(MARK_139_TEXT).toBe(DEVANAGARI_139)
-    expect(MARK_139).toContain('class="mark139" lang="hi" aria-hidden="true"')
+    expect(MARK_139).toContain('class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true"')
     expect(MARK_139).toContain(`>${DEVANAGARI_139}</div>`)
     expect(MARK_139).not.toMatch(/>\s*139\s*</)
     expect(markProblemsHtml(`<body>${MARK_139}</body>`)).toEqual([])

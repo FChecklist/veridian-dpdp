@@ -26,20 +26,24 @@ const MARK_139_HTML =
 
 // Plain-English: this recognises the mark by its class name ("mark139"), whatever other classes sit
 // beside it. It is used so a body that already has the mark is not given a second one.
-const MARK_139_CLASS_RE = /class="[^"]*\bmark139\b[^"]*"/
+// Plain-English: finds any mark element already in the HTML, wherever it sits, so it can be removed.
+// Only the mark's own div is matched (its content is digits only, so a simple pattern is enough).
+const MARK_139_ELEMENT_RE = /<div\b[^>]*\bclass="[^"]*\bmark139\b[^"]*"[^>]*>[^<]*<\/div>/gi
 
 /**
  * The HTML body with the mark as its first child, so it sits at the top of the mail.
- * Adds it only once: a body that already carries the mark is returned unchanged, so a retry cannot stack two marks.
- * An empty body stays empty (nothing to mark).
+ * Any mark already in the body is taken out first, then exactly one copy is put at the top.
+ * So a body with the mark in the wrong place is moved to the top (not left misplaced), and a retry
+ * never stacks a second mark. An empty body stays empty (nothing to mark).
  */
 export function withMark139Html(html: string): string {
   if (!html) return html
-  if (MARK_139_CLASS_RE.test(html)) return html
-  const open = /<body\b[^>]*>/i.exec(html) // the <body> tag, if the template has one
-  if (!open) return MARK_139_HTML + html // a fragment with no <body>: the mark goes first
+  // Plain-English: remove every existing mark first, so the one we add is the only one.
+  const cleaned = html.replace(MARK_139_ELEMENT_RE, "")
+  const open = /<body\b[^>]*>/i.exec(cleaned) // the <body> tag, if the template has one
+  if (!open) return MARK_139_HTML + cleaned // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length
-  return html.slice(0, at) + MARK_139_HTML + html.slice(at)
+  return cleaned.slice(0, at) + MARK_139_HTML + cleaned.slice(at)
 }
 
 /**

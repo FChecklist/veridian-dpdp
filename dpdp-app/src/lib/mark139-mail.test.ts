@@ -60,11 +60,23 @@ describe("139 mark helpers", () => {
     expect(h).not.toMatch(/>\s*139\s*</)
   })
 
-  test("HTML: a mark already in the body (even with the classes in another order) is not doubled", () => {
+  test("HTML: a mark already in the body (even at the bottom, classes in another order) is moved to the top, not doubled", () => {
     const body = `<html><body><p>Hi</p><div class="notranslate mark139" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
     const out = withMark139Html(body)
-    expect(out).toBe(body) // a retry on a marked body changes nothing
+    // Exactly one mark, and it is the first child of <body> (before the paragraph).
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf('class="mark139 notranslate"')).toBeGreaterThan(out.indexOf("<body>"))
+    expect(out.indexOf('class="mark139 notranslate"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
+    // A second pass changes nothing.
+    expect(withMark139Html(out)).toBe(out)
+  })
+
+  test("HTML: a misplaced mark is removed from its old spot, leaving one mark first in <body>", () => {
+    const body = `<html><body><p>Top</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div><p>End</p></body></html>`
+    const out = withMark139Html(body)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf(MARK_139_TEXT)).toBeLessThan(out.indexOf("<p>Top</p>"))
+    expect(out).toContain("<p>End</p>")
   })
 
   test("text: the mark is on the first line, then a blank line, and is added only once", () => {

@@ -168,7 +168,8 @@ FACT_COPY.push(VERSION_LINE)
  * the generator, inserted by hand into the other pages, and pinned on every deployed page by src/lib/release-0-2-2.test.ts. */
 /** The Devanagari number 139 (U+0967 U+0969 U+096F), the one decorative mark. Never written as a Latin "139" beside it. */
 export const MARK_139_TEXT = "१३९"
-export const MARK_139 = `<div class="mark139" lang="hi" aria-hidden="true" style="position:fixed;top:0;left:50%;transform:translateX(-50%);font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;letter-spacing:0;opacity:.55;z-index:1;pointer-events:none;user-select:none">${MARK_139_TEXT}</div>`
+// GATES rule 7 (owner): translate="no" and class "notranslate" stop a browser translator from changing the Devanagari digits.
+export const MARK_139 = `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="position:fixed;top:0;left:50%;transform:translateX(-50%);font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;letter-spacing:0;opacity:.55;z-index:1;pointer-events:none;user-select:none">${MARK_139_TEXT}</div>`
 
 /** The ownership line at the end of every public footer (coordinator, 2026-10-02), from facts.company. */
 const COMPANY_FOOTER = companyFooterParts(FACTS)
