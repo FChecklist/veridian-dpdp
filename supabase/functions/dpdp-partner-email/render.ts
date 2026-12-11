@@ -19,7 +19,7 @@ export type Rendered = { subject: string; text: string; html: string }
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0)
 const str = (v: unknown): string => (typeof v === "string" ? v : "")
 
-// Money is written with the rupee sign (U+20B9), never "Rs" (owner ruling X8, 2 Dec 2026).
+// Money is written with the rupee sign (U+20B9), never the old two-letter prefix (owner ruling X8, 2 Dec 2026).
 export function rupees(paise: number): string {
   return `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }

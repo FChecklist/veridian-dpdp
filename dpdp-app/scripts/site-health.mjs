@@ -42,7 +42,7 @@ for (const path of PAGES) {
   else if (r.totalMs > SLOW_MS) problems.push(`${path}: slow, ${r.totalMs} ms to finish (limit ${SLOW_MS} ms)`)
 }
 for (const [path, opts, label] of [
-  ["/api/status/health", { expectText: '"ok":true' }, "health route (0.2.4)"],
+  ["/api/status/health", { expectText: '"ok":true' }, "health route (0.2.5)"],
   ["/rum.js", { expectText: "/api/telemetry" }, "monitoring script"],
   ["/visit.js", { expectText: "/api/visit" }, "visit-journey script"],
   ["/pwa.js", { expectText: "/sw.js" }, "install (service-worker registration) script"],

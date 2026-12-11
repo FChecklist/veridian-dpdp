@@ -140,7 +140,7 @@ describe("0.2.3 (a, b): e-mails", () => {
   test("every way out of the platform adds the mark: resendPayload, the inbound replies and both auth-mail routes", () => {
     if (!MAIL_FILES.length) return // this folder on its own has no mail code (see the header)
     for (const [f, re] of SENDERS) expect(read(f), f).toMatch(re)
-    // dpdp-auth-send-email is NOT in this tree (see the 0.2.4 changelog). Check it only when it exists, so a missing route is reported, not faked.
+    // dpdp-auth-send-email is NOT in this tree (see the 0.2.5 changelog). Check it only when it exists, so a missing route is reported, not faked.
     const authRoute = "../supabase/functions/dpdp-auth-send-email/handler.ts"
     if (existsSync(join(root, authRoute))) expect(read(authRoute).match(/html: withMark139Html\(m\.html\)/g)?.length).toBe(2)
     // every other direct Resend / Cloudflare send in the mail code goes through resendPayload

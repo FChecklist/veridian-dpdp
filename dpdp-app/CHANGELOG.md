@@ -2,7 +2,7 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## 0.2.4 - 2026-12-11 (PATCH) - Rupee sign, seller contact and the 139 mark in the e-mails
+## 0.2.5 - 2026-12-11 (PATCH) - Rupee sign, seller contact and the 139 mark in the e-mails
 
 `released` is the date of this release record. This entry does not say that it has been deployed.
 
@@ -12,11 +12,11 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - **Rupee sign.** The money helper in `supabase/functions/_shared/billing-mail.ts` and `supabase/functions/dpdp-invoice-email/index.ts` writes ₹ instead of "Rs"; the price text in the receipt and reminders uses ₹ too. Amount formatting is unchanged. The two remaining "Rs" writers are fixed too: `supabase/functions/dpdp-partner-email/render.ts` (`rupees`, the partner payout mail) and `supabase/functions/dpdp-pay/logic.ts` (`rupeesLabel`). Both now write ₹.
 - **Seller contact.** The seller's place is "India" only (owner ruling X8) and the contact e-mail is `dpdp@veridian-aios.com`, the single public address approved 29 Sep 2026 (`data/veridian-facts.yaml`). The personal Gmail and the street address are gone from the receipt's `SELLER`. The receipt's phone number `+91 96503 97480` is kept: it is the `company.phone` value in `data/veridian-facts.yaml`, in a block the owner approved (`owner_approved: true`).
 - **The 139 mark on outbound e-mail (new code).** `supabase/functions/_shared/mark139.ts` (new file) writes the mark (`१३९`, U+0967 U+0969 U+096F) at the TOP of every mail (this replaces the 0.2.3 wording that said mail ends with it): first child of `<body>` in the HTML part, first line of the text part. The helper adds it only once. `resendPayload` in `supabase/functions/_shared/mail-outbound.ts` applies it, so every Resend send that goes through it is marked (receipts, reminders, the AI link, audit lifecycle, invoices, Monday mail, partner mail). The inbound-mail reply path (`supabase/functions/dpdp-inbound-mail/index.ts`) applies it too. Tests: `src/lib/mark139-mail.test.ts` (new) and `src/lib/release-0-2-3.test.ts` (the mark is at the top of the text part; the auth-mail route is checked only if it exists).
-- **Not in this tree:** `supabase/functions/dpdp-auth-send-email` (the auth-mail route) does not exist in this repository. Its 139 mark is OWNER-NEEDED: it must be added when that route is brought into this tree.
-- **Version.** Stays 0.2.4. The web pages did not change, so the site version line is not bumped; the mail changes are in `supabase/functions` (deployed separately) and are covered by this entry.
-- **Version** 0.2.4 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer and the health route.
+- **Sign-in mail is not in this repository.** `supabase/functions/dpdp-auth-send-email` lives in `FChecklist/compliance-tracker` (main, not this repo). Its 139 mark is handled there on a separate PR (`fix/dpdp-auth-mail-139-2026-12-11`): the mark moves to the top of sign-in mail, version 0.2.4 there.
+- **Version.** Bumped 0.2.4 -> 0.2.5 (PATCH). Mail behaviour changed, so the version is bumped everywhere it is tracked, the footer and the health route included. The mail code in `supabase/functions` is deployed separately.
+- **Version** 0.2.5 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer and the health route.
 
-**Tests.** `bun test` in `dpdp-app`: before (base 0b5289a) 823 pass, 14 fail, 7 errors; after this entry 834 pass, 10 fail, 7 errors. The failing set after is a subset of the failing set before. The 7 errors are missing folders in this tree (drizzle, src/app), the same before and after. Build: `tsc` fails on `src/lib/public-surface.test.ts` (missing `src/lib/dpdp-public-surface`), same as the base.
+**Tests.** `bun test` in `dpdp-app`: base 0b5289a 823 pass, 14 fail, 7 errors; PR head 444f7fe 834 pass, 10 fail; this release 835 pass, 9 fail (the "no mail says Rs" check now passes). No new failures. The remaining failures are long-standing and unrelated to mail: missing folders in this tree (`drizzle/`, `src/app/dpdp/_components/`) and the missing `src/lib/dpdp-public-surface` module (OWNER-NEEDED, see the PR). Build: `tsc` fails on `src/lib/public-surface.test.ts` with TS2307 (missing `src/lib/dpdp-public-surface`), same as the base.
 
 ---
 

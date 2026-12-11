@@ -157,16 +157,16 @@ describe("VP-2, VP-3, VP-6: links and claims that are gone", () => {
 describe("VP-9: version line, the 139 mark and the health route", () => {
   test("one version everywhere: package.json, public/version.json, the footer constant, the health route and the changelog's top entry", () => {
     const pkg = JSON.parse(read("package.json")).version
-    expect(pkg).toBe("0.2.4")
+    expect(pkg).toBe("0.2.5")
     expect(JSON.parse(read("public/version.json")).version).toBe(pkg)
     expect(SITE_VERSION).toBe(pkg)
     expect(HEALTH_VERSION).toBe(pkg)
     expect(/^## (?:\[)?0\.2\.3/m.test(read("CHANGELOG.md"))).toBe(true)
-    expect(read("CHANGELOG.md").indexOf("## 0.2.4")).toBeLessThan(read("CHANGELOG.md").indexOf("## 0.2.2"))
+    expect(read("CHANGELOG.md").indexOf("## 0.2.5")).toBeLessThan(read("CHANGELOG.md").indexOf("## 0.2.2"))
   })
 
-  test("every footer on every served page says 'Version 0.2.4'", () => {
-    expect(VERSION_LINE).toBe('<p class="footer-version">Version 0.2.4</p>')
+  test("every footer on every served page says 'Version 0.2.5'", () => {
+    expect(VERSION_LINE).toBe('<p class="footer-version">Version 0.2.5</p>')
     for (const f of DEPLOYED_HTML.filter((s) => !PRIVATE_PAGES.some((p) => p.source === s))) {
       expect(read(f), f).toContain(VERSION_LINE)
     }
@@ -190,7 +190,7 @@ describe("VP-9: version line, the 139 mark and the health route", () => {
     expect(res.headers.get("content-type")).toContain("application/json")
     expect(res.headers.get("cache-control")).toBe("no-store")
     const body = (await res.json()) as Record<string, unknown>
-    expect(body).toEqual({ ok: true, version: "0.2.4" })
+    expect(body).toEqual({ ok: true, version: "0.2.5" })
     expect(Object.keys(body).sort()).toEqual(["ok", "version"])
     const head = healthResponse("HEAD")
     expect(head.status).toBe(200)

@@ -22,7 +22,7 @@ export const REMINDER_KINDS: readonly ReminderKind[] = ["trial10", "trial3", "tr
 
 export type Rendered = { subject: string; text: string; html: string }
 
-// Money is written with the Indian rupee sign (U+20B9) and never with the old two-letter prefix, as the owner ruled for every e-mail (version 0.2.4).
+// Money is written with the Indian rupee sign (U+20B9) and never with the old two-letter prefix, as the owner ruled for every e-mail (version 0.2.5).
 // The amount itself is formatted exactly as before (Indian digit grouping, no decimals).
 export function rupees(paise: number): string {
   return `₹${(paise / 100).toLocaleString("en-IN")}`
