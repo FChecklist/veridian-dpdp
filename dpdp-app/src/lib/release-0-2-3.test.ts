@@ -140,9 +140,11 @@ describe("0.2.3 (a, b): e-mails", () => {
   test("every way out of the platform adds the mark: resendPayload, the inbound replies and both auth-mail routes", () => {
     if (!MAIL_FILES.length) return // this folder on its own has no mail code (see the header)
     for (const [f, re] of SENDERS) expect(read(f), f).toMatch(re)
-    // dpdp-auth-send-email is NOT in this tree (see the 0.2.5 changelog). Check it only when it exists, so a missing route is reported, not faked.
+    // dpdp-auth-send-email is NOT in this tree (see the 0.2.5 changelog). It is a real gap, so a missing file FAILS this test with the
+    // file name and the reason. It must never pass silently: a skipped check looks the same as a checked one in the test report.
     const authRoute = "../supabase/functions/dpdp-auth-send-email/handler.ts"
-    if (existsSync(join(root, authRoute))) expect(read(authRoute).match(/html: withMark139Html\(m\.html\)/g)?.length).toBe(2)
+    expect(existsSync(join(root, authRoute)), `${authRoute} is missing: the sign-in mail route is not in this tree (it lives in FChecklist/compliance-tracker), so its 139 mark cannot be checked here`).toBe(true)
+    expect(read(authRoute).match(/html: withMark139Html\(m\.html\)/g)?.length, `${authRoute}: expected 2 sign-in mails carrying the mark`).toBe(2)
     // every other direct Resend / Cloudflare send in the mail code goes through resendPayload
     for (const f of MAIL_FILES) {
       const s = read(f)

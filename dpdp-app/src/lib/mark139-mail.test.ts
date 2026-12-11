@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 // VERIDIAN DPDP -- the 139 mark on outbound e-mail.
-//   Project: VERIDIAN DPDP   Version: 0.2.5   Change ID: unverified   Date: 2026-12-11   Release: S-B2
+//   Project: VERIDIAN DPDP   Version: 0.2.6   Change ID: unverified   Date: 2026-12-11   Release: S-B2
 // Purpose: owner ruling (2 Dec 2026) says every e-mail carries the Devanagari number १३९ (a static symbol).
 // The brief for S-B2 puts it at the TOP of each mail. These tests prove two things:
 //   (1) the helper in supabase/functions/_shared/mark139.ts puts the mark at the top, once, and never stacks it;
@@ -88,16 +88,35 @@ describe("139 mark on outbound mail", () => {
     expect(offenders).toEqual([])
   })
 
-  test("every function that calls the Resend send API marks its mail (via resendPayload or the inbound withMark139Text)", () => {
-    const senders = walk(FUNCTIONS)
-      .filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f))
+  // 0.2.6: the scan also covers scripts/ (the placement test send used to be missed, because only supabase/functions was read).
+  // The list is pinned EXACTLY, not counted: a new sender cannot appear unnoticed, because whoever adds one must add its path here,
+  // and the test then checks that it marks its mail. Paths are relative to the repo root.
+  const REPO = join(import.meta.dir, "..", "..", "..")
+  const EXPECTED_SENDERS = [
+    "scripts/dpdp-inbox-placement.ts",
+    "supabase/functions/_shared/billing-mail.ts", // receipts and reminders
+    "supabase/functions/dpdp-ai-link/index.ts",
+    "supabase/functions/dpdp-audit-lifecycle/index.ts",
+    "supabase/functions/dpdp-invoice-email/index.ts",
+    "supabase/functions/dpdp-inbound-mail/index.ts", // inbound replies, marked with withMark139Text
+    "supabase/functions/dpdp-monday-email/index.ts",
+    "supabase/functions/dpdp-partner-email/index.ts",
+  ]
+  test("every file that calls the Resend send API marks its mail (via resendPayload or withMark139 helpers); the list of senders is pinned", () => {
+    const senders = [walk(FUNCTIONS), walk(join(REPO, "scripts"))]
+      .flat()
+      .filter((f) => /\.(ts|mjs)$/.test(f) && !/\.test\.ts$/.test(f))
       .filter((f) => /https:\/\/api\.resend\.com\/emails["'`]/.test(readFileSync(f, "utf8")))
-      .map((f) => f.slice(FUNCTIONS.length + 1).replace(/\\/g, "/"))
-    // Seven send points exist in this tree: billing-mail (receipts, reminders), ai-link, audit-lifecycle, invoice, monday, partner, inbound.
-    expect(senders.length).toBeGreaterThanOrEqual(7)
+      .map((f) => f.slice(REPO.length + 1).replace(/\\/g, "/"))
+      .sort()
+    expect(senders).toEqual([...EXPECTED_SENDERS].sort())
     for (const rel of senders) {
-      const src = readFileSync(join(FUNCTIONS, rel), "utf8")
-      expect(/resendPayload\(|withMark139Text\(/.test(src), rel).toBe(true)
+      const src = readFileSync(join(REPO, rel), "utf8")
+      expect(/resendPayload\(|withMark139Text\(|withMark139Html\(/.test(src), rel).toBe(true)
     }
+    // The placement test send must add the mark to BOTH parts, not just one.
+    const placement = readFileSync(join(REPO, "scripts", "dpdp-inbox-placement.ts"), "utf8")
+    expect(placement).toContain("withMark139Html(o.rendered.html)")
+    expect(placement).toContain("withMark139Text(o.rendered.text)")
   })
 })

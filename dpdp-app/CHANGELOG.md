@@ -2,6 +2,21 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.6 - 2026-12-11 (PATCH) - The 139 mark on the placement test mail, a strict sign-in route check, a pinned sender list
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Audit-A minor findings and the S-B2 review (11 Dec 2026): the inbox placement test script sent e-mail without the 139 mark; the sign-in route check passed silently when its file was missing; the sender scan read only `supabase/functions`; the sender count was a hardcoded 7.
+
+**What.**
+- **Placement test mail carries the mark.** `scripts/dpdp-inbox-placement.ts` adds the mark with `withMark139Html` and `withMark139Text` from `supabase/functions/_shared/mark139.ts`, the helpers `resendPayload` uses. The mark is first in both the HTML body and the text part. The A/B/C variants are built before marking and are unchanged. Mail behaviour changed, so PATCH.
+- **Sign-in route check is strict.** `src/lib/release-0-2-3.test.ts`: a missing `supabase/functions/dpdp-auth-send-email/handler.ts` now FAILS the test, with the file name and the reason. It used to pass silently. The file is not in this tree, so the test fails until it is present (a known failure, see the PR).
+- **Sender scan covers `scripts/` and pins the list.** `src/lib/mark139-mail.test.ts` reads `supabase/functions` and `scripts/` for the Resend send URL and asserts the exact list of 8 senders, replacing the hardcoded count of 7. It also checks that the placement script marks both parts.
+- **Version.** 0.2.5 -> 0.2.6 (PATCH) in `package.json`, `public/version.json`, `SITE_VERSION`, every footer, the health route, `scripts/site-health.mjs` and the version-pin tests.
+- **Version history of this repo, one line.** 0.2.3 (0b5289a, 3 Dec) -> 0.2.4 (09fbfb5, rupee sign and seller contact, which has no entry of its own) -> 0.2.5 (574c3cf) -> 0.2.6 (this release).
+
+**Tests.** `bun test` in `dpdp-app` on a fresh `bun install --frozen-lockfile`, 894 tests in 61 files. Base abdfe74: 886 pass, 8 fail, 6 load errors. This release: 885 pass, 9 fail, 6 load errors. The one new failure is the sign-in route check (`dpdp-auth-send-email` missing), which fails on purpose. Build (`bun run build`): exit 0 on both.
+
 ## 0.2.5 - 2026-12-11 (PATCH) - Rupee sign, seller contact and the 139 mark in the e-mails
 
 `released` is the date of this release record. This entry does not say that it has been deployed.
@@ -16,9 +31,9 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - **Version.** Bumped 0.2.4 -> 0.2.5 (PATCH). Mail behaviour changed, so the version is bumped everywhere it is tracked, the footer and the health route included. The mail code in `supabase/functions` is deployed separately.
 - **Version** 0.2.5 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer and the health route.
 
-**Tests.** `bun test` in `dpdp-app`: base 0b5289a 823 pass, 14 fail, 7 errors; PR head 444f7fe 834 pass, 10 fail; this release 835 pass, 9 fail (the "no mail says Rs" check now passes). No new failures. The remaining failures are long-standing and unrelated to mail: missing folders in this tree (`drizzle/`, `src/app/dpdp/_components/`) and the missing `src/lib/dpdp-public-surface` module (OWNER-NEEDED, see the PR). Build: `tsc` fails on `src/lib/public-surface.test.ts` with TS2307 (missing `src/lib/dpdp-public-surface`), same as the base.
+**Tests.** `bun test` in `dpdp-app`: the earlier counts for this release (823, 834 and 835 pass) were not reproduced on a fresh install and are superseded by the counts in the 0.2.6 entry (base abdfe74: 886 pass, 8 fail, 6 load errors). The "no mail says Rs" check passes. No new failures. The remaining failures are long-standing and unrelated to mail: missing folders in this tree (`drizzle/`, `src/app/dpdp/_components/`) and the missing `src/lib/dpdp-public-surface` module (OWNER-NEEDED, see the PR). Build: `tsc` fails on `src/lib/public-surface.test.ts` with TS2307 (missing `src/lib/dpdp-public-surface`), same as the base.
 
-**S-B2 follow-up (same 0.2.5 release, no version change).** Audit of every outbound mail sender in this repo: all of them already put the mark at the top through `resendPayload` or `withMark139Text`, so no template needed moving. Tests tightened in `src/lib/mark139-mail.test.ts`: the mark must be the first element after `<body>` and the first characters of the text part, and no template may write `class="mark139"` by hand. `src/lib/public-surface.test.ts`: the import of `../../../src/lib/dpdp-public-surface` and the one test that used it (the edition-landings check) were removed, because that module is not in this public-safe copy. The same test passes (50 of 50) in `FChecklist/compliance-tracker`, where the import resolves. No other test changed. Counts after this follow-up: 886 pass, 8 fail, 6 load errors (before: 835 pass, 9 fail, 7 load errors). The remaining failures are missing `drizzle/` and `src/app/dpdp/_components/` folders, not code defects.
+**S-B2 follow-up (same 0.2.5 release, no version change).** Audit of every outbound mail sender in this repo: all of them already put the mark at the top through `resendPayload` or `withMark139Text`, so no template needed moving. Tests tightened in `src/lib/mark139-mail.test.ts`: the mark must be the first element after `<body>` and the first characters of the text part, and no template may write `class="mark139"` by hand. `src/lib/public-surface.test.ts`: the import of `../../../src/lib/dpdp-public-surface` and the one test that used it (the edition-landings check) were removed, because that module is not in this public-safe copy. The same test passes (50 of 50) in `FChecklist/compliance-tracker`, where the import resolves. No other test changed. Counts at abdfe74 on a fresh install: 886 pass, 8 fail, 6 load errors. The remaining failures are missing `drizzle/` and `src/app/dpdp/_components/` folders, not code defects.
 
 ---
 

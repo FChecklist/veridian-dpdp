@@ -1,5 +1,5 @@
 // VERIDIAN DPDP -- the "139" mark for e-mails.
-//   Project: VERIDIAN DPDP (dpdp-app / supabase functions)   Version: 0.2.5   Change ID: unverified
+//   Project: VERIDIAN DPDP (dpdp-app / supabase functions)   Version: 0.2.6   Change ID: unverified
 //   Date: 2026-12-11   Release: S-B2
 //
 // PURPOSE: the owner ruled (2 Dec 2026, binding) that the number 139 appears only in
