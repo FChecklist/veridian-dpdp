@@ -2,6 +2,20 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.7 - 2026-12-11 (PATCH) - The 139 mark carries translate="no" and class "notranslate" (GATES rule 7)
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** GATES rule 7 (owner, 2 Dec 2026, S-B2 11 Dec): the Devanagari mark must be marked `lang="hi" translate="no" class="notranslate"`. The audit found the mark in `supabase/functions/_shared/mark139.ts` had `lang` and `aria-hidden` but not `translate` or `notranslate`.
+
+**What.**
+- **Mark attributes.** `supabase/functions/_shared/mark139.ts`: the mark is now `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">१३९</div>`. The class list keeps `mark139` and adds `notranslate`.
+- **Same position.** The mark is still the first child of `<body>` (or the first thing in a fragment), and the text part still starts with it.
+- **No doubling.** The check that stops a second mark now matches the class name `mark139` anywhere in the class list, because the class changed. Without this a body that already had the mark could be given a second one.
+- **Version** 0.2.7 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer, the health route, and `scripts/site-health.mjs`. The wrangler.toml fallback address is not changed.
+
+**Tests.** `dpdp-app/src/lib/mark139-mail.test.ts`: the GATES rule 7 attributes are asserted (lang hi, translate no, class notranslate, aria-hidden, no Latin 139); a mark already in the body with the classes in another order is not doubled; existing mark assertions now match the new class. `release-0-2-2.test.ts` version pins moved to 0.2.7.
+
 ## 0.2.6 - 2026-12-11 (PATCH) - The 139 mark on the placement test mail, a strict sign-in route check, a pinned sender list
 
 `released` is the date of this release record. This entry does not say that it has been deployed.

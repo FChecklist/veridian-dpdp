@@ -1,5 +1,5 @@
 // VERIDIAN DPDP -- the "139" mark for e-mails.
-//   Project: VERIDIAN DPDP (dpdp-app / supabase functions)   Version: 0.2.6   Change ID: unverified
+//   Project: VERIDIAN DPDP (dpdp-app / supabase functions)   Version: 0.2.7   Change ID: unverified
 //   Date: 2026-12-11   Release: S-B2
 //
 // PURPOSE: the owner ruled (2 Dec 2026, binding) that the number 139 appears only in
@@ -18,9 +18,15 @@ export const MARK_139_TEXT = "१३९"
 
 // The same element the web pages use (class mark139, lang hi, aria-hidden), styled inline because
 // mail clients ignore stylesheets. It is aria-hidden so a screen reader does not read a Devanagari number out loud.
+// GATES rule 7 (owner): translate="no" and class "notranslate" stop a browser or mail client from
+// translating the Devanagari digits. The class list keeps "mark139" and adds "notranslate".
 const MARK_139_HTML =
-  `<div class="mark139" lang="hi" aria-hidden="true" style="font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;` +
+  `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;` +
   `text-align:center;opacity:.55">${MARK_139_TEXT}</div>`
+
+// Plain-English: this recognises the mark by its class name ("mark139"), whatever other classes sit
+// beside it. It is used so a body that already has the mark is not given a second one.
+const MARK_139_CLASS_RE = /class="[^"]*\bmark139\b[^"]*"/
 
 /**
  * The HTML body with the mark as its first child, so it sits at the top of the mail.
@@ -29,7 +35,7 @@ const MARK_139_HTML =
  */
 export function withMark139Html(html: string): string {
   if (!html) return html
-  if (html.includes('class="mark139"')) return html
+  if (MARK_139_CLASS_RE.test(html)) return html
   const open = /<body\b[^>]*>/i.exec(html) // the <body> tag, if the template has one
   if (!open) return MARK_139_HTML + html // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length

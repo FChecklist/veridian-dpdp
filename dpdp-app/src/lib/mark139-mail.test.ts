@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 // VERIDIAN DPDP -- the 139 mark on outbound e-mail.
-//   Project: VERIDIAN DPDP   Version: 0.2.6   Change ID: unverified   Date: 2026-12-11   Release: S-B2
+//   Project: VERIDIAN DPDP   Version: 0.2.7   Change ID: unverified   Date: 2026-12-11   Release: S-B2
 // Purpose: owner ruling (2 Dec 2026) says every e-mail carries the Devanagari number १३९ (a static symbol).
 // The brief for S-B2 puts it at the TOP of each mail. These tests prove two things:
 //   (1) the helper in supabase/functions/_shared/mark139.ts puts the mark at the top, once, and never stacks it;
@@ -37,7 +37,7 @@ describe("139 mark helpers", () => {
 
   test("HTML: the mark is the first child of <body>, and is added only once", () => {
     const once = withMark139Html("<!DOCTYPE html><html><body><p>Your receipt</p></body></html>")
-    const markAt = once.indexOf('class="mark139"')
+    const markAt = once.indexOf('class="mark139 notranslate"')
     expect(markAt).toBeGreaterThan(once.indexOf("<body>"))
     expect(markAt).toBeLessThan(once.indexOf("<p>"))
     expect(once).toContain(`>${MARK_139_TEXT}</div>`)
@@ -46,7 +46,25 @@ describe("139 mark helpers", () => {
 
   test("HTML with no <body> tag: the mark goes first", () => {
     const out = withMark139Html("<p>Hi</p>")
-    expect(out.indexOf('class="mark139"')).toBeLessThan(out.indexOf("<p>"))
+    expect(out.indexOf('class="mark139 notranslate"')).toBeLessThan(out.indexOf("<p>"))
+  })
+
+  // GATES rule 7 (owner): the mark must be lang="hi", translate="no" and class "notranslate" (and keep class "mark139").
+  test("GATES rule 7: the mark carries lang hi, translate no, class notranslate, aria-hidden, and no Latin 139", () => {
+    const h = withMark139Html("<p>x</p>")
+    expect(h).toMatch(/<div class="[^"]*\bnotranslate\b[^"]*"/)
+    expect(h).toMatch(/<div class="[^"]*\bmark139\b[^"]*"/)
+    expect(h).toContain('lang="hi"')
+    expect(h).toContain('translate="no"')
+    expect(h).toContain('aria-hidden="true"')
+    expect(h).not.toMatch(/>\s*139\s*</)
+  })
+
+  test("HTML: a mark already in the body (even with the classes in another order) is not doubled", () => {
+    const body = `<html><body><p>Hi</p><div class="notranslate mark139" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    const out = withMark139Html(body)
+    expect(out).toBe(body) // a retry on a marked body changes nothing
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
 
   test("text: the mark is on the first line, then a blank line, and is added only once", () => {
@@ -70,20 +88,20 @@ describe("139 mark on outbound mail", () => {
     // The text part's very first characters are the mark.
     expect(text.startsWith(`${MARK_139_TEXT}\n`)).toBe(true)
     // In the HTML part the mark is the first element after <body>: nothing sits between the two.
-    expect(html).toMatch(/<body[^>]*>\s*<div class="mark139"[^>]*>१३९<\/div>\s*<p>Receipt<\/p>/)
+    expect(html).toMatch(/<body[^>]*>\s*<div class="mark139 notranslate"[^>]*>१३९<\/div>\s*<p>Receipt<\/p>/)
   })
 
   test("a mail body with no <body> tag still starts with the mark", () => {
     const out = buildOutbound("monday", "Fragment", {})
     const p = resendPayload("person@example.com", out, { html: "<p>Fragment</p>", text: "Fragment" })
-    expect(String(p.html).startsWith('<div class="mark139"')).toBe(true)
+    expect(String(p.html).startsWith('<div class="mark139 notranslate"')).toBe(true)
   })
 
   test("no template hand-places the mark (it is only ever added by the helper, at the top)", () => {
     // A template that writes class="mark139" itself could put it at the bottom. Only the helper module may write it.
     const offenders = walk(FUNCTIONS)
       .filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !f.endsWith(join("_shared", "mark139.ts")))
-      .filter((f) => readFileSync(f, "utf8").includes('class="mark139"'))
+      .filter((f) => readFileSync(f, "utf8").includes('class="mark139'))
       .map((f) => f.slice(FUNCTIONS.length + 1).replace(/\\/g, "/"))
     expect(offenders).toEqual([])
   })
