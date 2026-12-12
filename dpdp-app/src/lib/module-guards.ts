@@ -42,7 +42,8 @@ function cleanText(v: unknown, max: number): string | null {
   const t = v.trim()
   if (t.length === 0 || t.length > max) return null
   // Control characters (line breaks, tabs, NUL and others) are refused in single-line fields.
-  if (/[\u0000-\u001f\u007f]/.test(t)) return null
+  const hasControl = Array.from(t).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+  if (hasControl) return null
   return t
 }
 
