@@ -18,29 +18,21 @@ import {
   rateLimitKey,
 } from "./console-auth"
 
-// Plain-English address rules (audit A): one address, one "@", no spaces or control characters
-// (no line breaks, so no header injection), no comma (no second recipient), a short length cap.
+// Plain-English address rules (audit A on 44bc197): ASCII allowlist only. One address, one "@",
+// a local part of letters, digits and . _ + - (no leading "+", no leading or trailing ".",
+// no "..", at most 64 characters), and a domain of dotted labels ending in a letter TLD of two or more.
+// Anything else (spaces, tabs, line breaks, commas, invisible or look-alike characters, IP literals) is refused.
 export const MAX_ADDRESS_LENGTH = 254
-// Characters that never belong in an address: whitespace, control characters (code 0 to 31 and 127),
-// and a few separators. Checked one character at a time (no control characters inside a regex).
-const BAD_SEPARATORS = ",;<>\""
-function hasBadCharacter(address: string): boolean {
-  for (const ch of address) {
-    const code = ch.charCodeAt(0)
-    if (code <= 0x1f || code === 0x7f || /\s/.test(ch) || BAD_SEPARATORS.includes(ch)) return true
-  }
-  return false
-}
+const LOCAL_PART = /^[A-Za-z0-9_+-][A-Za-z0-9_+.-]{0,63}$/
+const DOMAIN = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/
 export function isPlausibleAddress(address: unknown): address is string {
   if (typeof address !== "string") return false
   if (address.length === 0 || address.length > MAX_ADDRESS_LENGTH) return false
-  if (hasBadCharacter(address)) return false
   const parts = address.split("@")
   if (parts.length !== 2) return false
   const [local, domain] = parts
-  if (local.length === 0 || local.startsWith("+")) return false
-  if (domain.length === 0 || !domain.includes(".") || domain.startsWith(".") || domain.endsWith(".")) return false
-  return true
+  if (local.startsWith("+") || local.endsWith(".") || local.includes("..")) return false
+  return LOCAL_PART.test(local) && DOMAIN.test(domain)
 }
 
 export type LinkRecord = {
@@ -60,9 +52,11 @@ export interface SigninStore {
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
   /**
-   * ATOMIC rate-limit step (audit A): records a link request only if fewer than LINK_REQUEST_LIMIT
-   * requests for this key are inside the window. Returns true if recorded. In the database this is one
-   * statement (an INSERT that checks the count in the same step), so concurrent requests cannot all pass.
+   * ATOMIC rate-limit step: records a link request only if fewer than LINK_REQUEST_LIMIT requests for
+   * this key are inside LINK_REQUEST_WINDOW_MS. Returns true if recorded. The database version MUST be
+   * one atomic count-and-record per key (a per-key lock or advisory lock, or a counter row updated with a
+   * conditional update). A plain INSERT that checks a count is NOT enough under READ COMMITTED.
+   * The in-memory test store is atomic only inside one process. See projects/P07/NEXT_ACTIONS.md.
    */
   claimRequestSlot(key: string, at: number): Promise<boolean>
   /** ATOMIC single use: marks the link used only if it was unused; returns it only to the caller that did it. */

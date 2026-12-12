@@ -173,8 +173,15 @@ describe("hardening (audit A and B on dd5da16)", () => {
   test("addresses with commas, line breaks, a second @, or a bare plus-tag are refused", async () => {
     const s = memoryStore()
     const d = deps(s, () => 1000)
-    for (const bad of ["victim@x.com,attacker@y.com", "a\r\nBcc: x@y.com@z.com", "a@b@c.com", "+x@e.com", "a@nodot", "", " a@x.com", "a@x.com\n"]) {
-      expect(await requestSignInLink(d, bad as never)).toEqual({ ok: false, reason: "invalid_address" })
+    // Each form below has exactly one "@" where possible, so each check is pinned on its own (audit A).
+    const bad = [
+      "victim@x.com,attacker@y.com", "a\r\nBcc: x@y.com@z.com", "a@b@c.com", "+x@e.com", "a@nodot", "", " a@x.com", "a@x.com\n",
+      "a,b@x.com", "a;b@x.com", "a<b@x.com", "a\tb@x.com", "a\rb@x.com", "a\x7fb@x.com",
+      "a..b@x.com", ".a@x.com", "a.@x.com", "x@x..com", "a@-x.com", "a@[1.2.3.4]", "a@127.0.0.1", "a@x",
+      "\u212A@x.com", "a\u200b@x.com", "a@x.com\u202e", "\u0430@x.com", "a".repeat(65) + "@x.com",
+    ]
+    for (const badAddress of bad) {
+      expect(await requestSignInLink(d, badAddress as never)).toEqual({ ok: false, reason: "invalid_address" })
     }
     expect(s.sent.length).toBe(0)
     expect(await requestSignInLink(d, "A+news@Example.com")).toEqual({ ok: true })
