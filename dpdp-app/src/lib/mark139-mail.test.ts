@@ -62,9 +62,10 @@ describe("139 mark helpers", () => {
 
   test("HTML: a mark already in the body (even with the classes in another order) is not doubled", () => {
     const body = `<html><body><p>Hi</p><div class="notranslate mark139" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    // A mark that is already first is left as it is (only its place is checked here); a misplaced mark is moved (see below).
     const out = withMark139Html(body)
-    expect(out).toBe(body) // a retry on a marked body changes nothing
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf('class="notranslate mark139"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
   })
 
   test("text: the mark is on the first line, then a blank line, and is added only once", () => {
@@ -151,5 +152,24 @@ describe("139 mark on outbound mail", () => {
       const tag = readFileSync(f, "utf8").match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
       expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
     }
+  })
+})
+
+describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in place)", () => {
+  test("a mark at the bottom of the body is moved to the top, and not doubled", () => {
+    const body = `<html><body><p>Hi</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    const out = withMark139Html(body)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
+    expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
+  })
+  test("a second call changes nothing (idempotent)", () => {
+    const once = withMark139Html("<html><body><p>Hi</p></body></html>")
+    expect(withMark139Html(once)).toBe(once)
+  })
+  test("a fragment with a misplaced mark has the mark first, once", () => {
+    const out = withMark139Html(`<p>Hi</p><div class="mark139" lang="hi">${MARK_139_TEXT}</div>`)
+    expect(out.startsWith('<div class="mark139 notranslate"')).toBe(true)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
 })
