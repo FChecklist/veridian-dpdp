@@ -51,6 +51,14 @@ describe("consent guard", () => {
   test("an over-long purpose is refused", () => {
     expect(guardConsent(consent({ purpose: "x".repeat(201) })).ok).toBe(false)
   })
+  test("a C1 control, a line separator or a bidi mark in the purpose is refused", () => {
+    expect(guardConsent(consent({ purpose: "a\u0085b" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "a\u2028b" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "a\u202eb" })).ok).toBe(false)
+  })
+  test("a NaN clock is refused, so the future-date check cannot be switched off", () => {
+    expect(guardConsent(consent({ now: Number.NaN })).ok).toBe(false)
+  })
   test("refusal reasons are constant and never echo the input", () => {
     // A control character inside the text makes the purpose invalid (a trailing newline would be trimmed away).
     const r = guardConsent(consent({ purpose: "secret-person@example.com\nsecond line" }))
@@ -59,7 +67,7 @@ describe("consent guard", () => {
 })
 
 function request(over: Partial<DataRequestInput> = {}): DataRequestInput {
-  return { kind: "access", requesterAddress: "owner@example.com", details: "Please send me my data.", signedInAsRequester: true, ...over }
+  return { kind: "access", requesterAddress: "owner@example.com", details: "Please send me my data.", sessionAddress: "owner@example.com", ...over }
 }
 
 describe("data request guard", () => {
@@ -67,8 +75,14 @@ describe("data request guard", () => {
     const r = guardDataRequest(request({ details: "  hello  " }), isPlausibleAddress)
     expect(r).toEqual({ ok: true, value: { kind: "access", requesterAddress: "owner@example.com", details: "hello" } })
   })
-  test("a request not signed in as the requester is refused", () => {
-    expect(guardDataRequest(request({ signedInAsRequester: false }), isPlausibleAddress)).toEqual({ ok: false, reason: "not_signed_in_as_requester" })
+  test("no session is refused", () => {
+    expect(guardDataRequest(request({ sessionAddress: undefined }), isPlausibleAddress)).toEqual({ ok: false, reason: "not_signed_in_as_requester" })
+  })
+  test("a session for another address is refused, even when the request names a valid address", () => {
+    expect(guardDataRequest(request({ sessionAddress: "other@example.com" }), isPlausibleAddress)).toEqual({ ok: false, reason: "not_signed_in_as_requester" })
+  })
+  test("the same address in another letter case is the same person", () => {
+    expect(guardDataRequest(request({ sessionAddress: "Owner@Example.com" }), isPlausibleAddress).ok).toBe(true)
   })
   test("a kind outside the closed list is refused", () => {
     expect(guardDataRequest(request({ kind: "delete_everything" }), isPlausibleAddress).ok).toBe(false)
