@@ -45,6 +45,38 @@ jobs:
           if [ -n "$bad" ]; then echo "committed env file(s) in dpdp-app:"; echo "$bad"; exit 1; fi
           echo "ok: no env files committed"
 
+      # WO-P07 fixtures. Several tests read files that live in the
+      # compliance-tracker repo, not in this one: the drizzle/ migrations,
+      # the app pages under src/app/dpdp and the sign-in mail route. Those
+      # files are fetched from the pinned 0.2.3 source commit d6c05ae1
+      # (compliance-tracker PR 2225) so the result is the same on every run.
+      # cp -n / cp -rn never overwrite a file this repo already has, and the
+      # copies are never committed (they sit outside git's tracked files).
+      - name: Fetch pinned compliance-tracker fixtures (0.2.3 source d6c05ae1)
+        uses: actions/checkout@v4
+        with:
+          repository: FChecklist/compliance-tracker
+          ref: d6c05ae1352c6332d906dc2edf92276f87a00e00
+          path: .ct-fixtures
+          sparse-checkout: |
+            drizzle
+            src/app/dpdp
+            src/lib
+            supabase/functions/dpdp-auth-send-email
+
+      # The tests expect these files one folder above dpdp-app/, i.e. at the
+      # repo root, which is where the copy below puts them.
+      - name: Copy fixtures into the layout the tests expect
+        working-directory: .
+        run: |
+          set -euo pipefail
+          cp -rn .ct-fixtures/drizzle ./drizzle
+          mkdir -p src/app src/lib supabase/functions
+          cp -rn .ct-fixtures/src/app/dpdp src/app/dpdp
+          cp -n .ct-fixtures/src/lib/dpdp-public-surface.ts src/lib/dpdp-public-surface.ts
+          cp -rn .ct-fixtures/supabase/functions/dpdp-auth-send-email supabase/functions/dpdp-auth-send-email
+          echo "fixtures copied: drizzle=$(ls drizzle | wc -l) app-dpdp=$(find src/app/dpdp -type f | wc -l) signin=$(ls supabase/functions/dpdp-auth-send-email | wc -l)"
+
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
 
