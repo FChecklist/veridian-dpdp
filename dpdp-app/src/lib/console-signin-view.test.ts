@@ -51,7 +51,32 @@ describe("use a link: what the screen says", () => {
     expect(used.message).toContain("Ask for a new one")
     expect(used.signedIn).toBe(false)
   })
-  test("a locked address in use gives the same generic message as a request", () => {
-    expect(signInUseView({ ok: false, reason: "locked" }).message).toBe(signInRequestView({ ok: false, reason: "locked" }).message)
+  test("a locked address on use gives the SAME message as used, expired and unknown (no account-state leak)", () => {
+    expect(signInUseView({ ok: false, reason: "locked" }).message).toBe(signInUseView({ ok: false, reason: "unknown" }).message)
+    expect(signInUseView({ ok: false, reason: "locked" }).signedIn).toBe(false)
+  })
+  test("the exact wording is pinned: the use message and the success message", () => {
+    expect(signInUseView({ ok: false, reason: "expired" }).message).toBe("This link cannot be used. Ask for a new one.")
+    expect(signInUseView({ ok: true, address: "a@example.com" }).message).toBe("You are signed in.")
+    expect(signInRequestView({ ok: true }).message).toBe("Please check your e-mail. The sign-in link works once and lasts 15 minutes.")
+  })
+  test("a malformed result never shows signed in", () => {
+    expect(signInUseView({ ok: "false" } as never).signedIn).toBe(false)
+    expect(signInUseView(null as never).signedIn).toBe(false)
+  })
+  test("no message names a lock, an account or a registration", () => {
+    const messages = [
+      signInRequestView({ ok: true }).message,
+      signInRequestView({ ok: false, reason: "invalid_address" }).message,
+      signInRequestView({ ok: false, reason: "locked" }).message,
+      signInRequestView({ ok: false, reason: "ip_rate_limited" }).message,
+      signInUseView({ ok: false, reason: "locked" }).message,
+      signInUseView({ ok: false, reason: "expired" }).message,
+    ]
+    for (const m of messages) {
+      expect(m.toLowerCase()).not.toContain("locked")
+      expect(m.toLowerCase()).not.toContain("account")
+      expect(m.toLowerCase()).not.toContain("registered")
+    }
   })
 })

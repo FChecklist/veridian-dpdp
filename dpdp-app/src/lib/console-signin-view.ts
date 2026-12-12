@@ -31,12 +31,11 @@ export function signInRequestView(result: { ok: true } | { ok: false; reason: st
 
 /** What the screen shows after a link is used (consumeSignInLink). */
 export function signInUseView(result: { ok: true; address: string } | { ok: false; reason: string }): UseView {
-  if (result.ok) {
+  // Strict check: a malformed result must never show "signed in" (audit A).
+  if (result?.ok === true) {
     return { tone: "info", message: "You are signed in.", signedIn: true }
   }
-  if (result.reason === "locked") {
-    return { tone: "error", message: GENERIC_LOCKED, signedIn: false }
-  }
-  // used, expired and unknown links look the same to the person: no hint about which it was.
+  // Every unusable link gives the SAME message: used, expired, unknown, locked and any other reason.
+  // A locked address must not be shown here either (a token holder should not learn account state).
   return { tone: "error", message: LINK_NOT_USABLE, signedIn: false }
 }
