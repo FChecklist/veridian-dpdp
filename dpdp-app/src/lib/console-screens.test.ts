@@ -1,7 +1,10 @@
 // Consent and data-request SCREEN models (P07). Tests first. Wiring tests drive the PR 27 guards from the screens.
 import { describe, expect, test } from "bun:test"
+import { readFileSync, readdirSync, statSync } from "node:fs"
+import { join } from "node:path"
+import { consentModelWhen, requestModelWhen } from "./console-screens-core"
 import {
-  CONSOLE_CONSENT_SCREENS_ENABLED, consentScreenModel, requestScreenModel, consentModelWhen, requestModelWhen, placeholder,
+  CONSOLE_CONSENT_SCREENS_ENABLED, consentScreenModel, requestScreenModel, placeholder,
   CONSENT_SCREEN_KEYS, REQUEST_SCREEN_KEYS, REQUEST_KIND_KEYS,
 } from "./console-screens"
 
@@ -103,5 +106,24 @@ describe("data-request screen, wired to the PR 27 guard (enabled)", () => {
   test("a request whose details carry a hidden character is refused", () => {
     const m = requestModelWhen(true, { sessionAddress: "owner@example.com", form: { ...goodRequest, details: "a\u200bb" } })
     expect(m.message).toBe("[[request.error.details_invalid]]")
+  })
+})
+
+describe("test seam boundary", () => {
+  test("only the test files and the core/public modules may name console-screens-core", () => {
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions")]
+    const files: string[] = []
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        if (n === "node_modules") continue
+        const p = join(d, n)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.(ts|tsx|mjs)$/.test(n)) files.push(p)
+      }
+    }
+    roots.forEach(walk)
+    const users = files.filter((f) => readFileSync(f, "utf8").includes("console-screens-core"))
+    const allowed = ["console-screens.ts", "console-screens-core.ts", "console-screens.test.ts"]
+    expect(users.filter((f) => !allowed.some((a) => f.endsWith(a)))).toEqual([])
   })
 })
