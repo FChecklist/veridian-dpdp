@@ -141,17 +141,18 @@ describe("139 mark on outbound mail", () => {
 
   // Audit 12 Dec (Audit A, major): GATES rule 7 says the mark carries lang="hi", translate="no" and class "notranslate" on EVERY
   // page too, not only in e-mail. Each page's own mark is checked here so a regenerated page cannot drop the attributes.
-  test("every page mark carries lang hi, translate no and the notranslate class", () => {
+  test("every page mark carries lang hi, translate no and the notranslate class, and is the first element of body", () => {
+    // Plain English: every page is checked, including a page with no mark at all (a missing mark fails the test).
     const APP = join(import.meta.dir, "..", "..")
-    const pages = walk(APP).filter(
-      (f) => f.endsWith(".html") && !/[\\/](node_modules|dist)[\\/]/.test(f) && readFileSync(f, "utf8").includes('class="mark139'),
-    )
+    const pages = walk(APP).filter((f) => f.endsWith(".html") && !/[\\/](node_modules|dist)[\\/]/.test(f))
     expect(pages.length).toBeGreaterThan(20)
     for (const f of pages) {
-      const tag = readFileSync(f, "utf8").match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
+      const src = readFileSync(f, "utf8")
+      expect(src.includes('class="mark139'), `${f}: no mark`).toBe(true)
+      const tag = src.match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
       expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
       // GATES rule 7: the mark is the first element of <body> on every page (only whitespace before it).
-      expect(/<body[^>]*>\s*<div class="mark139/.test(readFileSync(f, "utf8")), `${f}: the mark is not the first element of body`).toBe(true)
+      expect(/<body[^>]*>\s*<div class="mark139/.test(src), `${f}: the mark is not the first element of body`).toBe(true)
     }
   })
 })
