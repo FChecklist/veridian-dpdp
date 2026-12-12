@@ -111,7 +111,6 @@ describe("failed sign-ins (steps 7, 10)", () => {
   test("four failures in a row followed by a fifth after a long gap do not lock", () => {
     expect(checkSignInFailures([0, 1000, 2000, 3000, 20 * MIN], 20 * MIN + 1)).toEqual({ ok: true })
   })
-  })
 })
 
 describe("bad input fails closed (audit A majors)", () => {
