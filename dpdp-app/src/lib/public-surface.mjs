@@ -293,7 +293,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For CA, CS, audit and legal firms",
       "Give each client a set of controls. Chase the answers by email. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months (up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
+      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet) (up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
       "Add each client",
       "Every client has its own file",
       "Checks and sign-off",
@@ -313,7 +313,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For companies, institutions, schools and NGOs",
       "Get a set of controls. Give each control to a person. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months, then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
+      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet), then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
       "Open your organisation",
       "Parents' consent, on one page",
       "Start with what you hold",
