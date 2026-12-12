@@ -34,9 +34,9 @@ export async function handleSignInRequest(d: RouteDeps, input: { ip: string; bod
     return { status: 400, body: { message: signInRequestView({ ok: false, reason: "invalid_address" }).message } }
   }
   const now = d.now()
-  const ip = await checkIpRequest(await d.ipRequestTimes(input.ip), now)
+  const ip = checkIpRequest(await d.ipRequestTimes(input.ip), now)
   if (!ip.ok) return { status: 429, body: { message: signInRequestView({ ok: false, reason: ip.reason }).message } }
-  const all = await checkGlobalRequest(await d.allRequestTimes(), now)
+  const all = checkGlobalRequest(await d.allRequestTimes(), now)
   if (!all.ok) return { status: 429, body: { message: signInRequestView({ ok: false, reason: all.reason }).message } }
   await d.recordRequest(input.ip, now)
 
