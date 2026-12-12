@@ -2,6 +2,16 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.8 - 2026-12-12 (PATCH) - Payment is labelled not switched on yet on every public page
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+- **Pricing (DEC-P07-006, PR 11).** The trial pack and online payment on /pricing/ are labelled not yet available. Wording only.
+- **Footer on every page (DEC-P07-006).** The line "Safe online payment through Razorpay." is replaced by "Online payment is not switched on yet." on all 16 copies (8 public pages and 8 app pages, including the home page). Same sentence on each.
+- **llms text.** The 3-month price in public/llms-full.txt is labelled not yet available.
+- **Legal text is NOT changed.** The present-tense Razorpay sentences in the terms, privacy, subprocessors and contact pages are an owner ask (projects/P07/BLOCKERS.md in the registry).
+- **Verification.** The payment switch answers a GET with 405 (POST only), so the off state was read from code, not live. Code path: 503 not_enabled, and the app shows a calm line.
+
 ## 0.2.7 - 2026-12-11 (PATCH) - The 139 mark carries translate="no" and class "notranslate" (GATES rule 7)
 
 `released` is the date of this release record. This entry does not say that it has been deployed.
