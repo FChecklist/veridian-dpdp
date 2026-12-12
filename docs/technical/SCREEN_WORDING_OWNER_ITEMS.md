@@ -49,3 +49,9 @@ Rule: the owner approves the words. Legal text (privacy, terms, notice, consent 
 - The purposes a person can consent to.
 - The response deadline for a request (not set in code).
 - Whether a child's consent flow applies to the product at all.
+
+## Other owner items (13 Dec 2026)
+| Step | Owner item | What the owner needs to do |
+|---|---|---|
+| 95 | Support steps for the first customer: the steps file exists (ops-register projects/P07/SUPPORT-STEPS.md). Step 95 stays NO until the owner approves the wording. | Read SUPPORT-STEPS.md and approve or change the wording. |
+| 70 | Personal Gmail address is committed in tracked files (workers/dpdp-inbound-mail/wrangler.toml FALLBACK_FORWARD_TO and README; older migration and docs). Accepted for now (plan section 26). | Name a ROLE address (for example support or privacy at the domain) to replace it. The builder then replaces it in one PR. |
