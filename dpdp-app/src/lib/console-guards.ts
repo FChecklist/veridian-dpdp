@@ -5,7 +5,10 @@
 //    cannot mail many different people;
 //  - the whole service has a global ceiling per window, so a spray across many addresses stops too;
 //  - a link is sent only to a registered console user, EXACT match, default deny.
-// Pure rules: the server supplies the times and the registered list. Any bad clock is refused.
+// Pure rules: the server supplies the times and the registered list.
+// A non-finite clock is refused. A finite but wrong clock fails CLOSED: every request is counted once it
+// is within the window, including requests stamped ahead of the clock.
+// The caller must pass the FULL list of requests in the window (a truncated list undercounts).
 
 export const GUARD_WINDOW_MS = 15 * 60 * 1000
 export const IP_REQUEST_LIMIT = 20
@@ -16,11 +19,13 @@ export type GuardDecision = { ok: true } | { ok: false; reason: string }
 const isTime = (t: unknown): t is number => typeof t === "number" && Number.isFinite(t)
 
 function countInWindow(times: number[], nowMs: number): number {
-  return times.filter((t) => isTime(t) && nowMs - t <= GUARD_WINDOW_MS && nowMs >= t - GUARD_WINDOW_MS).length
+  // Counts every finite time that is not older than the window (future stamps count: fail closed).
+  return times.filter((t) => isTime(t) && nowMs - t <= GUARD_WINDOW_MS).length
 }
 
 /** Refuses when this network address has used up its requests in the window. */
 export function checkIpRequest(ipRequestTimesMs: number[], nowMs: number): GuardDecision {
+  if (!Array.isArray(ipRequestTimesMs)) return { ok: false, reason: "bad_input" }
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
   if (countInWindow(ipRequestTimesMs, nowMs) >= IP_REQUEST_LIMIT) return { ok: false, reason: "ip_rate_limited" }
   return { ok: true }
@@ -28,6 +33,7 @@ export function checkIpRequest(ipRequestTimesMs: number[], nowMs: number): Guard
 
 /** Refuses when the whole service has used up its requests in the window. */
 export function checkGlobalRequest(allRequestTimesMs: number[], nowMs: number): GuardDecision {
+  if (!Array.isArray(allRequestTimesMs)) return { ok: false, reason: "bad_input" }
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
   if (countInWindow(allRequestTimesMs, nowMs) >= GLOBAL_REQUEST_LIMIT) return { ok: false, reason: "global_rate_limited" }
   return { ok: true }
@@ -35,6 +41,13 @@ export function checkGlobalRequest(allRequestTimesMs: number[], nowMs: number): 
 
 /** A link may go only to a registered console user. Exact match after trimming and lower-casing. */
 export function isAuthorisedRecipient(address: unknown, registered: ReadonlySet<string>): boolean {
-  if (typeof address !== "string") return false
-  return registered.has(address.trim().toLowerCase())
+  if (typeof address !== "string" || !(registered instanceof Set)) return false
+  const wanted = address.trim().toLowerCase()
+  // Plain ASCII only (printable, no spaces): look-alike characters never match and are never sent to.
+  if (!/^[!-~]+$/.test(wanted)) return false
+  // Compare each registered entry in the same normalised form, so the list may be mixed case.
+  for (const entry of registered) {
+    if (typeof entry === "string" && entry.trim().toLowerCase() === wanted) return true
+  }
+  return false
 }

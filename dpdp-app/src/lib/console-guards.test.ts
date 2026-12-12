@@ -56,3 +56,32 @@ describe("recipient authorisation (default deny)", () => {
 })
 
 
+
+// Hardening (audit A on the first head): bad inputs refuse, a wrong clock fails closed, recipients are exact ASCII.
+describe("hardening", () => {
+  test("a non-array request list is refused, never thrown", () => {
+    expect(checkIpRequest("oops" as never, 1000)).toEqual({ ok: false, reason: "bad_input" })
+    expect(checkGlobalRequest(null as never, 1000)).toEqual({ ok: false, reason: "bad_input" })
+  })
+  test("a non-Set registered list authorises nobody, and never throws", () => {
+    expect(isAuthorisedRecipient("owner@example.com", null as never)).toBe(false)
+  })
+  test("a request stamped in the future still counts (fails closed on a wrong clock)", () => {
+    const future = Array.from({ length: IP_REQUEST_LIMIT }, () => 10_000 + GUARD_WINDOW_MS)
+    expect(checkIpRequest(future, 10_000)).toEqual({ ok: false, reason: "ip_rate_limited" })
+  })
+  test("a request exactly at the window edge still counts, one millisecond past does not", () => {
+    const edge = Array.from({ length: IP_REQUEST_LIMIT }, () => 0)
+    expect(checkIpRequest(edge, GUARD_WINDOW_MS).ok).toBe(false)
+    expect(checkIpRequest(edge, GUARD_WINDOW_MS + 1).ok).toBe(true)
+  })
+  test("a whitespace-padded address is authorised after trimming", () => {
+    expect(isAuthorisedRecipient("  owner@example.com ", new Set(["owner@example.com"]))).toBe(true)
+  })
+  test("a registered entry with mixed case still matches", () => {
+    expect(isAuthorisedRecipient("owner@example.com", new Set(["Owner@Example.com"]))).toBe(true)
+  })
+  test("a lookalike (Kelvin sign) address is refused: recipients must be plain ASCII", () => {
+    expect(isAuthorisedRecipient("\u212Aumar@example.com", new Set(["kumar@example.com"]))).toBe(false)
+  })
+})
