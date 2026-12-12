@@ -55,10 +55,11 @@ function hasUnsafeChar(t: string): boolean {
 // Plain English: a clean text field: a string, trimmed, not empty, no control characters, at most max characters.
 function cleanText(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null
+  // Checked BEFORE trimming: trim() would silently remove a leading or trailing line separator or byte-order mark.
+  if (hasUnsafeChar(v)) return null
   const t = v.trim()
   if (t.length === 0 || t.length > max) return null
   // Control characters (line breaks, tabs, NUL and others) are refused in single-line fields.
-  if (hasUnsafeChar(t)) return null
   return t
 }
 
@@ -123,7 +124,7 @@ export function guardDataRequest(i: DataRequestInput, isPlausibleAddress: (a: un
   if (i.details !== undefined && i.details !== null) {
     if (typeof i.details !== "string" || i.details.length > MAX_DETAILS_LENGTH) return { ok: false, reason: "details_invalid" }
     // Details may have line breaks, but no other control or hidden characters.
-    if (hasUnsafeChar(i.details.replace(/\n/g, " "))) return { ok: false, reason: "details_invalid" }
+    if (hasUnsafeChar(i.details.replace(/\r?\n/g, " "))) return { ok: false, reason: "details_invalid" }
     details = i.details.trim()
   }
   return { ok: true, value: { kind: i.kind as RequestKind, requesterAddress: requester, details } }
