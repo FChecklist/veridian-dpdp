@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
+import { PUBLIC_PAGES, HIDDEN_PAGES, PRIVATE_PAGES } from "./public-surface.mjs"
 
 const FUNCTIONS = join(import.meta.dir, "..", "..", "..", "supabase", "functions")
 const SHARED = join(FUNCTIONS, "_shared")
@@ -141,19 +142,20 @@ describe("139 mark on outbound mail", () => {
 
   // Audit 12 Dec (Audit A, major): GATES rule 7 says the mark carries lang="hi", translate="no" and class "notranslate" on EVERY
   // page too, not only in e-mail. Each page's own mark is checked here so a regenerated page cannot drop the attributes.
-  test("every page mark carries lang hi, translate no and the notranslate class, and is the first element of body", () => {
-    // Plain English: every page is checked, including a page with no mark at all (a missing mark fails the test).
+  test("every served page mark carries lang hi, translate no and the notranslate class, and is the first element of body", () => {
+    // "Served page" = every page listed in public-surface.mjs (public, hidden and private lists) that has a source file.
+    // Drafts and design specs are not listed, so they are not site pages.
     const APP = join(import.meta.dir, "..", "..")
-    // dpdp-app/spec holds a design-spec page that is not a Vite entry (not built, not served), so it is not a site page.
-    const pages = walk(APP).filter((f) => f.endsWith(".html") && !/[\\/](node_modules|dist|spec)[\\/]/.test(f))
-    expect(pages.length).toBeGreaterThan(20)
-    for (const f of pages) {
+    const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES].filter((p) => p.source !== null)
+    expect(listed.length).toBeGreaterThan(20)
+    for (const p of listed) {
+      const f = join(APP, p.source as string)
       const src = readFileSync(f, "utf8")
-      expect(src.includes('class="mark139'), `${f}: no mark`).toBe(true)
+      expect(src.includes('class="mark139'), `${p.source}: no mark`).toBe(true)
       const tag = src.match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
-      expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
+      expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), p.source as string).toBe(true)
       // GATES rule 7: the mark is the first element of <body> on every page (only whitespace before it).
-      expect(/<body[^>]*>\s*<div class="mark139/.test(src), `${f}: the mark is not the first element of body`).toBe(true)
+      expect(/<body[^>]*>\s*<div class="mark139/.test(src), `${p.source}: the mark is not the first element of body`).toBe(true)
     }
   })
 })
