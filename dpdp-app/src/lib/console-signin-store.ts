@@ -1,0 +1,92 @@
+// Console sign-in STORE ADAPTER (P07 PR 3). Plain English: this is the piece that writes sign-in data to a
+// database. It implements the SigninStore interface used by console-signin-service.ts, on top of an injected
+// SQL client, so the service never sees SQL. The SQL below is written to the atomic rules the service needs:
+//  - the rate limit is one transaction: take a per-address lock, count, insert only under the limit;
+//  - single use is one conditional UPDATE that returns the row only to the caller that changed it;
+//  - the token itself is never stored: only its hash.
+// The migration that creates these tables is a DRAFT (db/console/0002_console_signin_tables.sql). It is never
+// applied by any code here. Applying it is an owner step (live database write).
+import type { AuditEvent, LinkRecord, SigninStore } from "./console-signin-service"
+
+export type SqlRow = Record<string, unknown>
+export interface SqlClient {
+  query(sql: string, params: unknown[]): Promise<SqlRow[]>
+  tx<T>(fn: (q: SqlClient) => Promise<T>): Promise<T>
+}
+export type StoreLimits = { requestLimit: number; requestWindowMs: number; failureRetentionMs: number }
+
+const num = (v: unknown) => Number(v)
+
+export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninStore {
+  return {
+    async claimRequestSlot(key: string, at: number): Promise<boolean> {
+      // Plain English: one transaction. The lock makes two requests for the same address queue up, so the
+      // count below is never stale. Only then do we insert, and only under the limit.
+      return db.tx(async (q) => {
+        await q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [key])
+        const rows = await q.query(
+          "SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2",
+          [key, at - limits.requestWindowMs],
+        )
+        const n = num(rows[0]?.n ?? 0)
+        if (n >= limits.requestLimit) return false
+        await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, at])
+        return true
+      })
+    },
+
+    async listFailureTimes(key: string): Promise<number[]> {
+      // Keeps the retention window only (see docs/KNOWN_ISSUES.md: the lock needs the history since it began).
+      const rows = await db.query(
+        "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 AND at_ms >= $2 ORDER BY at_ms",
+        [key, Date.now() - limits.failureRetentionMs],
+      )
+      return rows.map((r) => num(r.at_ms))
+    },
+
+    async recordFailure(key: string, at: number): Promise<void> {
+      await db.query("INSERT INTO console_signin_failures (address_key, at_ms) VALUES ($1, $2)", [key, at])
+    },
+
+    async insertLink(link: LinkRecord): Promise<void> {
+      // Only the hash is stored. The token never reaches this function.
+      await db.query(
+        "INSERT INTO console_signin_links (id, address_key, exact_address, token_hash, issued_at_ms, used) VALUES ($1, $2, $3, $4, $5, $6)",
+        [link.id, link.addressKey, link.exactAddress, link.tokenHash, link.issuedAt, link.used],
+      )
+    },
+
+    async findLink(tokenHash: string): Promise<LinkRecord | null> {
+      const rows = await db.query(
+        "SELECT id, address_key, exact_address, token_hash, issued_at_ms, used FROM console_signin_links WHERE token_hash = $1",
+        [tokenHash],
+      )
+      return rows[0] ? toLink(rows[0]) : null
+    },
+
+    async markUsedIfUnused(tokenHash: string): Promise<LinkRecord | null> {
+      // ONE conditional UPDATE: only the caller that flips used from false to true gets a row back.
+      const rows = await db.query(
+        "UPDATE console_signin_links SET used = true WHERE token_hash = $1 AND used = false RETURNING id, address_key, exact_address, token_hash, issued_at_ms, used",
+        [tokenHash],
+      )
+      return rows[0] ? toLink(rows[0]) : null
+    },
+
+    async audit_event(e: AuditEvent): Promise<void> {
+      // Kind, hashed actor and time only. No token, no raw address.
+      await db.query("INSERT INTO console_audit_events (kind, actor, at_ms) VALUES ($1, $2, $3)", [e.kind, e.actor, e.at])
+    },
+  }
+}
+
+function toLink(r: SqlRow): LinkRecord {
+  return {
+    id: String(r.id),
+    addressKey: String(r.address_key),
+    exactAddress: String(r.exact_address),
+    tokenHash: String(r.token_hash),
+    issuedAt: num(r.issued_at_ms),
+    used: r.used === true,
+  }
+}

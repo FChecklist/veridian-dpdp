@@ -1,0 +1,41 @@
+-- NOT APPLIED. Owner step: apply with owner approval after a backup. This file changes no live database by itself.
+-- DRAFT (P07 PR 3). Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses.
+-- Plain English: links are stored as hashes only; requests and failures are kept per address for the rate limit and
+-- the lock; audit lines hold a kind, a hashed actor and a time. Nothing here holds a token or a raw address
+-- in an audit line.
+-- Nothing in the repository runs this file (a test checks no workflow reads db/console).
+
+create table if not exists console_signin_links (
+  id              text primary key,
+  address_key     text not null,
+  exact_address   text not null,
+  token_hash      text not null unique,
+  issued_at_ms    bigint not null,
+  used            boolean not null default false
+);
+
+create table if not exists console_signin_requests (
+  id           bigserial primary key,
+  address_key  text not null,
+  at_ms        bigint not null
+);
+create index if not exists console_signin_requests_key_at on console_signin_requests (address_key, at_ms);
+
+create table if not exists console_signin_failures (
+  id           bigserial primary key,
+  address_key  text not null,
+  at_ms        bigint not null
+);
+create index if not exists console_signin_failures_key_at on console_signin_failures (address_key, at_ms);
+
+create table if not exists console_audit_events (
+  id       bigserial primary key,
+  kind     text not null,
+  actor    text not null,
+  at_ms    bigint not null
+);
+
+alter table console_signin_links enable row level security;
+alter table console_signin_requests enable row level security;
+alter table console_signin_failures enable row level security;
+alter table console_audit_events enable row level security;
