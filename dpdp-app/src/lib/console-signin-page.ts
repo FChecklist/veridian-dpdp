@@ -33,6 +33,6 @@ export function signInPageModel(input: {
           ? { ok: true, address: r.address }
           : { ok: false, reason: typeof r.reason === "string" ? r.reason : "" })
   // A request that failed may be retried when the view says so (canRetry); success never offers a resubmit.
-  const canSubmit = input.phase === "request" && view.tone === "error" && view.canRetry === true
+  const canSubmit = input.phase === "request" && view.tone === "error" && "canRetry" in view && view.canRetry === true
   return { visible: true, canSubmit, tone: view.tone, message: view.message }
 }
