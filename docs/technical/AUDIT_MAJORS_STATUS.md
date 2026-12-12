@@ -1,18 +1,18 @@
-# Major audit findings: status (DPDP, 13 Dec 2026)
+# Major audit findings: status and fix needed (DPDP, 13 Dec 2026)
 
-Built from the DPDP audit reports and audit notes. Each major is listed with its status and the PR that fixed it (if fixed). Status is what was checked on main or on the named head; "OPEN" items block step 82.
+Each major from the DPDP audit reports, with its status on main and what fixes it. "Builder fix" = a builder can fix it in this repo with tests and audits. "Owner" = the owner decides or confirms in writing. "Coordinator" = the change is in another repo (compliance-tracker) or needs the coordinator's gate.
 
-| # | Source | Major finding | Status | Fixed by / evidence |
-|---|---|---|---|---|
-| 1 | PR 7 audits A and B (F1, B1); audit-dpdp-4ad284b V-1 | Personal Gmail address in workers/dpdp-inbound-mail/wrangler.toml (FALLBACK_FORWARD_TO) and README | ACCEPTED FOR NOW BY OWNER (plan section 26), not replaced. Needs owner confirmation in writing before it counts as accepted for step 82. Step 70 stays NO. | Owner item (see SCREEN_WORDING_OWNER_ITEMS.md, step 70) |
-| 2 | PR 7 audit A F2, audit B 2 | release-0-2-3.test.ts passed when the sign-in mail route file was missing | FIXED | PR #7 commit 31f315dd. Now expects the file (release-0-2-3.test.ts lines 143-146). |
-| 3 | Page-mark audit, 0c0b0aa (MAJOR); audit-dpdp-4ad284b V-3 | Static page mark lacked translate="no" and notranslate | FIXED | PR #7 commit 53019612 (mark carries the attributes) and PR #8 commit dcecf3e (every page). Test: mark139-mail.test.ts "every page mark carries lang hi...". |
-| 4 | PR 7 audit A F-2 | public-surface.test.ts: test deleted so the file loads (Next.js-host check) | OPEN | Comment at public-surface.test.ts line 42 still says the test was removed. Not restored on main. |
-| 5 | PR 7 F-3; PR 2235 F-2 and C-2 | Two copies of the 139 mark helper with different idempotency rules (veridian supabase/functions/_shared/mark139.ts and the compliance-tracker copy in PR 2235) | OPEN (cross-repo) | Not reconciled. Needs one implementation. |
-| 6 | audit-dpdp-4ad284b V-2 | withMark139Html returns the body unchanged if ANY mark139 class is present, so a misplaced mark is left in place | OPEN | mark139.ts: MARK_139_CLASS_RE check at the top of withMark139Html. Not fixed. |
-| 7 | PR 2235 F-3; C-1 | Version drift: this mark helper says 0.2.5 on the PR 2235 side, 0.2.7 on veridian | OPEN (cross-repo) | Veridian header says 0.2.7. The PR 2235 copy was not reconciled. |
-| 8 | PR 2235 F-4; PR 7 F-4 | Function name mismatch: PR 2235 calls withMark139HtmlAtTop, the check expects withMark139Html | OPEN (cross-repo) | Veridian side is consistent. PR 2235 side not reconciled. |
+| # | Source | Major | Status | Fixed by | What fixes it / who |
+|---|---|---|---|---|---|
+| 1 | PR 7 audits A and B (F1, B1); audit-dpdp-4ad284b V-1 | Personal Gmail in workers/dpdp-inbound-mail/wrangler.toml (FALLBACK_FORWARD_TO) and README | ACCEPTED FOR NOW by the owner (plan section 26); not replaced | - | Owner (written confirmation needed, see the owner list): replace with a role address, then the builder changes the two files in one PR. |
+| 2 | PR 7 audit A F2, audit B 2 | release-0-2-3.test.ts passed when the sign-in mail route file was missing | FIXED | PR #7 commit 31f315dd | - |
+| 3 | Page-mark audit 0c0b0aa (MAJOR); audit-dpdp-4ad284b V-3 | Static page mark lacked translate="no" and notranslate | FIXED | PR #7 commit 53019612; PR #8 commit dcecf3e | - |
+| 4 | PR 7 audit A F-2 | public-surface.test.ts: the Next.js-host test was deleted so the file loads | OPEN | - | Owner or coordinator: the Next.js host file (dpdp-app/src/lib/dpdp-public-surface) is not in this repo, so the test cannot be restored here. Choose: restore the Next.js host file in its own repo, or accept the removal in writing. |
+| 5 | PR 7 F-3; PR 2235 F-2 and C-2 | Two copies of the 139 mark helper with different idempotency rules (veridian supabase/functions/_shared/mark139.ts and the compliance-tracker copy in PR 2235) | OPEN | - | Coordinator (compliance-tracker repo): reduce the PR 2235 copy to the veridian implementation, or the reverse. Veridian side is now the correct one (PR #36). |
+| 6 | audit-dpdp-4ad284b V-2 | withMark139Html left a misplaced mark in place | FIXED in PR #36 (open, awaiting merge after audits) | PR #36 | Merge after two PASS audits. |
+| 7 | PR 2235 F-3; C-1 | Version drift: the PR 2235 helper says 0.2.5, veridian says 0.2.7 | OPEN (other repo) | - | Coordinator: set one version in the compliance-tracker copy. Veridian header already says 0.2.7 and matches dpdp-app/package.json. |
+| 8 | PR 2235 F-4; PR 7 F-4 | Function name mismatch: PR 2235 calls withMark139HtmlAtTop; the check expects withMark139Html | OPEN (other repo) | - | Coordinator: rename the call in the compliance-tracker handler to withMark139Html. Veridian side is consistent. |
 
 ## Step 82 result
-- NOT all majors are fixed or accepted in writing. Items 4, 5, 6, 7 and 8 are OPEN. Item 1 needs owner confirmation in writing.
-- Step 82 stays NO. Closing it needs items 4-8 fixed (or accepted by the owner in writing) and item 1 confirmed by the owner.
+- Items 4, 5, 7 and 8 are OPEN. Item 6 is fixed in PR #36 once it merges. Item 1 is accepted for now and needs the owner's written confirmation.
+- Step 82 stays NO until items 4, 5, 7 and 8 are fixed or accepted by the owner in writing, and item 1 is confirmed in writing.
