@@ -170,7 +170,7 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
     expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "139")}</body></html>`)).toContain("text is not the Devanagari mark")
   })
   test("planted: Arabic-Indic digits (another script) are caught", () => {
-    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "\u0661\u0663\u0669")}</body></html>`).length).toBeGreaterThan(0)
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "\u0661\u0663\u0669")}</body></html>`)).toContain("text is not the Devanagari mark")
   })
   test("planted: a wrong lang attribute is caught", () => {
     expect(markProblems(`<html><body>${MARK_139_HTML.replace('lang="hi"', 'lang="en"')}</body></html>`)).toContain("attributes")
