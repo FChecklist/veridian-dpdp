@@ -69,7 +69,7 @@ describe("audit A fixes on 404a531", () => {
 describe("audit A round 2 on 8ad0204", () => {
   test("an unregistered probe is recorded against the limits too (counts before the recipient check)", async () => {
     const recorded: string[] = []
-    const d = fakeDeps({ recordRequest: async (_ip: string, _at: number) => { recorded.push("x") } })
+    const d = fakeDeps({ recordRequest: async () => { recorded.push("x") } })
     await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
     expect(recorded.length).toBe(1)
   })
