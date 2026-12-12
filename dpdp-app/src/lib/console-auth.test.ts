@@ -14,6 +14,7 @@ import {
   SIGNIN_FAILURE_LIMIT,
   SIGNIN_LOCK_MS,
   auditEvent,
+  normaliseAddress,
 } from "./console-auth"
 
 const MIN = 60_000
@@ -36,6 +37,16 @@ describe("roles and permissions (steps 9, 13, 14, 15)", () => {
     expect(can("viewer", "read")).toBe(true)
     expect(can("viewer", "run_work")).toBe(false)
     expect(can("viewer", "manage_users")).toBe(false)
+  })
+  test("prototype keys are refused, never thrown (audit A blocker)", () => {
+    for (const k of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(() => can("admin", k)).not.toThrow()
+      expect(can("admin", k)).toBe(false)
+    }
+  })
+  test("a non-string role is refused", () => {
+    expect(can(undefined as never, "read")).toBe(false)
+    expect(can(null as never, "read")).toBe(false)
   })
   test("deny by default: unknown role or unknown action is refused", () => {
     expect(can("superuser", "read")).toBe(false)
@@ -76,11 +87,41 @@ describe("failed sign-ins (steps 7, 10)", () => {
     const failures = Array.from({ length: SIGNIN_FAILURE_LIMIT - 1 }, (_, i) => i * 1000)
     expect(checkSignInFailures(failures, 60_000)).toEqual({ ok: true })
   })
-  test("at the limit the address is locked for the lock period", () => {
+  test("at the limit the address is locked for 15 minutes from the newest failure", () => {
     const failures = Array.from({ length: SIGNIN_FAILURE_LIMIT }, (_, i) => i * 1000)
-    const r = checkSignInFailures(failures, 60_000)
-    expect(r.ok).toBe(false)
+    const newest = failures[failures.length - 1]
+    expect(checkSignInFailures(failures, newest + SIGNIN_LOCK_MS - 1)).toEqual({ ok: false, reason: "locked" })
+    expect(checkSignInFailures(failures, newest + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
     expect(SIGNIN_LOCK_MS).toBe(15 * MIN)
+  })
+  test("a new failure during the lock extends it from that failure", () => {
+    const failures = [0, 1000, 2000, 3000, 4000, 5 * MIN]
+    expect(checkSignInFailures(failures, 5 * MIN + 1)).toEqual({ ok: false, reason: "locked" })
+    expect(checkSignInFailures(failures, 5 * MIN + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
+  })
+})
+
+describe("bad input fails closed (audit A majors)", () => {
+  test("a missing or non-number clock is refused, never allowed", () => {
+    expect(checkLinkUse({ issuedAt: 0, used: false }, NaN).ok).toBe(false)
+    expect(checkLinkRequest([], NaN).ok).toBe(false)
+    expect(checkSignInFailures([], NaN).ok).toBe(false)
+  })
+  test("a link issued in the future is refused", () => {
+    expect(checkLinkUse({ issuedAt: 10 * MIN, used: false }, 5 * MIN)).toEqual({ ok: false, reason: "bad_time" })
+  })
+  test("request times stamped slightly ahead of the clock still count", () => {
+    const now = 10 * MIN
+    const ahead = Array.from({ length: LINK_REQUEST_LIMIT }, () => now + 2000)
+    expect(checkLinkRequest(ahead, now).ok).toBe(false)
+  })
+  test("the window edge: a request exactly 15 minutes old still counts", () => {
+    const now = 30 * MIN
+    const edge = Array.from({ length: LINK_REQUEST_LIMIT }, () => now - LINK_REQUEST_WINDOW_MS)
+    expect(checkLinkRequest(edge, now).ok).toBe(false)
+  })
+  test("address is normalised: case and spaces give one bucket", () => {
+    expect(normaliseAddress("  A@Example.COM ")).toBe("a@example.com")
   })
 })
 
