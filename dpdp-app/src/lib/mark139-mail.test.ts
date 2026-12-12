@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { PUBLIC_PAGES, HIDDEN_PAGES, PRIVATE_PAGES } from "./public-surface.mjs"
+import { PUBLIC_PAGES, HIDDEN_PAGES, PRIVATE_PAGES, LEGAL_PAGES } from "./public-surface.mjs"
 
 const FUNCTIONS = join(import.meta.dir, "..", "..", "..", "supabase", "functions")
 const SHARED = join(FUNCTIONS, "_shared")
@@ -19,6 +19,8 @@ type Outbound = { buildOutbound: (cls: string, subject: string, opts: object) =>
 type Mark = { MARK_139_TEXT: string; withMark139Html: (html: string) => string; withMark139Text: (text: string) => string }
 const { buildOutbound, resendPayload } = (await import(join(SHARED, "mail-outbound.ts"))) as Outbound
 const { MARK_139_TEXT, withMark139Html, withMark139Text } = (await import(join(SHARED, "mark139.ts"))) as Mark
+// The exact mark markup the helper writes (taken from the helper so the test and the code cannot drift apart).
+const MARK_139_HTML = withMark139Html("<p>x</p>").replace("<p>x</p>", "")
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
@@ -142,63 +144,71 @@ describe("139 mark on outbound mail", () => {
 
   // Audit 12 Dec (Audit A, major): GATES rule 7 says the mark carries lang="hi", translate="no" and class "notranslate" on EVERY
   // page too, not only in e-mail. Each page's own mark is checked here so a regenerated page cannot drop the attributes.
-  test("every served page mark carries lang hi, translate no and the notranslate class, and is the first element of body", () => {
-    // "Served page" = every page listed in public-surface.mjs (public, hidden and private lists) that has a source file.
+  test("every served page carries exactly one 139 mark, which passes the shared checker (text, attributes, aria-hidden, first in body)", () => {
+    // "Served page" = every page listed in public-surface.mjs (public, hidden, private and legal lists) that has a source file.
     // Drafts and design specs are not listed, so they are not site pages.
     const APP = join(import.meta.dir, "..", "..")
-    const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES].filter((p) => p.source !== null)
+    const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES, ...LEGAL_PAGES].filter((p) => p.source !== null)
     // A floor, so an empty or broken list cannot pass: the home page must be in it.
     expect(listed.map((p) => p.source)).toContain("index.html")
+    expect(listed.map((p) => p.source)).toContain("public/terms/index.html")
     for (const p of listed) {
-      const f = join(APP, p.source as string)
-      const src = readFileSync(f, "utf8")
-      expect(src.includes('class="mark139'), `${p.source}: no mark`).toBe(true)
-      const tag = src.match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
-      expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), p.source as string).toBe(true)
-      // GATES rule 7: the mark is the first element of <body> on every page (only whitespace before it).
-      expect(/<body[^>]*>\s*<div class="mark139/.test(src), `${p.source}: the mark is not the first element of body`).toBe(true)
+      const src = readFileSync(join(APP, p.source as string), "utf8")
+      expect(markProblems(src), String(p.source)).toEqual([])
     }
   })
 })
 
-// GATES rule 7 proof (13 Dec 2026). The mark must be ONLY the Devanagari number, in the right tag, and in no translation or
-// dictionary file. These tests prove the checker itself catches planted Latin 139, other scripts, missing attributes and a
-// missing mark, so the checker cannot pass by accident.
+// GATES rule 7 proof (13 Dec 2026). The mark must be ONLY the Devanagari number, first in body, with the right attributes,
+// and in no translation or dictionary file. markProblems is the ONE checker: the served-page test uses it, and the plant tests
+// prove it catches planted violations, so the check cannot pass by accident.
 describe("GATES rule 7: plant proof and dictionary check", () => {
-  // Returns the problems in one HTML fragment's mark(s). An empty array means clean.
-  function markProblems(html: string): string[] {
-    const problems: string[] = []
-    const marks = [...html.matchAll(/<div class="mark139[^"]*"[^>]*>([^<]*)<\/div>/g)]
-    if (marks.length === 0) problems.push("no mark")
-    for (const m of marks) {
-      const tag = m[0].slice(0, m[0].indexOf(">") + 1)
-      if (!(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag))) problems.push("attributes")
-      if (m[1] !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
-    }
-    return problems
-  }
-
-  test("the checker passes the real mark", () => {
-    expect(markProblems(withMark139Html("<p>x</p>"))).toEqual([])
+  test("the checker passes the real mark on a body", () => {
+    expect(markProblems('<html><body class="x">' + MARK_139_HTML + "<p>x</p></body></html>")).toEqual([])
   })
   test("planted: a Latin 139 is caught", () => {
-    expect(markProblems(withMark139Html("<p>x</p>").replace(MARK_139_TEXT, "139"))).toContain("text is not the Devanagari mark")
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "139")}</body></html>`)).toContain("text is not the Devanagari mark")
   })
   test("planted: Arabic-Indic digits (another script) are caught", () => {
-    expect(markProblems(withMark139Html("<p>x</p>").replace(MARK_139_TEXT, "\u0661\u0663\u0669")).length).toBeGreaterThan(0)
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "\u0661\u0663\u0669")}</body></html>`).length).toBeGreaterThan(0)
   })
   test("planted: a wrong lang attribute is caught", () => {
-    expect(markProblems(withMark139Html("<p>x</p>").replace('lang="hi"', 'lang="en"'))).toContain("attributes")
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace('lang="hi"', 'lang="en"')}</body></html>`)).toContain("attributes")
+  })
+  test("planted: the mark after another element (not first in body) is caught", () => {
+    expect(markProblems(`<html><body><p>x</p>${MARK_139_HTML}</body></html>`)).toContain("not first in body")
+  })
+  test("planted: two marks on one page are caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}${MARK_139_HTML}</body></html>`)).toContain("not exactly one mark")
   })
   test("planted: no mark at all is caught", () => {
-    expect(markProblems("<p>x</p>")).toEqual(["no mark"])
+    expect(markProblems("<html><body><p>x</p></body></html>")).toEqual(["no mark"])
   })
   test("the mark text appears in no translation or dictionary file", () => {
     const APP = join(import.meta.dir, "..", "..")
-    const files = walk(APP).filter((f) => /\.(json|ya?ml|csv|md|txt|po|ts|mjs)$/.test(f) && !/[\\/](node_modules|dist)[\\/]/.test(f))
+    const files = walk(APP).filter((f) => !/[\\/](node_modules|dist)[\\/]/.test(f))
     const dictionaryLike = files.filter((f) => /dict|transl|i18n|locale|glossar|lexic/i.test(f))
     const dataFiles = files.filter((f) => /[\\/]data[\\/]/.test(f))
     expect(dictionaryLike).toEqual([])
     for (const f of dataFiles) expect(readFileSync(f, "utf8").includes(MARK_139_TEXT), f).toBe(false)
   })
 })
+
+// The one checker for the 139 mark on a page or a body. Returns the problems found; an empty array means clean.
+// Plain English: exactly one mark, its text is the Devanagari number only, its attributes are right, and it is the
+// first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
+function markProblems(html: string): string[] {
+  const problems: string[] = []
+  const marks = [...html.matchAll(/<div class="mark139[^"]*"[^>]*>([^<]*)<\/div>/g)]
+  if (marks.length === 0) return ["no mark"]
+  if (marks.length !== 1) problems.push("not exactly one mark")
+  for (const m of marks) {
+    const tag = m[0].slice(0, m[0].indexOf(">") + 1)
+    if (!(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag) && tag.includes('aria-hidden="true"'))) problems.push("attributes")
+    if (m[1] !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
+  }
+  const body = /<body[^>]*>\s*/i.exec(html)
+  const expectAt = body ? body.index + body[0].length : 0
+  if (marks[0].index !== expectAt) problems.push("not first in body")
+  return problems
+}
