@@ -85,11 +85,14 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return rows[0] ? toLink(rows[0]) : null
     },
 
-    async markUsedIfUnused(tokenHash: string): Promise<LinkRecord | null> {
+    async markUsedIfUnused(tokenHash: string, notBeforeMs?: number): Promise<LinkRecord | null> {
       // ONE conditional UPDATE: only the caller that flips used from false to true gets a row back.
+      // When the caller passes notBeforeMs (the oldest issue time still inside the link lifetime), the SAME statement
+      // also refuses an expired link, so use and expiry cannot be raced apart (audit A, P07 PR 3).
+      const expiry = notBeforeMs === undefined ? "" : " AND issued_at_ms >= $2"
       const rows = await db.query(
-        "UPDATE console_signin_links SET used = true WHERE token_hash = $1 AND used = false RETURNING id, address_key, exact_address, token_hash, issued_at_ms, used",
-        [tokenHash],
+        "UPDATE console_signin_links SET used = true WHERE token_hash = $1 AND used = false" + expiry + " RETURNING id, address_key, exact_address, token_hash, issued_at_ms, used",
+        notBeforeMs === undefined ? [tokenHash] : [tokenHash, notBeforeMs],
       )
       return rows[0] ? toLink(rows[0]) : null
     },
