@@ -16,6 +16,7 @@ import {
   checkSignInFailures,
   normaliseAddress,
   rateLimitKey,
+  LINK_TTL_MS,
 } from "./console-auth"
 
 // Plain-English address rules (audit A on 44bc197): ASCII allowlist only. One address, one "@",
@@ -145,7 +146,8 @@ export async function consumeSignInLink(d: ServiceDeps, token: unknown): Promise
     return use
   }
 
-  const claimed = await d.store.markUsedIfUnused(tokenHash)
+  // The store applies the link lifetime in the SAME UPDATE (audit A, P07 PR 3), so use and expiry cannot be raced apart.
+  const claimed = await d.store.markUsedIfUnused(tokenHash, now - LINK_TTL_MS)
   if (!claimed) {
     // Another caller used this link first (or it was used between the read and the claim).
     await d.store.recordFailure(link.addressKey, now)
