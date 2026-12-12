@@ -63,6 +63,10 @@ describe("magic link (steps 3, 5, 6)", () => {
     expect(checkLinkUse(link, sent + 1000)).toEqual({ ok: true })
     expect(checkLinkUse(link, sent + LINK_TTL_MS + 1)).toEqual({ ok: false, reason: "expired" })
   })
+  test("a link whose used flag is missing is refused, never treated as unused (audit A)", () => {
+    expect(checkLinkUse({ issuedAt: 0, used: undefined } as never, 1000)).toEqual({ ok: false, reason: "already_used" })
+    expect(checkLinkUse({ issuedAt: 0, used: null } as never, 1000)).toEqual({ ok: false, reason: "already_used" })
+  })
   test("a link works once only", () => {
     const link = { issuedAt: 0, used: true }
     expect(checkLinkUse(link, 1000)).toEqual({ ok: false, reason: "already_used" })

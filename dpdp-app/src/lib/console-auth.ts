@@ -63,7 +63,7 @@ const isTime = (t: unknown): t is number => typeof t === "number" && Number.isFi
 export function checkLinkUse(link: LinkState, nowMs: number): Decision {
   if (!isTime(nowMs) || !isTime(link.issuedAt)) return { ok: false, reason: "bad_time" }
   if (link.issuedAt > nowMs) return { ok: false, reason: "bad_time" }
-  if (link.used) return { ok: false, reason: "already_used" }
+  if (link.used !== false) return { ok: false, reason: "already_used" } // refuse anything not explicitly unused
   if (nowMs - link.issuedAt > LINK_TTL_MS) return { ok: false, reason: "expired" }
   return { ok: true }
 }
@@ -86,8 +86,11 @@ export const SIGNIN_FAILURE_LIMIT = 5
 export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
-// Caller note: keep failure times for at least 30 minutes. The lock is recomputed from the
-// history on every call; pruning earlier failures early can end a lock too soon.
+// Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
+// Keep EVERY failure time since the last lock ended, including failures that arrive while locked.
+// Do NOT prune by age (for example "last 30 minutes"): a pruned history can look like a new burst
+// and end a real lock early. Failures that arrive while locked are ignored here, so storing them
+// is safe and needed.
 /** Is this address locked out now, given its failed sign-in times? */
 export function checkSignInFailures(failureTimesMs: number[], nowMs: number): Decision {
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
