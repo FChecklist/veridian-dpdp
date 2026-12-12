@@ -114,6 +114,7 @@ describe("139 mark on outbound mail", () => {
     "scripts/dpdp-inbox-placement.ts",
     "supabase/functions/_shared/billing-mail.ts", // receipts and reminders
     "supabase/functions/dpdp-ai-link/index.ts",
+    "supabase/functions/dpdp-auth-send-email/handler.ts", // sign-in mail; only present when the CI fixture step copies it in (see dpdp-app-ci.yml)
     "supabase/functions/dpdp-audit-lifecycle/index.ts",
     "supabase/functions/dpdp-invoice-email/index.ts",
     "supabase/functions/dpdp-inbound-mail/index.ts", // inbound replies, marked with withMark139Text
@@ -136,5 +137,19 @@ describe("139 mark on outbound mail", () => {
     const placement = readFileSync(join(REPO, "scripts", "dpdp-inbox-placement.ts"), "utf8")
     expect(placement).toContain("withMark139Html(o.rendered.html)")
     expect(placement).toContain("withMark139Text(o.rendered.text)")
+  })
+
+  // Audit 12 Dec (Audit A, major): GATES rule 7 says the mark carries lang="hi", translate="no" and class "notranslate" on EVERY
+  // page too, not only in e-mail. Each page's own mark is checked here so a regenerated page cannot drop the attributes.
+  test("every page mark carries lang hi, translate no and the notranslate class", () => {
+    const APP = join(import.meta.dir, "..", "..")
+    const pages = walk(APP).filter(
+      (f) => f.endsWith(".html") && !/[\\/](node_modules|dist)[\\/]/.test(f) && readFileSync(f, "utf8").includes('class="mark139'),
+    )
+    expect(pages.length).toBeGreaterThan(20)
+    for (const f of pages) {
+      const tag = readFileSync(f, "utf8").match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
+      expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
+    }
   })
 })

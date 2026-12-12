@@ -15,6 +15,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - **Version** 0.2.7 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer, the health route, and `scripts/site-health.mjs`. The wrangler.toml fallback address is not changed.
 
 **Tests.** `dpdp-app/src/lib/mark139-mail.test.ts`: the GATES rule 7 attributes are asserted (lang hi, translate no, class notranslate, aria-hidden, no Latin 139); a mark already in the body with the classes in another order is not doubled; existing mark assertions now match the new class. `release-0-2-2.test.ts` version pins moved to 0.2.7.
+- **Pages too (audit, 12 Dec 2026).** GATES rule 7 applies on every page, not only in e-mail. The page mark now carries `class="mark139 notranslate" lang="hi" translate="no"` in every static page and in the generator source. A new test checks each page's mark. This version is not yet released, so it stays 0.2.7.
 
 ## 0.2.6 - 2026-12-11 (PATCH) - The 139 mark on the placement test mail, a strict sign-in route check, a pinned sender list
 
