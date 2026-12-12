@@ -26,7 +26,7 @@ const MARK_139_HTML =
 
 // Plain-English: any element that carries the mark139 class and holds the mark text (the mark is always one div in our markup).
 // Every such mark is taken out before the one correct mark is put at the top, so a misplaced mark is moved, never left in place.
-const ANY_MARK_RE = /<div\b[^>]*\bclass="[^"]*\bmark139\b[^"]*"[^>]*>[^<]*<\/div>/g
+const ANY_MARK_RE = /<div\b[^>]*\bclass=(["'])[^"']*\bmark139\b[^"']*\1[^>]*>[^<]*<\/div>/g
 
 /**
  * The HTML body with the mark as its first child, so it sits at the top of the mail.
