@@ -52,7 +52,8 @@ describe("consent guard", () => {
     expect(guardConsent(consent({ purpose: "x".repeat(201) })).ok).toBe(false)
   })
   test("refusal reasons are constant and never echo the input", () => {
-    const r = guardConsent(consent({ purpose: "secret-person@example.com\n" }))
+    // A control character inside the text makes the purpose invalid (a trailing newline would be trimmed away).
+    const r = guardConsent(consent({ purpose: "secret-person@example.com\nsecond line" }))
     expect(JSON.stringify(r)).not.toContain("secret-person")
   })
 })
