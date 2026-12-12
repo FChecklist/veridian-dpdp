@@ -32,7 +32,7 @@ export function signInRequestView(result: { ok: true } | { ok: false; reason: st
 /** What the screen shows after a link is used (consumeSignInLink). */
 export function signInUseView(result: { ok: true; address: string } | { ok: false; reason: string }): UseView {
   // Strict check: a malformed result must never show "signed in" (audit A).
-  if (result?.ok === true) {
+  if (result?.ok === true && typeof result.address === "string" && result.address.length > 0) {
     return { tone: "info", message: "You are signed in.", signedIn: true }
   }
   // Every unusable link gives the SAME message: used, expired, unknown, locked and any other reason.

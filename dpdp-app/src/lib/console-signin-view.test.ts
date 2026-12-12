@@ -80,3 +80,17 @@ describe("use a link: what the screen says", () => {
     }
   })
 })
+
+describe("use screen: every rate-limit reason gives the same message (audit A)", () => {
+  test("ip_rate_limited, global_rate_limited, rate_limited and bad_time on use all show the one message", () => {
+    const one = signInUseView({ ok: false, reason: "expired" }).message
+    for (const reason of ["ip_rate_limited", "global_rate_limited", "rate_limited", "bad_time", "something_new"]) {
+      expect(signInUseView({ ok: false, reason }).message).toBe(one)
+      expect(signInUseView({ ok: false, reason }).signedIn).toBe(false)
+    }
+  })
+  test("a success with no usable address is never shown as signed in", () => {
+    expect(signInUseView({ ok: true, address: "" }).signedIn).toBe(false)
+    expect(signInUseView({ ok: true } as never).signedIn).toBe(false)
+  })
+})
