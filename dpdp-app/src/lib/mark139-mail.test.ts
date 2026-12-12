@@ -153,3 +153,45 @@ describe("139 mark on outbound mail", () => {
     }
   })
 })
+
+// GATES rule 7 proof (13 Dec 2026). The mark must be ONLY the Devanagari number, in the right tag, and in no translation or
+// dictionary file. These tests prove the checker itself catches planted Latin 139, other scripts, missing attributes and a
+// missing mark, so the checker cannot pass by accident.
+describe("GATES rule 7: plant proof and dictionary check", () => {
+  // Returns the problems in one HTML fragment's mark(s). An empty array means clean.
+  function markProblems(html: string): string[] {
+    const problems: string[] = []
+    const marks = [...html.matchAll(/<div class="mark139[^"]*"[^>]*>([^<]*)<\/div>/g)]
+    if (marks.length === 0) problems.push("no mark")
+    for (const m of marks) {
+      const tag = m[0].slice(0, m[0].indexOf(">") + 1)
+      if (!(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag))) problems.push("attributes")
+      if (m[1] !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
+    }
+    return problems
+  }
+
+  test("the checker passes the real mark", () => {
+    expect(markProblems(withMark139Html("<p>x</p>"))).toEqual([])
+  })
+  test("planted: a Latin 139 is caught", () => {
+    expect(markProblems(withMark139Html("<p>x</p>").replace(MARK_139_TEXT, "139"))).toContain("text is not the Devanagari mark")
+  })
+  test("planted: Arabic-Indic digits (another script) are caught", () => {
+    expect(markProblems(withMark139Html("<p>x</p>").replace(MARK_139_TEXT, "\u0661\u0663\u0669")).length).toBeGreaterThan(0)
+  })
+  test("planted: a wrong lang attribute is caught", () => {
+    expect(markProblems(withMark139Html("<p>x</p>").replace('lang="hi"', 'lang="en"'))).toContain("attributes")
+  })
+  test("planted: no mark at all is caught", () => {
+    expect(markProblems("<p>x</p>")).toEqual(["no mark"])
+  })
+  test("the mark text appears in no translation or dictionary file", () => {
+    const APP = join(import.meta.dir, "..", "..")
+    const files = walk(APP).filter((f) => /\.(json|ya?ml|csv|md|txt|po|ts|mjs)$/.test(f) && !/[\\/](node_modules|dist)[\\/]/.test(f))
+    const dictionaryLike = files.filter((f) => /dict|transl|i18n|locale|glossar|lexic/i.test(f))
+    const dataFiles = files.filter((f) => /[\\/]data[\\/]/.test(f))
+    expect(dictionaryLike).toEqual([])
+    for (const f of dataFiles) expect(readFileSync(f, "utf8").includes(MARK_139_TEXT), f).toBe(false)
+  })
+})
