@@ -11,6 +11,8 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - **Shipping set-up.** The set-up timing on /shipping/ no longer depends on a payment confirmation.
 - **Partner commission.** The partner page lead says commission applies once online payment is switched on (the text comes from data/veridian-facts.yaml).
 - **Records (0.2.8 gaps).** This entry records the 0.2.8 changes that were not in the changelog: the firm and institution hero labels (DEC-P07-007), the pricing meta descriptions, and the version bump.
+- **Partner descriptions.** The search and social descriptions on /partner/ say commission follows once online payment is switched on.
+- **Console code in this tree.** The sign-in console rules and server logic (dpdp-app/src/lib/console-auth.ts, console-signin-service.ts) are merged but not reachable from any route or page.
 - **Legal text is NOT changed.** Terms, privacy, subprocessors, contact and partner terms keep their present-tense Razorpay sentences (owner decision, projects/P07/BLOCKERS.md).
 
 ## 0.2.8 - 2026-12-12 (PATCH) - Payment is labelled not switched on yet in the footer, on the pricing page and on the firm and institution pages
