@@ -8,7 +8,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 
 - **Pricing examples.** The plan examples on /pricing/ are labelled not yet available (monthly and yearly).
 - **Receipts.** "We issue a receipt for every payment" now says "Once payments are switched on".
-- **Shipping set-up.** The set-up timing on /shipping/ no longer depends on a payment confirmation.
+- **Shipping set-up wording is unchanged.** The /shipping/ sentence still says "after we have your order or payment confirmation". That is owner-only policy text; the owner ask (live and proposed wording side by side) is recorded in the registry (projects/P07/BLOCKERS.md).
 - **Partner commission.** The partner page lead says commission applies once online payment is switched on (the text comes from data/veridian-facts.yaml).
 - **Records (0.2.8 gaps).** This entry records the 0.2.8 changes that were not in the changelog: the firm and institution hero labels (DEC-P07-007), the pricing meta descriptions, and the version bump.
 - **Partner descriptions.** The search and social descriptions on /partner/ say commission follows once online payment is switched on.
