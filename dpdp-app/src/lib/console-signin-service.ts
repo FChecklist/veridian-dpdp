@@ -92,6 +92,9 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
   const key = rateLimitKey(address)
   const actor = actorOf(d, key)
 
+  // Known minor (docs/KNOWN_ISSUES.md): the failure lock is read here, and the request slot is claimed a
+  // moment later, as two steps. Two requests can both pass the lock in the same instant. The rate limit
+  // still bounds them, and the lock only grows from failed USES, so this does not undo a lock.
   const lock = checkSignInFailures(await d.store.listFailureTimes(key), now)
   if (!lock.ok) {
     await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
@@ -112,7 +115,14 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
     issuedAt: now,
     used: false,
   })
-  await d.send(exact, token)
+  // A failed send is never silent: it is audited as its own kind and the caller gets a reason.
+  // The token was never delivered, so the stored link is harmless: nobody holds it and it expires.
+  try {
+    await d.send(exact, token)
+  } catch {
+    await d.store.audit_event({ kind: "signin_link_failed", actor, at: now })
+    return { ok: false, reason: "send_failed" }
+  }
   await d.store.audit_event({ kind: "signin_link_sent", actor, at: now })
   return { ok: true }
 }

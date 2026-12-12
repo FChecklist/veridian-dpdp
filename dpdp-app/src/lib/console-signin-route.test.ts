@@ -109,12 +109,81 @@ describe("audit A round 2 on 8ad0204", () => {
     expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
   })
   test("a registered send does not hold the response (the answer does not wait for mail)", async () => {
-    const d = fakeDeps({ requestLink: () => new Promise(() => {}) as never })
+    const d = fakeDeps({ requestLink: () => new Promise(() => {}) as never, background: () => {} })
     const r = await Promise.race([
       handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } }),
       new Promise((resolve) => setTimeout(() => resolve("timeout"), 200)),
     ])
     expect((r as { status?: number }).status).toBe(200)
+  })
+})
+
+describe("send failures and background hand-off (mounting PR: must-fix a and b)", () => {
+  // Plain English: the route must never lose a send silently, and must never leak an address into its log.
+  function captureErrors(): { logs: string[]; restore: () => void } {
+    const logs: string[] = []
+    const orig = console.error
+    console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")) }
+    return { logs, restore: () => { console.error = orig } }
+  }
+  test("a send that rejects is logged with a constant text, without the address, and the answer stays a neutral 200", async () => {
+    const cap = captureErrors()
+    try {
+      const d = fakeDeps({ requestLink: async () => { throw new Error("mail down for owner@example.com") } })
+      const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+      expect(r.status).toBe(200)
+      expect(cap.logs.length).toBe(1)
+      expect(cap.logs[0]).toContain("send failed")
+      expect(cap.logs.join("\n")).not.toContain("owner@example.com")
+    } finally { cap.restore() }
+  })
+  test("a send the service reports as send_failed is logged once", async () => {
+    const cap = captureErrors()
+    try {
+      const d = fakeDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
+      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+      expect(cap.logs.length).toBe(1)
+    } finally { cap.restore() }
+  })
+  test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
+    const cap = captureErrors()
+    try {
+      const d = fakeDeps({ requestLink: async () => ({ ok: false, reason: "locked" }) })
+      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+      expect(cap.logs.length).toBe(0)
+    } finally { cap.restore() }
+  })
+  test("with background passed, the send is handed over and still runs after the answer", async () => {
+    const handed: Promise<unknown>[] = []
+    let done = false
+    const d = fakeDeps({
+      background: (t: Promise<unknown>) => { handed.push(t) },
+      requestLink: async () => { await new Promise((r) => setTimeout(r, 20)); done = true; return { ok: true } },
+    })
+    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(200)
+    expect(done).toBe(false)
+    expect(handed.length).toBe(1)
+    await handed[0]
+    expect(done).toBe(true)
+  })
+  test("with background passed, a rejected send resolves the handed task (no unhandled rejection)", async () => {
+    const cap = captureErrors()
+    try {
+      const handed: Promise<unknown>[] = []
+      const d = fakeDeps({
+        background: (t: Promise<unknown>) => { handed.push(t) },
+        requestLink: async () => { throw new Error("boom") },
+      })
+      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+      await expect(handed[0]).resolves.toBeUndefined()
+    } finally { cap.restore() }
+  })
+  test("with no background passed, the send is awaited, so no send can be dropped", async () => {
+    let done = false
+    const d = fakeDeps({ requestLink: async () => { await new Promise((r) => setTimeout(r, 20)); done = true; return { ok: true } } })
+    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(done).toBe(true)
   })
 })
 

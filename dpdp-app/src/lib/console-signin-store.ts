@@ -41,7 +41,9 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return db.tx(async (q) => {
         // The isolation level is set first, explicitly: the lock-then-count order is only correct under READ COMMITTED.
         await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
-        await q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [key])
+        // Two-key lock: a fixed namespace plus the address key. A 32-bit hash collision would only make two
+        // addresses wait for each other (slower), never give a wrong count. Known minor: see docs/KNOWN_ISSUES.md.
+        await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [key])
         const rows = await q.query(
           "SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2",
           [key, at - limits.requestWindowMs],

@@ -1,0 +1,41 @@
+// Console sign-in MOUNT helpers (P07 mounting PR, DEC-P07-003). Project P07 (unreleased; the version is set at release).
+// Plain English: the two sign-in Pages Functions (request, use) read everything through this file.
+// - The flag is the shipped constant in console-signin-route.ts (OFF). While it is OFF, both functions answer 404
+//   and do not read the request body or touch any database or mail code.
+// - While it is ON but the live wiring is not configured, they answer 503 with the neutral message (fail closed).
+// - The live wiring (database client, mail sender, registered list) is a LATER, owner-approved change. It is
+//   deliberately NOT here: it needs the migration applied first, which is an owner step.
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, type RouteDeps } from "../../../src/lib/console-signin-route"
+
+export type WiringEnv = Record<string, unknown>
+
+// Typed as boolean on purpose: the shipped value is false, and a literal type would make the checks below look unreachable to the compiler.
+export const signinFlagOn: boolean = CONSOLE_SIGNIN_ROUTE_ENABLED
+
+export function notFound(): Response {
+  return new Response(null, { status: 404, headers: { "cache-control": "no-store" } })
+}
+
+export function unconfigured(): Response {
+  // Same neutral text as any other failure: nothing about the cause is revealed.
+  return new Response(JSON.stringify({ message: SAFE_DEFAULT_MESSAGE }), {
+    status: 503,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  })
+}
+
+// Returns the live dependencies, or null. Null until the owner-approved live wiring lands: the route then fails closed.
+export function liveDeps(env: WiringEnv): RouteDeps | null {
+  // Nothing is wired yet, so the env is not read. Reading it here later is part of the owner-approved wiring change.
+  void env
+  return null
+}
+
+// Reads a JSON body without throwing; a bad body becomes null, which the route refuses with 400.
+export async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    return null
+  }
+}
