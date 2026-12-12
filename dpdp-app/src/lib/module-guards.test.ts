@@ -58,6 +58,10 @@ describe("consent guard", () => {
     expect(guardConsent(consent({ purpose: "a\u200eb" })).ok).toBe(false)
     expect(guardConsent(consent({ purpose: "a\ufeffb" })).ok).toBe(false)
   })
+  test("a line separator or byte-order mark at the edge of the purpose is refused, not silently trimmed", () => {
+    expect(guardConsent(consent({ purpose: "\u2028abc" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "abc\ufeff" })).ok).toBe(false)
+  })
   test("a NaN clock is refused, so the future-date check cannot be switched off", () => {
     expect(guardConsent(consent({ now: Number.NaN })).ok).toBe(false)
   })
@@ -85,6 +89,9 @@ describe("data request guard", () => {
   })
   test("the same address in another letter case or with spaces is the same person, and is stored normalised", () => {
     expect(guardDataRequest(request({ sessionAddress: "  Owner@Example.com " }), isPlausibleAddress)).toEqual({ ok: true, value: { kind: "access", requesterAddress: "owner@example.com", details: "Please send me my data." } })
+  })
+  test("details with Windows line breaks (CRLF from a form) are accepted", () => {
+    expect(guardDataRequest(request({ details: "line one\r\nline two" }), isPlausibleAddress).ok).toBe(true)
   })
   test("a zero-width or bidi mark in the details is refused", () => {
     expect(guardDataRequest(request({ details: "hi\u200bthere" }), isPlausibleAddress).ok).toBe(false)
