@@ -293,7 +293,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For CA, CS, audit and legal firms",
       "Give each client a set of controls. Chase the answers by email. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet) (up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
+      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet; up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
       "Add each client",
       "Every client has its own file",
       "Checks and sign-off",

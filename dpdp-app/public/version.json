@@ -2,6 +2,6 @@
   "name": "VERIDIAN DPDP site",
   "version": "0.2.8",
   "released": "2026-12-12",
-  "change": "Release 0.2.8: online payment is labelled not switched on yet in the footer and on the pricing and firm pages; the trial pack is labelled not yet available. Wording only; no payment-flow change.",
+  "change": "Release 0.2.8: online payment is labelled not switched on yet in the footer, on the pricing page and on the firm and institution pages; the trial pack is labelled not yet available. Wording only; no payment-flow change.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
