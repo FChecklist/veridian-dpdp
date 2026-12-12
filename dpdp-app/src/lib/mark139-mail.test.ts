@@ -65,6 +65,7 @@ describe("139 mark helpers", () => {
     // The one mark is rewritten to the canonical markup at the top; no second copy is added.
     const out = withMark139Html(body)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf('class="mark139 notranslate"')).toBeGreaterThanOrEqual(0)
     expect(out.indexOf('class="mark139 notranslate"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
   })
 
@@ -102,7 +103,7 @@ describe("139 mark on outbound mail", () => {
     // A template that writes class="mark139" itself could put it at the bottom. Only the helper module may write it.
     const offenders = walk(FUNCTIONS)
       .filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !f.endsWith(join("_shared", "mark139.ts")))
-      .filter((f) => readFileSync(f, "utf8").includes('class="mark139'))
+      .filter((f) => /class=["']mark139/.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(FUNCTIONS.length + 1).replace(/\\/g, "/"))
     expect(offenders).toEqual([])
   })
@@ -160,12 +161,17 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     const body = `<html><body><p>Hi</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
     const out = withMark139Html(body)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeGreaterThanOrEqual(0)
     expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
     expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
   })
   test("a misplaced mark written with single quotes is moved too, not doubled", () => {
     const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
   })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
