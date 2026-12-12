@@ -66,6 +66,58 @@ describe("audit A fixes on 404a531", () => {
   })
 })
 
+describe("audit A round 2 on 8ad0204", () => {
+  test("an unregistered probe is recorded against the limits too (counts before the recipient check)", async () => {
+    const recorded: string[] = []
+    const d = fakeDeps({ recordRequest: async (_ip: string, _at: number) => { recorded.push("x") } })
+    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(recorded.length).toBe(1)
+  })
+  test("a request is recorded before any send is started", async () => {
+    const order: string[] = []
+    const d = fakeDeps({
+      recordRequest: async () => { order.push("record") },
+      requestLink: async () => { order.push("send"); return { ok: true } },
+    })
+    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(order[0]).toBe("record")
+  })
+  test("the 503 body is the constant and carries no error text", async () => {
+    const d = fakeDeps({ ipRequestTimes: async () => { throw new Error("secret db detail") } })
+    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(JSON.stringify(r)).not.toContain("secret db detail")
+    expect(r.body.message).toBe("We could not send a link right now. Please try again later.")
+  })
+  test("a use whose lookup rejects gets a 400 neutral message, never a throw", async () => {
+    const d = fakeDeps({ useLink: async () => { throw new Error("db down") } })
+    const r = await handleSignInUse(d, { body: { token: "good" } })
+    expect(r.status).toBe(400)
+    expect(r.body.message).toBe("This link cannot be used. Ask for a new one.")
+  })
+  test("a use whose lookup returns nothing gets a 400 neutral message", async () => {
+    const d = fakeDeps({ useLink: async () => undefined as never })
+    const r = await handleSignInUse(d, { body: { token: "good" } })
+    expect(r.status).toBe(400)
+  })
+  test("the success body carries the message only, never the address", async () => {
+    const r = await handleSignInUse(fakeDeps(), { body: { token: "good" } })
+    expect(Object.keys(r.body)).toEqual(["message"])
+    expect(JSON.stringify(r)).not.toContain("owner@example.com")
+  })
+  test("only a boolean true enables the route (a truthy string does not)", async () => {
+    const d = fakeDeps({ enabled: "false" as never })
+    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
+  })
+  test("a registered send does not hold the response (the answer does not wait for mail)", async () => {
+    const d = fakeDeps({ requestLink: () => new Promise(() => {}) as never })
+    const r = await Promise.race([
+      handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } }),
+      new Promise((resolve) => setTimeout(() => resolve("timeout"), 200)),
+    ])
+    expect((r as { status?: number }).status).toBe(200)
+  })
+})
+
 describe("route flag", () => {
   test("the route flag defaults OFF in the shipped code", () => {
     expect(CONSOLE_SIGNIN_ROUTE_ENABLED).toBe(false)

@@ -31,7 +31,8 @@ const NOT_FOUND: RouteResult = { status: 404, body: {} }
 
 export async function handleSignInRequest(d: RouteDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
   const enabled = d.enabled === undefined ? CONSOLE_SIGNIN_ROUTE_ENABLED : d.enabled
-  if (!enabled || input === null || input === undefined) return enabled ? { status: 400, body: {} } : NOT_FOUND
+  if (enabled !== true) return NOT_FOUND
+  if (input === null || input === undefined) return { status: 400, body: {} }
   const address = (input.body as { address?: unknown } | null | undefined)?.address
   if (!isPlausibleAddress(address)) {
     return { status: 400, body: { message: signInRequestView({ ok: false, reason: "invalid_address" }).message } }
@@ -51,24 +52,28 @@ export async function handleSignInRequest(d: RouteDeps, input: { ip: string; bod
   // Every outcome after the recipient check returns the SAME neutral body: registered, unregistered,
   // locked, rate-limited and a failed send. Nothing about the recipient or the lock is revealed here.
   if (isAuthorisedRecipient(address, d.registered)) {
-    try {
-      await d.requestLink(address)
-    } catch {
-      // A failed send still answers neutrally; the failure is the service's to log.
-    }
+    // Started but NOT awaited: the answer must not wait for mail, or the timing would reveal who is registered.
+    // A failed send still answers neutrally; the failure is the service's to log.
+    void Promise.resolve().then(() => d.requestLink(address)).catch(() => undefined)
   }
   return { status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } }
 }
 
 export async function handleSignInUse(d: RouteDeps, input: { body: unknown }): Promise<RouteResult> {
   const enabled = d.enabled === undefined ? CONSOLE_SIGNIN_ROUTE_ENABLED : d.enabled
-  if (!enabled) return NOT_FOUND
+  if (enabled !== true) return NOT_FOUND
   const token = (input?.body as { token?: unknown } | null | undefined)?.token
   if (typeof token !== "string" || token.length === 0) {
     return { status: 400, body: { message: signInUseView({ ok: false, reason: "unknown" }).message } }
   }
-  const result = await d.useLink(token)
-  const view = signInUseView(result.ok ? { ok: true, address: result.address } : { ok: false, reason: result.reason })
+  let result: { ok: true; address: string } | { ok: false; reason: string }
+  try {
+    result = await d.useLink(token)
+  } catch {
+    // A failed lookup gives the same neutral message as an unusable link.
+    return { status: 400, body: { message: signInUseView({ ok: false, reason: "unknown" }).message } }
+  }
+  const view = signInUseView(result?.ok === true ? { ok: true, address: result.address } : { ok: false, reason: result?.reason ?? "unknown" })
   // Success returns the view's message only; the address is never echoed back.
   return { status: view.signedIn ? 200 : 400, body: { message: view.message } }
 }
