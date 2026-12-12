@@ -72,13 +72,20 @@ export const SIGNIN_FAILURE_LIMIT = 5
 export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
-/** Is this address locked out now, given its failed sign-in times? */
+/**
+ * Is this address locked out now, given its failed sign-in times?
+ * A lock starts at the failure that makes the count reach the limit inside one 15-minute
+ * window. It lasts 15 minutes from that failure, so it does not end early when old failures
+ * age out. A later burst of failures starts a new lock.
+ */
 export function checkSignInFailures(failureTimesMs: number[], nowMs: number): Decision {
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
-  const recent = failureTimesMs.filter((t) => isTime(t) && nowMs - t <= SIGNIN_FAILURE_WINDOW_MS)
-  if (recent.length < SIGNIN_FAILURE_LIMIT) return { ok: true }
-  const newest = Math.max(...recent)
-  if (nowMs < newest + SIGNIN_LOCK_MS) return { ok: false, reason: "locked" }
+  const sorted = failureTimesMs.filter(isTime).slice().sort((a, b) => a - b)
+  let lockStart: number | null = null
+  for (let i = SIGNIN_FAILURE_LIMIT - 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - SIGNIN_FAILURE_LIMIT + 1] <= SIGNIN_FAILURE_WINDOW_MS) lockStart = sorted[i]
+  }
+  if (lockStart !== null && nowMs < lockStart + SIGNIN_LOCK_MS) return { ok: false, reason: "locked" }
   return { ok: true }
 }
 
