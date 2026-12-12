@@ -34,6 +34,38 @@ function fakeDeps(over: Partial<RouteDeps> = {}): RouteDeps & { sent: string[] }
   } as never
 }
 
+describe("audit A fixes on 404a531", () => {
+  test("a registered address whose send is refused gets the SAME neutral body as an unregistered one", async () => {
+    const locked = fakeDeps({ requestLink: async () => ({ ok: false, reason: "locked" }) })
+    const unreg = fakeDeps()
+    const a = await handleSignInRequest(locked, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const b = await handleSignInRequest(unreg, { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
+    expect(a.status).toBe(b.status)
+    expect(JSON.stringify(a.body)).toBe(JSON.stringify(b.body))
+  })
+  test("a send that throws gets the neutral 200, never a 500, and is the same as unregistered", async () => {
+    const boom = fakeDeps({ requestLink: async () => { throw new Error("mail down") } })
+    const a = await handleSignInRequest(boom, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const b = await handleSignInRequest(fakeDeps(), { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
+    expect(a.status).toBe(200)
+    expect(JSON.stringify(a.body)).toBe(JSON.stringify(b.body))
+  })
+  test("a store failure before the recipient check gets 503 for every address (no oracle)", async () => {
+    const d = fakeDeps({ ipRequestTimes: async () => { throw new Error("db down") } })
+    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(503)
+    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })).status).toBe(503)
+  })
+  test("with no enabled value passed, the shipped constant (OFF) decides", async () => {
+    const d = fakeDeps({ enabled: undefined as never })
+    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
+    expect(d.sent.length).toBe(0)
+  })
+  test("a null input is refused with 400, never thrown", async () => {
+    expect((await handleSignInRequest(fakeDeps(), null as never)).status).toBe(400)
+    expect((await handleSignInUse(fakeDeps(), null as never)).status).toBe(400)
+  })
+})
+
 describe("route flag", () => {
   test("the route flag defaults OFF in the shipped code", () => {
     expect(CONSOLE_SIGNIN_ROUTE_ENABLED).toBe(false)
