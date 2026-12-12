@@ -24,8 +24,6 @@ const MARK_139_HTML =
   `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;` +
   `text-align:center;opacity:.55">${MARK_139_TEXT}</div>`
 
-// Plain-English: this recognises the mark by its class name ("mark139"), whatever other classes sit
-// beside it. It is used so a body that already has the mark is not given a second one.
 // Plain-English: any element that carries the mark139 class and holds the mark text (the mark is always one div in our markup).
 // Every such mark is taken out before the one correct mark is put at the top, so a misplaced mark is moved, never left in place.
 const ANY_MARK_RE = /<div\b[^>]*\bclass="[^"]*\bmark139\b[^"]*"[^>]*>[^<]*<\/div>/g
