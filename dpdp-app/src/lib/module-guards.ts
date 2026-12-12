@@ -1,4 +1,6 @@
-// Consent and data-request GUARDS (P07 builder work, console plan steps 20-22 and 25-26). Project P07, unreleased.
+// Consent and data-request GUARDS (P07 builder work, console plan steps 20-22 and 25-26).
+// Project: P07 (DPDP). Version: unreleased (set at release by the coordinator). Change ID: CHG-P07-20261213-GUARDS. Date: 2026-12-13.
+// Purpose: pure rules that refuse a badly formed consent record or data request before anything is stored (steps 20-22 and 25-26).
 // Plain English: these pure functions decide whether a consent record or a data request is well formed, BEFORE anything
 // is stored. They touch no database, no mail and no screen. The consent and request screens (not built yet) will call
 // them, and so will the server. Nothing here is legal text: the purposes, the deadlines and the wording are owner decisions
@@ -48,6 +50,8 @@ function hasUnsafeChar(t: string): boolean {
     if ((n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069)) return true
     // Left-to-right and right-to-left marks, Arabic letter mark, zero-width characters, word joiner and byte-order mark.
     if ((n >= 0x200b && n <= 0x200f) || n === 0x061c || n === 0x2060 || n === 0xfeff) return true
+    // Soft hyphen, Mongolian vowel separator, invisible operators and the half-width/full-width interlinear marks.
+    if (n === 0x00ad || n === 0x180e || (n >= 0x2061 && n <= 0x2064) || (n >= 0xfff9 && n <= 0xfffb)) return true
   }
   return false
 }
