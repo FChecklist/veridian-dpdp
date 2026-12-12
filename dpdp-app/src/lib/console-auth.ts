@@ -86,6 +86,8 @@ export const SIGNIN_FAILURE_LIMIT = 5
 export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
+// Caller note: keep failure times for at least 30 minutes. The lock is recomputed from the
+// history on every call; pruning earlier failures early can end a lock too soon.
 /** Is this address locked out now, given its failed sign-in times? */
 export function checkSignInFailures(failureTimesMs: number[], nowMs: number): Decision {
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }

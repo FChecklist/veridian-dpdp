@@ -132,6 +132,24 @@ describe("bad input fails closed (audit A majors)", () => {
     const edge = Array.from({ length: LINK_REQUEST_LIMIT }, () => now - LINK_REQUEST_WINDOW_MS)
     expect(checkLinkRequest(edge, now).ok).toBe(false)
   })
+  test("a burst that starts exactly when the lock ends locks again (boundary)", () => {
+    const lockEnd = 4000 + SIGNIN_LOCK_MS
+    const burst = [lockEnd, lockEnd + 1000, lockEnd + 2000, lockEnd + 3000, lockEnd + 4000]
+    expect(checkSignInFailures([0, 1000, 2000, 3000, 4000, ...burst], lockEnd + 4001)).toEqual({ ok: false, reason: "locked" })
+  })
+  test("out-of-order failure times give the same answer as sorted ones", () => {
+    const sorted = [0, 1000, 2000, 3000, 4000]
+    const shuffled = [3000, 0, 4000, 1000, 2000]
+    expect(checkSignInFailures(shuffled, 4000 + SIGNIN_LOCK_MS - 1)).toEqual(checkSignInFailures(sorted, 4000 + SIGNIN_LOCK_MS - 1))
+    expect(checkSignInFailures(shuffled, 4000 + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
+  })
+  test("duplicate timestamps count as separate failures", () => {
+    expect(checkSignInFailures([5000, 5000, 5000, 5000, 5000], 5000 + SIGNIN_LOCK_MS - 1)).toEqual({ ok: false, reason: "locked" })
+  })
+  test("a+1 and a+2 share one rate-limit key, so aliases cannot dodge the limit (DEC-P07-005)", () => {
+    expect(rateLimitKey("a+1@example.com")).toBe(rateLimitKey("a+2@example.com"))
+    expect(rateLimitKey("a+2@example.com")).toBe("a@example.com")
+  })
   test("rate-limit key drops the plus-tag: aliases share one bucket (DEC-P07-005)", () => {
     expect(rateLimitKey("A+news@Example.com")).toBe("a@example.com")
     expect(rateLimitKey("a+1@example.com")).toBe("a@example.com")
