@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
+import { PUBLIC_PAGES, HIDDEN_PAGES, PRIVATE_PAGES, LEGAL_PAGES } from "./public-surface.mjs"
 
 const FUNCTIONS = join(import.meta.dir, "..", "..", "..", "supabase", "functions")
 const SHARED = join(FUNCTIONS, "_shared")
@@ -18,6 +19,8 @@ type Outbound = { buildOutbound: (cls: string, subject: string, opts: object) =>
 type Mark = { MARK_139_TEXT: string; withMark139Html: (html: string) => string; withMark139Text: (text: string) => string }
 const { buildOutbound, resendPayload } = (await import(join(SHARED, "mail-outbound.ts"))) as Outbound
 const { MARK_139_TEXT, withMark139Html, withMark139Text } = (await import(join(SHARED, "mark139.ts"))) as Mark
+// The exact mark markup the helper writes (taken from the helper so the test and the code cannot drift apart).
+const MARK_139_HTML = withMark139Html("<p>x</p>").replace("<p>x</p>", "")
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
@@ -141,15 +144,184 @@ describe("139 mark on outbound mail", () => {
 
   // Audit 12 Dec (Audit A, major): GATES rule 7 says the mark carries lang="hi", translate="no" and class "notranslate" on EVERY
   // page too, not only in e-mail. Each page's own mark is checked here so a regenerated page cannot drop the attributes.
-  test("every page mark carries lang hi, translate no and the notranslate class", () => {
+  test("every served page carries exactly one 139 mark, which passes the shared checker (text, attributes, aria-hidden, first in body)", () => {
+    // "Served page" = every page listed in public-surface.mjs (public, hidden, private and legal lists) that has a source file.
+    // Drafts and design specs are not listed, so they are not site pages.
     const APP = join(import.meta.dir, "..", "..")
-    const pages = walk(APP).filter(
-      (f) => f.endsWith(".html") && !/[\\/](node_modules|dist)[\\/]/.test(f) && readFileSync(f, "utf8").includes('class="mark139'),
-    )
-    expect(pages.length).toBeGreaterThan(20)
-    for (const f of pages) {
-      const tag = readFileSync(f, "utf8").match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
-      expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
+    const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES, ...LEGAL_PAGES].filter((p) => p.source !== null)
+    // A floor, so an empty or broken list cannot pass: the home page must be in it.
+    expect(listed.map((p) => p.source)).toContain("index.html")
+    expect(listed.map((p) => p.source)).toContain("public/terms/index.html")
+    for (const p of listed) {
+      const src = readFileSync(join(APP, p.source as string), "utf8")
+      expect(markProblems(src), String(p.source)).toEqual([])
     }
   })
 })
+
+// GATES rule 7 proof (13 Dec 2026). The mark must be ONLY the Devanagari number, first in body, with the right attributes,
+// and in no translation or dictionary file. markProblems is the ONE checker: the served-page test uses it, and the plant tests
+// prove it catches planted violations, so the check cannot pass by accident.
+describe("GATES rule 7: plant proof and dictionary check", () => {
+  test("the checker passes the real mark on a body", () => {
+    expect(markProblems('<html><body class="x">' + MARK_139_HTML + "<p>x</p></body></html>")).toEqual([])
+  })
+  test("planted: a Latin 139 is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "139")}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("planted: Arabic-Indic digits (another script) are caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(MARK_139_TEXT, "\u0661\u0663\u0669")}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("planted: a wrong lang attribute is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace('lang="hi"', 'lang="en"')}</body></html>`)).toContain("attributes")
+  })
+  test("planted: the mark after another element (not first in body) is caught", () => {
+    expect(markProblems(`<html><body><p>x</p>${MARK_139_HTML}</body></html>`)).toContain("not first in body")
+  })
+  test("planted: two marks on one page are caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}${MARK_139_HTML}</body></html>`)).toContain("not exactly one mark")
+  })
+  test("planted: a second mark written as a span with single quotes is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span class='mark139'>${MARK_139_TEXT}</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("planted: lang=\"hi\" inside another attribute's value does not count as the lang attribute", () => {
+    const fake = `<div title='x lang="hi"' class="notranslate mark139" translate="no" aria-hidden="true">${MARK_139_TEXT}</div>`
+    expect(markProblems(`<html><body>${fake}</body></html>`)).toContain("attributes")
+  })
+  test("gap: an unquoted class on a second mark is counted", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span class=mark139>x</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: no whitespace before an attribute (id=\"x\"class=...) is still read", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span id="x"class="mark139">x</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: a > inside an earlier quoted value does not hide a second mark", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<a title="a>b" class="mark139">x</a></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: odd spacing and attribute order on the real mark is valid", () => {
+    const odd = `<html><body>\n  <div  lang="hi"  class = 'notranslate mark139'   translate=no aria-hidden="true" >${MARK_139_TEXT}</div>\n<p>x</p></body></html>`
+    expect(markProblems(odd)).toEqual([])
+  })
+  test("gap: a Latin 139 typed after the mark text is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(`>${MARK_139_TEXT}</div>`, `>${MARK_139_TEXT}139</div>`)}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("gap: a child element holding 139 inside the mark is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(`>${MARK_139_TEXT}</div>`, `>${MARK_139_TEXT}<span>139</span></div>`)}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("gap: a mark inside an HTML comment is not counted", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<!-- ${MARK_139_HTML} --></body></html>`)).toEqual([])
+  })
+  test("planted: no mark at all is caught", () => {
+    expect(markProblems("<html><body><p>x</p></body></html>")).toEqual(["no mark"])
+  })
+  test("the mark text appears in no translation or dictionary file", () => {
+    const APP = join(import.meta.dir, "..", "..")
+    const files = walk(APP).filter((f) => !/[\\/](node_modules|dist)[\\/]/.test(f))
+    const dictionaryLike = files.filter((f) => /dict|transl|i18n|locale|glossar|lexic/i.test(f))
+    const dataFiles = files.filter((f) => /[\\/]data[\\/]/.test(f))
+    expect(dictionaryLike).toEqual([])
+    for (const f of dataFiles) expect(readFileSync(f, "utf8").includes(MARK_139_TEXT), f).toBe(false)
+  })
+})
+
+// The one checker for the 139 mark on a page or a body. Returns the problems found; an empty array means clean.
+// Plain English: every element whose class list has the token mark139 is a mark (any quote style, unquoted values, any
+// spacing, any attribute order). Exactly one must exist. Its attributes must be lang="hi", translate="no", aria-hidden="true"
+// and class notranslate. Its content must be exactly the Devanagari number, with no child element and no Latin digits after it.
+// It must be the first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
+type Tag = { name: string; attrs: Map<string, string>; start: number; end: number; closing: boolean }
+
+// One robust tokenizer for start and end tags. Comments and the content of script and style are skipped, so a mark
+// hidden in them is not counted. Attribute values are read whole (quoted, or unquoted up to whitespace or >).
+function tokenizeTags(html: string): Tag[] {
+  const tags: Tag[] = []
+  let i = 0
+  while (i < html.length) {
+    const lt = html.indexOf("<", i)
+    if (lt < 0) break
+    if (html.startsWith("<!--", lt)) {
+      const endC = html.indexOf("-->", lt + 4)
+      i = endC < 0 ? html.length : endC + 3
+      continue
+    }
+    const closing = html[lt + 1] === "/"
+    const nameStart = lt + (closing ? 2 : 1)
+    const nm = /^[A-Za-z][^\s/>]*/.exec(html.slice(nameStart, nameStart + 64))
+    if (!nm) {
+      i = lt + 1
+      continue
+    }
+    const name = nm[0].toLowerCase()
+    let p = nameStart + nm[0].length
+    const attrs = new Map<string, string>()
+    // Read attributes until the closing >. Whitespace and "/" may separate them, but are not required.
+    while (p < html.length && html[p] !== ">") {
+      if (/[\s/]/.test(html[p] as string)) {
+        p++
+        continue
+      }
+      const an = /^[^\s/>="']+/.exec(html.slice(p))
+      if (!an) {
+        p++
+        continue
+      }
+      const attrName = an[0].toLowerCase()
+      p += an[0].length
+      let q = p
+      while (q < html.length && /\s/.test(html[q] as string)) q++
+      let value = ""
+      if (html[q] === "=") {
+        q++
+        while (q < html.length && /\s/.test(html[q] as string)) q++
+        const ch = html[q]
+        if (ch === '"' || ch === "'") {
+          const close = html.indexOf(ch, q + 1)
+          const stop = close < 0 ? html.length : close
+          value = html.slice(q + 1, stop)
+          p = close < 0 ? html.length : close + 1
+        } else {
+          const um = /^[^\s>]*/.exec(html.slice(q))
+          value = um ? um[0] : ""
+          p = q + value.length
+        }
+      }
+      if (!attrs.has(attrName)) attrs.set(attrName, value)
+    }
+    const end = p < html.length ? p + 1 : html.length
+    tags.push({ name, attrs, start: lt, end, closing })
+    i = end
+    // Skip the raw content of script and style: a mark inside it is not a page element.
+    if (!closing && (name === "script" || name === "style")) {
+      const close = html.toLowerCase().indexOf(`</${name}`, end)
+      i = close < 0 ? html.length : close
+    }
+  }
+  return tags
+}
+
+function markProblems(html: string): string[] {
+  const problems: string[] = []
+  const tags = tokenizeTags(html)
+  const marks = tags.filter((t) => !t.closing && (t.attrs.get("class") ?? "").split(/\s+/).includes("mark139"))
+  if (marks.length === 0) return ["no mark"]
+  if (marks.length !== 1) problems.push("not exactly one mark")
+  for (const m of marks) {
+    const classes = (m.attrs.get("class") ?? "").split(/\s+/)
+    const ok = m.attrs.get("lang") === "hi" && m.attrs.get("translate") === "no" && m.attrs.get("aria-hidden") === "true" && classes.includes("notranslate")
+    if (!ok) problems.push("attributes")
+    // The content, up to the next tag, must be exactly the mark text, and that next tag must close this element.
+    const next = tags.find((t) => t.start >= m.end)
+    const between = html.slice(m.end, next ? next.start : html.length)
+    const closeOk = next !== undefined && next.closing && next.name === m.name
+    if (between !== MARK_139_TEXT || !closeOk) problems.push("text is not the Devanagari mark")
+  }
+  // Position: the first mark starts right after <body ...> and any whitespace (or at 0 when there is no body).
+  const body = tags.find((t) => !t.closing && t.name === "body")
+  let expectAt = 0
+  if (body) {
+    expectAt = body.end
+    while (expectAt < html.length && /\s/.test(html[expectAt] as string)) expectAt++
+  }
+  const first = marks[0]
+  if (first && first.start !== expectAt) problems.push("not first in body")
+  return problems
+}
