@@ -15,6 +15,7 @@ import {
   SIGNIN_LOCK_MS,
   auditEvent,
   normaliseAddress,
+  rateLimitKey,
 } from "./console-auth"
 
 const MIN = 60_000
@@ -94,10 +95,22 @@ describe("failed sign-ins (steps 7, 10)", () => {
     expect(checkSignInFailures(failures, newest + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
     expect(SIGNIN_LOCK_MS).toBe(15 * MIN)
   })
-  test("a new failure during the lock extends it from that failure", () => {
+  test("failures during the lock do NOT extend it (DEC-P07-005)", () => {
     const failures = [0, 1000, 2000, 3000, 4000, 5 * MIN]
-    expect(checkSignInFailures(failures, 5 * MIN + 1)).toEqual({ ok: false, reason: "locked" })
-    expect(checkSignInFailures(failures, 5 * MIN + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
+    // The lock was tripped at 4 s, so it ends at 4 s + 15 min. The failure at 5 min is ignored.
+    expect(checkSignInFailures(failures, 4000 + SIGNIN_LOCK_MS - 1)).toEqual({ ok: false, reason: "locked" })
+    expect(checkSignInFailures(failures, 4000 + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
+  })
+  test("the counter resets after the lock ends: a new burst locks again", () => {
+    const first = [0, 1000, 2000, 3000, 4000]
+    const lockEnd = 4000 + SIGNIN_LOCK_MS
+    const second = [lockEnd + 1000, lockEnd + 2000, lockEnd + 3000, lockEnd + 4000, lockEnd + 5000]
+    expect(checkSignInFailures([...first, ...second], lockEnd + 6000)).toEqual({ ok: false, reason: "locked" })
+    expect(checkSignInFailures([...first, ...second], lockEnd + 5000 + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
+  })
+  test("four failures in a row followed by a fifth after a long gap do not lock", () => {
+    expect(checkSignInFailures([0, 1000, 2000, 3000, 20 * MIN], 20 * MIN + 1)).toEqual({ ok: true })
+  })
   })
 })
 
@@ -119,6 +132,14 @@ describe("bad input fails closed (audit A majors)", () => {
     const now = 30 * MIN
     const edge = Array.from({ length: LINK_REQUEST_LIMIT }, () => now - LINK_REQUEST_WINDOW_MS)
     expect(checkLinkRequest(edge, now).ok).toBe(false)
+  })
+  test("rate-limit key drops the plus-tag: aliases share one bucket (DEC-P07-005)", () => {
+    expect(rateLimitKey("A+news@Example.com")).toBe("a@example.com")
+    expect(rateLimitKey("a+1@example.com")).toBe("a@example.com")
+    expect(rateLimitKey("a@example.com")).toBe("a@example.com")
+  })
+  test("the sent link still goes to the exact address typed (not the key)", () => {
+    expect(normaliseAddress("A+news@Example.com")).toBe("a+news@example.com")
   })
   test("address is normalised: case and spaces give one bucket", () => {
     expect(normaliseAddress("  A@Example.COM ")).toBe("a@example.com")
