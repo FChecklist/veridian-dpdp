@@ -55,6 +55,8 @@ describe("consent guard", () => {
     expect(guardConsent(consent({ purpose: "a\u0085b" })).ok).toBe(false)
     expect(guardConsent(consent({ purpose: "a\u2028b" })).ok).toBe(false)
     expect(guardConsent(consent({ purpose: "a\u202eb" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "a\u200eb" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "a\ufeffb" })).ok).toBe(false)
   })
   test("a NaN clock is refused, so the future-date check cannot be switched off", () => {
     expect(guardConsent(consent({ now: Number.NaN })).ok).toBe(false)
@@ -81,8 +83,12 @@ describe("data request guard", () => {
   test("a session for another address is refused, even when the request names a valid address", () => {
     expect(guardDataRequest(request({ sessionAddress: "other@example.com" }), isPlausibleAddress)).toEqual({ ok: false, reason: "not_signed_in_as_requester" })
   })
-  test("the same address in another letter case is the same person", () => {
-    expect(guardDataRequest(request({ sessionAddress: "Owner@Example.com" }), isPlausibleAddress).ok).toBe(true)
+  test("the same address in another letter case or with spaces is the same person, and is stored normalised", () => {
+    expect(guardDataRequest(request({ sessionAddress: "  Owner@Example.com " }), isPlausibleAddress)).toEqual({ ok: true, value: { kind: "access", requesterAddress: "owner@example.com", details: "Please send me my data." } })
+  })
+  test("a zero-width or bidi mark in the details is refused", () => {
+    expect(guardDataRequest(request({ details: "hi\u200bthere" }), isPlausibleAddress).ok).toBe(false)
+    expect(guardDataRequest(request({ details: "hi\u200fthere" }), isPlausibleAddress).ok).toBe(false)
   })
   test("a kind outside the closed list is refused", () => {
     expect(guardDataRequest(request({ kind: "delete_everything" }), isPlausibleAddress).ok).toBe(false)
