@@ -116,6 +116,8 @@ export function guardDataRequest(i: DataRequestInput, isPlausibleAddress: (a: un
   const requester = normaliseAddress(i.requesterAddress)
   if (!isPlausibleAddress(requester)) return { ok: false, reason: "address_invalid" }
   if (session !== requester) return { ok: false, reason: "not_signed_in_as_requester" }
+  // The kind must be on the closed list. Anything else (including names such as "constructor") is refused.
+  if (typeof i.kind !== "string" || !(REQUEST_KINDS as readonly string[]).includes(i.kind)) return { ok: false, reason: "kind_invalid" }
   // Details are optional text, but when present they must be clean and short.
   let details = ""
   if (i.details !== undefined && i.details !== null) {
