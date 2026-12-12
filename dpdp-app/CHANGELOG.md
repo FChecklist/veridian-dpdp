@@ -2,6 +2,17 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.9 - 2026-12-12 (PATCH) - Public payment statements made true while payments are off
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+- **Pricing examples.** The plan examples on /pricing/ are labelled not yet available (monthly and yearly).
+- **Receipts.** "We issue a receipt for every payment" now says "Once payments are switched on".
+- **Shipping set-up.** The set-up timing on /shipping/ no longer depends on a payment confirmation.
+- **Partner commission.** The partner page lead says commission applies once online payment is switched on (the text comes from data/veridian-facts.yaml).
+- **Records (0.2.8 gaps).** This entry records the 0.2.8 changes that were not in the changelog: the firm and institution hero labels (DEC-P07-007), the pricing meta descriptions, and the version bump.
+- **Legal text is NOT changed.** Terms, privacy, subprocessors, contact and partner terms keep their present-tense Razorpay sentences (owner decision, projects/P07/BLOCKERS.md).
+
 ## 0.2.8 - 2026-12-12 (PATCH) - Payment is labelled not switched on yet in the footer, on the pricing page and on the firm and institution pages
 
 `released` is the date of this release record. This entry does not say that it has been deployed.

@@ -358,7 +358,7 @@ sales_partner:
   source: drizzle/0655_dpdp_wo016_refer_and_earn.sql, drizzle/0658_dpdp_payment_confirmation_flow.sql, src/components/ShareVeridian.tsx, src/components/BillingPanel.tsx
   nav_label: Sales Partner
   button: Become a Sales Partner
-  lead: Tell CA, CS, audit and legal firms, companies, institutions, schools and NGOs about VERIDIAN. When an organisation you referred pays, you earn a commission.
+  lead: Tell CA, CS, audit and legal firms, companies, institutions, schools and NGOs about VERIDIAN. Once online payment is switched on, when an organisation you referred pays, you earn a commission.
   sign_in_note: You sign in with your email. We send you a link. There is no password.
   terms_link_text: Read the Sales Partner terms
   sections:
