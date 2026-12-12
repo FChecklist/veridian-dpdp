@@ -26,7 +26,7 @@ const MARK_139_HTML =
 
 // Plain-English: this recognises the mark by its class name ("mark139"), whatever other classes sit
 // beside it. It is used so a body that already has the mark is not given a second one.
-const MARK_139_CLASS_RE = /class="[^"]*\bmark139\b[^"]*"/
+const MARK_139_CLASS_RE = /class="(?:[^"]*\s)?mark139(?:\s[^"]*)?"/
 
 /**
  * The HTML body with the mark as its first child, so it sits at the top of the mail.

@@ -97,7 +97,7 @@ export function decodeEntities(s) {
 export function visibleLines(html, { keepBrandLine = false, keepNav = false } = {}) {
   let body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html
   body = body.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ")
-  body = body.replace(/<div class="mark139"[\s\S]*?<\/div>/i, " ").replace(/<p class="footer-version">[\s\S]*?<\/p>/i, " ")
+  body = body.replace(/<div class="mark139[^"]*"[\s\S]*?<\/div>/i, " ").replace(/<p class="footer-version">[\s\S]*?<\/p>/i, " ")
   if (!keepBrandLine) body = body.replace(/<div class="brand-line"[\s\S]*?<\/div>/i, " ")
   if (!keepNav) body = body.replace(/<header class="nav"[\s\S]*?<\/header>/i, " ")
   // Source whitespace (a heading wrapped over two lines) is not a line break.
@@ -657,7 +657,7 @@ export function applyToLanding(facts, html, path, file) {
   out = out.slice(0, block.index) + jsonLdScript(nodes) + out.slice(block.index + block[0].length)
 
   // The "139" mark is the first child of <body> (idempotent: any earlier copy is removed, then it is written again right after the opening tag).
-  out = out.replace(/^[ \t]*<div class="mark139"[^>]*>[^<]*<\/div>\r?\n/m, "")
+  out = out.replace(/^[ \t]*<div class="mark139[^"]*"[^>]*>[^<]*<\/div>\r?\n/m, "")
   out = replaceOne(out, /^([ \t]*)(<body\b[^>]*>)\r?\n/m, (m) => `${m[1]}${m[2]}\n${m[1]}  ${MARK_139}\n`, file, "the <body> tag (to attach the 139 mark)")
   out = replaceBetween(out, "brand-line", brandLine(facts, { shareAsk: true }), file)
   if (path === "/") out = replaceBetween(out, "ai-assistant", homeAiSection(facts), file)

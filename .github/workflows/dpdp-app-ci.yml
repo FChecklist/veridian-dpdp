@@ -58,6 +58,7 @@ jobs:
           repository: FChecklist/compliance-tracker
           ref: d6c05ae1352c6332d906dc2edf92276f87a00e00
           path: .ct-fixtures
+          persist-credentials: false
           sparse-checkout: |
             drizzle
             src/app/dpdp
