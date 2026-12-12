@@ -5,7 +5,7 @@
 // Nothing here writes to any live database. Tokens and raw e-mail addresses are never logged.
 import { describe, expect, test } from "bun:test"
 import { requestSignInLink, consumeSignInLink, type SigninStore, type LinkRecord, type ServiceDeps, type AuditEvent } from "./console-signin-service"
-import { LINK_REQUEST_LIMIT, SIGNIN_FAILURE_LIMIT, LINK_TTL_MS } from "./console-auth"
+import { LINK_REQUEST_LIMIT, LINK_REQUEST_WINDOW_MS, SIGNIN_FAILURE_LIMIT, SIGNIN_LOCK_MS, LINK_TTL_MS } from "./console-auth"
 
 // Test-only stand-ins. Production uses SHA-256 for the hash and a CSPRNG for tokens.
 // Ordinal hash for tests: stable per input, and it does not reveal the input text (so an audit
@@ -31,8 +31,13 @@ function memoryStore(): MemStore {
     links,
     audit,
     sent,
-    async listRequestTimes(k) { return [...(requests.get(k) ?? [])] },
-    async recordRequest(k, at) { requests.set(k, [...(requests.get(k) ?? []), at]) },
+    // Atomic in memory: the check and the record happen in one synchronous step (as the database does in one statement).
+    async claimRequestSlot(k, at) {
+      const inWindow = (requests.get(k) ?? []).filter((t) => at - t <= LINK_REQUEST_WINDOW_MS && at >= t)
+      if (inWindow.length >= LINK_REQUEST_LIMIT) return false
+      requests.set(k, [...inWindow, at])
+      return true
+    },
     async listFailureTimes(k) { return [...(failures.get(k) ?? [])] },
     async recordFailure(k, at) { failures.set(k, [...(failures.get(k) ?? []), at]) },
     async insertLink(link) { links.set(link.tokenHash, { ...link }) },
@@ -153,6 +158,78 @@ describe("using a sign-in link", () => {
     expect(await consumeSignInLink(d, s.sent[0].token)).toEqual({ ok: false, reason: "locked" })
     now = lockedAt + 16 * MIN
     expect(await requestSignInLink(d, "victim@example.com")).toEqual({ ok: true })
+  })
+})
+
+describe("hardening (audit A and B on dd5da16)", () => {
+  test("concurrent requests cannot exceed the limit: 10 at once gives exactly LINK_REQUEST_LIMIT links", async () => {
+    const s = memoryStore()
+    const d = deps(s, () => 1000)
+    const results = await Promise.all(Array.from({ length: 10 }, (_, i) => requestSignInLink(d, `a+${i}@example.com`)))
+    expect(results.filter((r) => r.ok).length).toBe(LINK_REQUEST_LIMIT)
+    expect(s.sent.length).toBe(LINK_REQUEST_LIMIT)
+  })
+
+  test("addresses with commas, line breaks, a second @, or a bare plus-tag are refused", async () => {
+    const s = memoryStore()
+    const d = deps(s, () => 1000)
+    for (const bad of ["victim@x.com,attacker@y.com", "a\r\nBcc: x@y.com@z.com", "a@b@c.com", "+x@e.com", "a@nodot", "", " a@x.com", "a@x.com\n"]) {
+      expect(await requestSignInLink(d, bad as never)).toEqual({ ok: false, reason: "invalid_address" })
+    }
+    expect(s.sent.length).toBe(0)
+    expect(await requestSignInLink(d, "A+news@Example.com")).toEqual({ ok: true })
+  })
+
+  test("the lock ends exactly 15 minutes after the tripping failure", async () => {
+    const s = memoryStore()
+    for (const t of [0, 1000, 2000, 3000, 4000]) await s.recordFailure("a@example.com", t)
+    const lockEnd = 4000 + SIGNIN_LOCK_MS
+    expect(await requestSignInLink(deps(s, () => lockEnd - 1), "a@example.com")).toEqual({ ok: false, reason: "locked" })
+    expect(await requestSignInLink(deps(s, () => lockEnd), "a@example.com")).toEqual({ ok: true })
+  })
+
+  test("a plus-alias or other case is still locked by the same person's failures", async () => {
+    const s = memoryStore()
+    for (const t of [0, 1000, 2000, 3000, 4000]) await s.recordFailure("a@example.com", t)
+    const now = 5000
+    expect(await requestSignInLink(deps(s, () => now), "A+1@Example.com")).toEqual({ ok: false, reason: "locked" })
+  })
+
+  test("a link used once counts a failure when it is used again", async () => {
+    const s = memoryStore()
+    const d = deps(s, () => 1000)
+    await requestSignInLink(d, "a@example.com")
+    const token = s.sent[0].token
+    await consumeSignInLink(d, token)
+    await consumeSignInLink(d, token)
+    expect((await s.listFailureTimes("a@example.com")).length).toBe(1)
+  })
+
+  test("the losing caller of a two-way race records a failure and gets already_used", async () => {
+    const s = memoryStore()
+    const d = deps(s, () => 1000)
+    await requestSignInLink(d, "a@example.com")
+    const token = s.sent[0].token
+    const results = await Promise.all([consumeSignInLink(d, token), consumeSignInLink(d, token)])
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: "already_used" }])
+    expect((await s.listFailureTimes("a@example.com")).length).toBe(1)
+  })
+
+  test("a token that is not a string is refused without a throw", async () => {
+    const s = memoryStore()
+    const d = deps(s, () => 1000)
+    expect(await consumeSignInLink(d, undefined)).toEqual({ ok: false, reason: "unknown" })
+    expect(await consumeSignInLink(d, { x: 1 })).toEqual({ ok: false, reason: "unknown" })
+    expect(await consumeSignInLink(d, "")).toEqual({ ok: false, reason: "unknown" })
+  })
+
+  test("an unknown token is audited with a hashed actor, never the word none and never the token", async () => {
+    const s = memoryStore()
+    await consumeSignInLink(deps(s, () => 1000), "guessed-token-value")
+    const last = s.audit[s.audit.length - 1]
+    expect(last.kind).toBe("signin_unknown_link")
+    expect(last.actor).not.toBe("none")
+    expect(JSON.stringify(s.audit)).not.toContain("guessed-token-value")
   })
 })
 

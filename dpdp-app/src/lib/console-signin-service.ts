@@ -12,12 +12,27 @@
 //    UPDATE ... SET used = true WHERE token_hash = $1 AND used = false RETURNING ...
 //  - Audit lines carry a kind, a hashed actor and a time. Never the token, never a raw address.
 import {
-  checkLinkRequest,
   checkLinkUse,
   checkSignInFailures,
   normaliseAddress,
   rateLimitKey,
 } from "./console-auth"
+
+// Plain-English address rules (audit A): one address, one "@", no spaces or control characters
+// (no line breaks, so no header injection), no comma (no second recipient), a short length cap.
+export const MAX_ADDRESS_LENGTH = 254
+const BAD_CHARS = /[\s\x00-\x1f\x7f,;<>"]/
+export function isPlausibleAddress(address: unknown): address is string {
+  if (typeof address !== "string") return false
+  if (address.length === 0 || address.length > MAX_ADDRESS_LENGTH) return false
+  if (BAD_CHARS.test(address)) return false
+  const parts = address.split("@")
+  if (parts.length !== 2) return false
+  const [local, domain] = parts
+  if (local.length === 0 || local.startsWith("+")) return false
+  if (domain.length === 0 || !domain.includes(".") || domain.startsWith(".") || domain.endsWith(".")) return false
+  return true
+}
 
 export type LinkRecord = {
   id: string
@@ -31,12 +46,16 @@ export type LinkRecord = {
 export type AuditEvent = { kind: string; actor: string; at: number }
 
 export interface SigninStore {
-  listRequestTimes(key: string): Promise<number[]>
-  recordRequest(key: string, at: number): Promise<void>
   listFailureTimes(key: string): Promise<number[]>
   recordFailure(key: string, at: number): Promise<void>
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
+  /**
+   * ATOMIC rate-limit step (audit A): records a link request only if fewer than LINK_REQUEST_LIMIT
+   * requests for this key are inside the window. Returns true if recorded. In the database this is one
+   * statement (an INSERT that checks the count in the same step), so concurrent requests cannot all pass.
+   */
+  claimRequestSlot(key: string, at: number): Promise<boolean>
   /** ATOMIC single use: marks the link used only if it was unused; returns it only to the caller that did it. */
   markUsedIfUnused(tokenHash: string): Promise<LinkRecord | null>
   audit_event(e: AuditEvent): Promise<void>
@@ -61,7 +80,7 @@ const actorOf = (d: ServiceDeps, key: string) => d.hash(key)
 
 /** Asks for a sign-in link. Refuses if the address is locked or over the request limit. */
 export async function requestSignInLink(d: ServiceDeps, address: unknown): Promise<RequestResult> {
-  if (typeof address !== "string" || address.trim() === "" || !address.includes("@")) {
+  if (!isPlausibleAddress(address)) {
     return { ok: false, reason: "invalid_address" }
   }
   const now = d.now()
@@ -74,10 +93,10 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
     await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
     return { ok: false, reason: lock.reason }
   }
-  const limit = checkLinkRequest(await d.store.listRequestTimes(key), now)
-  if (!limit.ok) {
+  const slot = await d.store.claimRequestSlot(key, now)
+  if (!slot) {
     await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
-    return { ok: false, reason: limit.reason }
+    return { ok: false, reason: "rate_limited" }
   }
 
   const token = d.newToken()
@@ -89,19 +108,23 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
     issuedAt: now,
     used: false,
   })
-  await d.store.recordRequest(key, now)
   await d.send(exact, token)
   await d.store.audit_event({ kind: "signin_link_sent", actor, at: now })
   return { ok: true }
 }
 
 /** Uses a sign-in link. Every refusal of a known link counts as a failure for that address. */
-export async function consumeSignInLink(d: ServiceDeps, token: string): Promise<ConsumeResult> {
+export async function consumeSignInLink(d: ServiceDeps, token: unknown): Promise<ConsumeResult> {
   const now = d.now()
+  if (typeof token !== "string" || token.length === 0 || token.length > 512) {
+    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
+    return { ok: false, reason: "unknown" }
+  }
   const tokenHash = d.hash(token)
   const link = await d.store.findLink(tokenHash)
   if (!link) {
-    await d.store.audit_event({ kind: "signin_unknown_link", actor: "none", at: now })
+    // Unknown tokens are audited with a hashed constant actor (never the token, never "none").
+    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
     return { ok: false, reason: "unknown" }
   }
   const actor = actorOf(d, link.addressKey)
