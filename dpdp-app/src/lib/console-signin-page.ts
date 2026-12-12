@@ -9,14 +9,21 @@ export const CONSOLE_SIGNIN_ENABLED = false
 export type PagePhase = "request" | "use"
 export type PageModel = { visible: boolean; canSubmit: boolean; tone: "info" | "error"; message: string }
 
+/** The request button's label. Kept here, next to the rest of the page's words. */
+export const SUBMIT_LABEL = "Send me a sign-in link"
+
 export function signInPageModel(input: {
-  enabled: boolean
+  enabled?: boolean
   phase: PagePhase
   result: unknown
 }): PageModel {
-  if (!input.enabled) return { visible: false, canSubmit: false, tone: "info", message: "" }
+  // Wired to the flag: when no caller passes enabled, the shipped flag decides.
+  const enabled = input.enabled === undefined ? CONSOLE_SIGNIN_ENABLED : input.enabled
+  if (!enabled) return { visible: false, canSubmit: false, tone: "info", message: "" }
   if (input.result === null || input.result === undefined) {
-    return { visible: true, canSubmit: input.phase === "request", tone: "info", message: "" }
+    // Nothing to show on the use phase without a result (no empty section); the request phase shows the form.
+    if (input.phase === "use") return { visible: false, canSubmit: false, tone: "info", message: "" }
+    return { visible: true, canSubmit: true, tone: "info", message: "" }
   }
   const r = input.result as { ok?: unknown; reason?: string; address?: unknown }
   const view =
@@ -25,5 +32,7 @@ export function signInPageModel(input: {
       : signInUseView(r.ok === true && typeof r.address === "string"
           ? { ok: true, address: r.address }
           : { ok: false, reason: typeof r.reason === "string" ? r.reason : "" })
-  return { visible: true, canSubmit: false, tone: view.tone, message: view.message }
+  // A request that failed may be retried when the view says so (canRetry); success never offers a resubmit.
+  const canSubmit = input.phase === "request" && view.tone === "error" && view.canRetry === true
+  return { visible: true, canSubmit, tone: view.tone, message: view.message }
 }

@@ -2,7 +2,7 @@
 // The page is behind a flag that defaults OFF. While off, it shows nothing and makes no request.
 // No route mounts it (see SignInPage.tsx). The text comes from the screen view-model (console-signin-view.ts).
 import { describe, expect, test } from "bun:test"
-import { CONSOLE_SIGNIN_ENABLED, signInPageModel } from "./console-signin-page"
+import { CONSOLE_SIGNIN_ENABLED, SUBMIT_LABEL, signInPageModel } from "./console-signin-page"
 
 describe("sign-in page flag", () => {
   test("the flag defaults OFF in the shipped code", () => {
@@ -43,5 +43,27 @@ describe("sign-in page when enabled", () => {
   test("a malformed result never shows signed in", () => {
     const m = signInPageModel({ enabled: true, phase: "use", result: { ok: "true" } as never })
     expect(m.message).not.toBe("You are signed in.")
+  })
+})
+
+describe("hardening (audit A on 73df293)", () => {
+  test("the flag decides when no caller passes enabled (the shipped flag is the switch)", () => {
+    const m = signInPageModel({ phase: "request", result: null })
+    expect(m.visible).toBe(CONSOLE_SIGNIN_ENABLED)
+  })
+  test("a request error the view allows to retry can be resubmitted", () => {
+    const m = signInPageModel({ enabled: true, phase: "request", result: { ok: false, reason: "invalid_address" } })
+    expect(m.canSubmit).toBe(true)
+  })
+  test("a success never offers a resubmit", () => {
+    const m = signInPageModel({ enabled: true, phase: "request", result: { ok: true } })
+    expect(m.canSubmit).toBe(false)
+  })
+  test("the use phase with no result shows nothing (no empty section)", () => {
+    const m = signInPageModel({ enabled: true, phase: "use", result: null })
+    expect(m.visible).toBe(false)
+  })
+  test("the button label is a page constant", () => {
+    expect(SUBMIT_LABEL).toBe("Send me a sign-in link")
   })
 })
