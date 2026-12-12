@@ -1,0 +1,84 @@
+// Consent and data-request guard tests (P07). Tests first: these run in CI with bun test.
+import { describe, expect, test } from "bun:test"
+import { guardConsent, guardDataRequest, type ConsentInput, type DataRequestInput } from "./module-guards"
+import { isPlausibleAddress } from "./console-signin-service"
+
+const NOW = 1_700_000_000_000
+function consent(over: Partial<ConsentInput> = {}): ConsentInput {
+  return { purpose: "Send me product updates", granted: true, preTicked: false, givenAtMs: NOW - 1000, noticeVersion: "v1", subjectIsChild: false, guardianConsent: false, now: NOW, ...over }
+}
+
+describe("consent guard", () => {
+  test("a clean, person-given consent is accepted", () => {
+    const r = guardConsent(consent())
+    expect(r.ok).toBe(true)
+  })
+  test("a pre-ticked box is refused, whatever else is right", () => {
+    expect(guardConsent(consent({ preTicked: true }))).toEqual({ ok: false, reason: "pre_ticked_refused" })
+  })
+  test("a missing pre-ticked flag is refused (no silent default)", () => {
+    expect(guardConsent(consent({ preTicked: undefined })).ok).toBe(false)
+  })
+  test("granted must be a real boolean; the string 'true' is refused", () => {
+    expect(guardConsent(consent({ granted: "true" as never }))).toEqual({ ok: false, reason: "granted_not_boolean" })
+  })
+  test("a withdrawal (granted false) is accepted as a record", () => {
+    expect(guardConsent(consent({ granted: false })).ok).toBe(true)
+  })
+  test("a consent dated in the future (beyond one minute) is refused", () => {
+    expect(guardConsent(consent({ givenAtMs: NOW + 5 * 60_000 })).ok).toBe(false)
+  })
+  test("a consent dated within one minute of now is allowed (clock skew)", () => {
+    expect(guardConsent(consent({ givenAtMs: NOW + 30_000 })).ok).toBe(true)
+  })
+  test("a non-integer or zero time is refused", () => {
+    expect(guardConsent(consent({ givenAtMs: 1.5 as never })).ok).toBe(false)
+    expect(guardConsent(consent({ givenAtMs: 0 })).ok).toBe(false)
+  })
+  test("a child's granted consent without guardian consent is refused", () => {
+    expect(guardConsent(consent({ subjectIsChild: true, guardianConsent: false }))).toEqual({ ok: false, reason: "guardian_consent_missing" })
+  })
+  test("a child's granted consent with guardian consent is accepted", () => {
+    expect(guardConsent(consent({ subjectIsChild: true, guardianConsent: true })).ok).toBe(true)
+  })
+  test("a child's withdrawal needs no guardian consent", () => {
+    expect(guardConsent(consent({ subjectIsChild: true, granted: false, guardianConsent: false })).ok).toBe(true)
+  })
+  test("purpose with a line break or an empty value is refused", () => {
+    expect(guardConsent(consent({ purpose: "a\nb" })).ok).toBe(false)
+    expect(guardConsent(consent({ purpose: "   " })).ok).toBe(false)
+  })
+  test("an over-long purpose is refused", () => {
+    expect(guardConsent(consent({ purpose: "x".repeat(201) })).ok).toBe(false)
+  })
+  test("refusal reasons are constant and never echo the input", () => {
+    const r = guardConsent(consent({ purpose: "secret-person@example.com\n" }))
+    expect(JSON.stringify(r)).not.toContain("secret-person")
+  })
+})
+
+function request(over: Partial<DataRequestInput> = {}): DataRequestInput {
+  return { kind: "access", requesterAddress: "owner@example.com", details: "Please send me my data.", signedInAsRequester: true, ...over }
+}
+
+describe("data request guard", () => {
+  test("a signed-in request of a listed kind is accepted and trimmed", () => {
+    const r = guardDataRequest(request({ details: "  hello  " }), isPlausibleAddress)
+    expect(r).toEqual({ ok: true, value: { kind: "access", requesterAddress: "owner@example.com", details: "hello" } })
+  })
+  test("a request not signed in as the requester is refused", () => {
+    expect(guardDataRequest(request({ signedInAsRequester: false }), isPlausibleAddress)).toEqual({ ok: false, reason: "not_signed_in_as_requester" })
+  })
+  test("a kind outside the closed list is refused", () => {
+    expect(guardDataRequest(request({ kind: "delete_everything" }), isPlausibleAddress).ok).toBe(false)
+    expect(guardDataRequest(request({ kind: "constructor" }), isPlausibleAddress).ok).toBe(false)
+  })
+  test("a bad address is refused", () => {
+    expect(guardDataRequest(request({ requesterAddress: "not-an-address" }), isPlausibleAddress)).toEqual({ ok: false, reason: "address_invalid" })
+  })
+  test("details that are too long or not text are refused; empty details are allowed", () => {
+    expect(guardDataRequest(request({ details: "x".repeat(2001) }), isPlausibleAddress).ok).toBe(false)
+    expect(guardDataRequest(request({ details: 42 }), isPlausibleAddress).ok).toBe(false)
+    expect(guardDataRequest(request({ details: undefined }), isPlausibleAddress)).toEqual({ ok: true, value: { kind: "access", requesterAddress: "owner@example.com", details: "" } })
+  })
+})
