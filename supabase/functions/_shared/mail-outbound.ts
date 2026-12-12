@@ -40,6 +40,8 @@
 import {
   type MailClass, MAILBOX, MAILBOX_DOMAIN, isValidRef, newRef, outboundHeaders, replyToAddress, withSubjectPrefix,
 } from "./mail-taxonomy.ts"
+// The 139 mark (Devanagari, top of every mail). Added once, in resendPayload below.
+import { withMark139Html, withMark139Text } from "./mark139.ts"
 
 /** What the public sees and what a fresh install sends from. One address, one name. */
 export const DEFAULT_FROM = `VERIDIAN AI DPDP <${MAILBOX}>`
@@ -112,9 +114,16 @@ export function buildOutbound(cls: MailClass, subject: string, opts: BuildOption
   }
 }
 
-/** The Resend REST body for one recipient. Kept here so both functions send the identical shape. */
+/**
+ * The Resend REST body for one recipient. Kept here so every function sends the identical shape.
+ * This is the one door every Resend send in the platform goes through, so the 139 mark is added here:
+ * no mail can leave without it (owner ruling 2 Dec 2026). The mark goes at the top of both parts.
+ */
 export function resendPayload(to: string, out: OutboundEnvelope, body: { html: string; text: string }): Record<string, unknown> {
-  return { from: out.from, to: [to], reply_to: out.reply_to, subject: out.subject, html: body.html, text: body.text, headers: out.headers }
+  return {
+    from: out.from, to: [to], reply_to: out.reply_to, subject: out.subject,
+    html: withMark139Html(body.html), text: withMark139Text(body.text), headers: out.headers,
+  }
 }
 
 export type OutboundLogEntry = {

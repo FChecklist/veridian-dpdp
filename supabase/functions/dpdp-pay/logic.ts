@@ -435,6 +435,7 @@ export function corsHeadersFor(origin: string | null | undefined, allowed: reado
   return base
 }
 
+// Money is written with the rupee sign (U+20B9), never the old two-letter prefix (owner ruling X8, 2 Dec 2026).
 export function rupeesLabel(paise: number): string {
-  return `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return `₹${(paise / 100).toLocaleString("en-IN")}`
 }

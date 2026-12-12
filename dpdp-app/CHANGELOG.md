@@ -2,6 +2,55 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.7 - 2026-12-11 (PATCH) - The 139 mark carries translate="no" and class "notranslate" (GATES rule 7)
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** GATES rule 7 (owner, 2 Dec 2026, S-B2 11 Dec): the Devanagari mark must be marked `lang="hi" translate="no" class="notranslate"`. The audit found the mark in `supabase/functions/_shared/mark139.ts` had `lang` and `aria-hidden` but not `translate` or `notranslate`.
+
+**What.**
+- **Mark attributes.** `supabase/functions/_shared/mark139.ts`: the mark is now `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">१३९</div>`. The class list keeps `mark139` and adds `notranslate`.
+- **Same position.** The mark is still the first child of `<body>` (or the first thing in a fragment), and the text part still starts with it.
+- **No doubling.** The check that stops a second mark now matches the class name `mark139` anywhere in the class list, because the class changed. Without this a body that already had the mark could be given a second one.
+- **Version** 0.2.7 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer, the health route, and `scripts/site-health.mjs`. The wrangler.toml fallback address is not changed.
+
+**Tests.** `dpdp-app/src/lib/mark139-mail.test.ts`: the GATES rule 7 attributes are asserted (lang hi, translate no, class notranslate, aria-hidden, no Latin 139); a mark already in the body with the classes in another order is not doubled; existing mark assertions now match the new class. `release-0-2-2.test.ts` version pins moved to 0.2.7.
+
+## 0.2.6 - 2026-12-11 (PATCH) - The 139 mark on the placement test mail, a strict sign-in route check, a pinned sender list
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Audit-A minor findings and the S-B2 review (11 Dec 2026): the inbox placement test script sent e-mail without the 139 mark; the sign-in route check passed silently when its file was missing; the sender scan read only `supabase/functions`; the sender count was a hardcoded 7.
+
+**What.**
+- **Placement test mail carries the mark.** `scripts/dpdp-inbox-placement.ts` adds the mark with `withMark139Html` and `withMark139Text` from `supabase/functions/_shared/mark139.ts`, the helpers `resendPayload` uses. The mark is first in both the HTML body and the text part. The A/B/C variants are built before marking and are unchanged. Mail behaviour changed, so PATCH.
+- **Sign-in route check is strict.** `src/lib/release-0-2-3.test.ts`: a missing `supabase/functions/dpdp-auth-send-email/handler.ts` now FAILS the test, with the file name and the reason. It used to pass silently. The file is not in this tree, so the test fails until it is present (a known failure, see the PR).
+- **Sender scan covers `scripts/` and pins the list.** `src/lib/mark139-mail.test.ts` reads `supabase/functions` and `scripts/` for the Resend send URL and asserts the exact list of 8 senders, replacing the hardcoded count of 7. It also checks that the placement script marks both parts.
+- **Version.** 0.2.5 -> 0.2.6 (PATCH) in `package.json`, `public/version.json`, `SITE_VERSION`, every footer, the health route, `scripts/site-health.mjs` and the version-pin tests.
+- **Version history of this repo, one line.** 0.2.3 (0b5289a, 3 Dec) -> 0.2.4 (09fbfb5, rupee sign and seller contact, which has no entry of its own) -> 0.2.5 (574c3cf) -> 0.2.6 (this release).
+
+**Tests.** `bun test` in `dpdp-app` on a fresh `bun install --frozen-lockfile`, 894 tests in 61 files. Base abdfe74: 886 pass, 8 fail, 6 load errors. This release: 885 pass, 9 fail, 6 load errors. The one new failure is the sign-in route check (`dpdp-auth-send-email` missing), which fails on purpose. Build (`bun run build`): exit 0 on both.
+
+## 0.2.5 - 2026-12-11 (PATCH) - Rupee sign, seller contact and the 139 mark in the e-mails
+
+`released` is the date of this release record. This entry does not say that it has been deployed.
+
+**Why.** Mail findings for release S-B2 (11 Dec 2026): the e-mails still printed "Rs" and a personal Gmail address, and the outbound mail path did not carry the 139 mark. Owner ruling (2 Dec 2026): 139 is mandatory on every e-mail, only as the Devanagari number १३९.
+
+**What.**
+- **Rupee sign.** The money helper in `supabase/functions/_shared/billing-mail.ts` and `supabase/functions/dpdp-invoice-email/index.ts` writes ₹ instead of "Rs"; the price text in the receipt and reminders uses ₹ too. Amount formatting is unchanged. The two remaining "Rs" writers are fixed too: `supabase/functions/dpdp-partner-email/render.ts` (`rupees`, the partner payout mail) and `supabase/functions/dpdp-pay/logic.ts` (`rupeesLabel`). Both now write ₹.
+- **Seller contact.** The seller's place is "India" only (owner ruling X8) and the contact e-mail is `dpdp@veridian-aios.com`, the single public address approved 29 Sep 2026 (`data/veridian-facts.yaml`). The personal Gmail and the street address are gone from the receipt's `SELLER`. The receipt's phone number `+91 96503 97480` is kept: it is the `company.phone` value in `data/veridian-facts.yaml`, in a block the owner approved (`owner_approved: true`).
+- **The 139 mark on outbound e-mail (new code).** `supabase/functions/_shared/mark139.ts` (new file) writes the mark (`१३९`, U+0967 U+0969 U+096F) at the TOP of every mail (this replaces the 0.2.3 wording that said mail ends with it): first child of `<body>` in the HTML part, first line of the text part. The helper adds it only once. `resendPayload` in `supabase/functions/_shared/mail-outbound.ts` applies it, so every Resend send that goes through it is marked (receipts, reminders, the AI link, audit lifecycle, invoices, Monday mail, partner mail). The inbound-mail reply path (`supabase/functions/dpdp-inbound-mail/index.ts`) applies it too. Tests: `src/lib/mark139-mail.test.ts` (new) and `src/lib/release-0-2-3.test.ts` (the mark is at the top of the text part; the auth-mail route is checked only if it exists).
+- **Sign-in mail is not in this repository.** `supabase/functions/dpdp-auth-send-email` lives in `FChecklist/compliance-tracker` (main, not this repo). Its 139 mark is handled there on a separate PR (`fix/dpdp-auth-mail-139-2026-12-11`): the mark moves to the top of sign-in mail, version 0.2.4 there.
+- **Version.** Bumped 0.2.4 -> 0.2.5 (PATCH). Mail behaviour changed, so the version is bumped everywhere it is tracked, the footer and the health route included. The mail code in `supabase/functions` is deployed separately.
+- **Version** 0.2.5 in `package.json`, `public/version.json`, `SITE_VERSION`, every footer and the health route.
+
+**Tests.** `bun test` in `dpdp-app`: the earlier counts for this release (823, 834 and 835 pass) were not reproduced on a fresh install and are superseded by the counts in the 0.2.6 entry (base abdfe74: 886 pass, 8 fail, 6 load errors). The "no mail says Rs" check passes. No new failures. The remaining failures are long-standing and unrelated to mail: missing folders in this tree (`drizzle/`, `src/app/dpdp/_components/`) and the missing `src/lib/dpdp-public-surface` module (OWNER-NEEDED, see the PR). Build: `tsc` fails on `src/lib/public-surface.test.ts` with TS2307 (missing `src/lib/dpdp-public-surface`), same as the base.
+
+**S-B2 follow-up (same 0.2.5 release, no version change).** Audit of every outbound mail sender in this repo: all of them already put the mark at the top through `resendPayload` or `withMark139Text`, so no template needed moving. Tests tightened in `src/lib/mark139-mail.test.ts`: the mark must be the first element after `<body>` and the first characters of the text part, and no template may write `class="mark139"` by hand. `src/lib/public-surface.test.ts`: the import of `../../../src/lib/dpdp-public-surface` and the one test that used it (the edition-landings check) were removed, because that module is not in this public-safe copy. The same test passes (50 of 50) in `FChecklist/compliance-tracker`, where the import resolves. No other test changed. Counts at abdfe74 on a fresh install: 886 pass, 8 fail, 6 load errors. The remaining failures are missing `drizzle/` and `src/app/dpdp/_components/` folders, not code defects.
+
+---
+
 ## 0.2.3 - 2026-12-03 (PATCH) - The Devanagari mark, the rupee sign in e-mails, kinder words for removing data
 
 `released` is the date of this release record. This entry does not say that it has been deployed.

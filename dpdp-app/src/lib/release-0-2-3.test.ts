@@ -50,7 +50,7 @@ export function markProblemsText(text: string): string[] {
   const out: string[] = []
   const n = text.split(DEVANAGARI_139).length - 1
   if (n !== 1) out.push(`the Devanagari mark appears ${n} times, not once`)
-  else if (text.trimEnd().slice(-3) !== DEVANAGARI_139) out.push("the mark is not at the end of the text part")
+  else if (!text.startsWith(`${DEVANAGARI_139}\n`)) out.push("the mark is not at the top of the text part")
   if (/\b139\b/.test(text)) out.push('a Latin "139" is in the text part')
   return out
 }
@@ -108,9 +108,10 @@ describe("0.2.3 (a): the Devanagari mark on every page", () => {
     expect(markProblemsHtml(ok.replace(' aria-hidden="true"', "")).length).toBeGreaterThan(0)
     expect(markProblemsHtml(ok.replace("</div>", "</div><span>139</span>")).length).toBeGreaterThan(0)
     expect(markProblemsHtml(ok.replace(DEVANAGARI_139, `<a href="/x">${DEVANAGARI_139}</a>`)).length).toBeGreaterThan(0)
-    expect(markProblemsText(`Thank you.\n\n${DEVANAGARI_139}\n`)).toEqual([])
+    // The mark sits at the TOP of a mail's text part (owner brief, 11 Dec 2026), so the top is what passes.
+    expect(markProblemsText(`${DEVANAGARI_139}\n\nThank you.`)).toEqual([])
     expect(markProblemsText("Thank you.")).not.toEqual([])
-    expect(markProblemsText(`${DEVANAGARI_139}\n\nThank you.`)).not.toEqual([])
+    expect(markProblemsText(`Thank you.\n\n${DEVANAGARI_139}\n`)).not.toEqual([])
     expect(markProblemsText(`Thank you.\n139\n${DEVANAGARI_139}`)).not.toEqual([])
   })
 })
@@ -139,7 +140,11 @@ describe("0.2.3 (a, b): e-mails", () => {
   test("every way out of the platform adds the mark: resendPayload, the inbound replies and both auth-mail routes", () => {
     if (!MAIL_FILES.length) return // this folder on its own has no mail code (see the header)
     for (const [f, re] of SENDERS) expect(read(f), f).toMatch(re)
-    expect(read("../supabase/functions/dpdp-auth-send-email/handler.ts").match(/html: withMark139Html\(m\.html\)/g)?.length).toBe(2)
+    // dpdp-auth-send-email is NOT in this tree (see the 0.2.5 changelog). It is a real gap, so a missing file FAILS this test with the
+    // file name and the reason. It must never pass silently: a skipped check looks the same as a checked one in the test report.
+    const authRoute = "../supabase/functions/dpdp-auth-send-email/handler.ts"
+    expect(existsSync(join(root, authRoute)), `${authRoute} is missing: the sign-in mail route is not in this tree (it lives in FChecklist/compliance-tracker), so its 139 mark cannot be checked here`).toBe(true)
+    expect(read(authRoute).match(/html: withMark139Html\(m\.html\)/g)?.length, `${authRoute}: expected 2 sign-in mails carrying the mark`).toBe(2)
     // every other direct Resend / Cloudflare send in the mail code goes through resendPayload
     for (const f of MAIL_FILES) {
       const s = read(f)

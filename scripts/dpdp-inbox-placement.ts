@@ -39,6 +39,9 @@ import {
 import {
   MAILBOX, newRef, outboundHeaders, replyToAddress, withSubjectPrefix, type MailClass,
 } from "../supabase/functions/_shared/mail-taxonomy"
+// 0.2.6: every outbound mail carries the 139 mark at its top, so this test send must too. The same two helpers
+// that resendPayload uses (supabase/functions/_shared/mark139.ts) add it, so the placement test looks like the real mail.
+import { withMark139Html, withMark139Text } from "../supabase/functions/_shared/mark139"
 
 /** The class of the mail being imitated: the Monday digest. */
 export const PLACEMENT_CLASS: MailClass = "monday"
@@ -114,8 +117,10 @@ export function buildPlacementPayload(o: { to: string; tag: Variant; stamp: stri
     to: [o.to],
     reply_to: replyToAddress(PLACEMENT_CLASS, o.ref),
     subject: placementSubject(o.tag, o.stamp, o.rendered.subject),
-    html: o.rendered.html,
-    text: o.rendered.text,
+    // The mark goes first in both parts (top of the HTML body, first line of the text), exactly as the product sends it.
+    // Added here, after the A/B/C variant checks, so the variants themselves are unchanged.
+    html: withMark139Html(o.rendered.html),
+    text: withMark139Text(o.rendered.text),
     headers: { ...listUnsubscribeHeaders(PLACEMENT_UNSUBSCRIBE_URL, unsubscribeMailto(o.ref)), ...outboundHeaders(PLACEMENT_CLASS, o.ref) },
   }
 }
