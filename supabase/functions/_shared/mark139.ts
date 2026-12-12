@@ -24,22 +24,25 @@ const MARK_139_HTML =
   `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;` +
   `text-align:center;opacity:.55">${MARK_139_TEXT}</div>`
 
-// Plain-English: this recognises the mark by its class name ("mark139"), whatever other classes sit
-// beside it. It is used so a body that already has the mark is not given a second one.
-const MARK_139_CLASS_RE = /class="(?:[^"]*\s)?mark139(?:\s[^"]*)?"/
+// Plain-English: any element that carries the mark139 class and holds the mark text (the mark is always one div in our markup).
+// Every such mark is taken out before the one correct mark is put at the top, so a misplaced mark is moved, never left in place.
+const ANY_MARK_RE = /<div\b[^>]*?\sclass=(["'])(?:[^"'\s]*\s)*mark139(?:\s[^"']*)?\1[^>]*>[^<]*<\/div>/g
 
 /**
- * The HTML body with the mark as its first child, so it sits at the top of the mail.
- * Adds it only once: a body that already carries the mark is returned unchanged, so a retry cannot stack two marks.
+ * The HTML body with exactly one mark, as its first child, so it sits at the top of the mail.
+ * Every mark already present is taken out first (wherever it sits), then one correct mark is put in. So a retry is unchanged
+ * and a misplaced mark is moved, never doubled. Limit: only a mark whose content is plain text (one div) is recognised.
  * An empty body stays empty (nothing to mark).
  */
 export function withMark139Html(html: string): string {
   if (!html) return html
-  if (MARK_139_CLASS_RE.test(html)) return html
-  const open = /<body\b[^>]*>/i.exec(html) // the <body> tag, if the template has one
-  if (!open) return MARK_139_HTML + html // a fragment with no <body>: the mark goes first
+  // Take out every mark already present, wherever it sits, then put exactly one at the top.
+  // A retry on a marked body is unchanged; a misplaced mark is moved to the top, not doubled.
+  const stripped = html.replace(ANY_MARK_RE, "")
+  const open = /<body\b[^>]*>/i.exec(stripped) // the <body> tag, if the template has one
+  if (!open) return MARK_139_HTML + stripped // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length
-  return html.slice(0, at) + MARK_139_HTML + html.slice(at)
+  return stripped.slice(0, at) + MARK_139_HTML + stripped.slice(at)
 }
 
 /**

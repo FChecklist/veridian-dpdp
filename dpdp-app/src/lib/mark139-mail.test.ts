@@ -65,9 +65,11 @@ describe("139 mark helpers", () => {
 
   test("HTML: a mark already in the body (even with the classes in another order) is not doubled", () => {
     const body = `<html><body><p>Hi</p><div class="notranslate mark139" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    // The one mark is rewritten to the canonical markup at the top; no second copy is added.
     const out = withMark139Html(body)
-    expect(out).toBe(body) // a retry on a marked body changes nothing
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf('class="mark139 notranslate"')).toBeGreaterThanOrEqual(0)
+    expect(out.indexOf('class="mark139 notranslate"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
   })
 
   test("text: the mark is on the first line, then a blank line, and is added only once", () => {
@@ -78,6 +80,34 @@ describe("139 mark helpers", () => {
   test("an empty part stays empty (nothing to mark)", () => {
     expect(withMark139Html("")).toBe("")
     expect(withMark139Text("")).toBe("")
+  })
+})
+
+describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in place)", () => {
+  test("a mark at the bottom of the body is moved to the top, and not doubled", () => {
+    const body = `<html><body><p>Hi</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    const out = withMark139Html(body)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeGreaterThanOrEqual(0)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
+    expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
+  })
+  test("a misplaced mark written with single quotes is moved too, not doubled", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
+  })
+  test("a second call changes nothing (idempotent)", () => {
+    const once = withMark139Html("<html><body><p>Hi</p></body></html>")
+    expect(withMark139Html(once)).toBe(once)
+  })
+  test("a fragment with a misplaced mark has the mark first, once", () => {
+    const out = withMark139Html(`<p>Hi</p><div class="mark139" lang="hi">${MARK_139_TEXT}</div>`)
+    expect(out.startsWith('<div class="mark139 notranslate"')).toBe(true)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
 })
 
@@ -104,7 +134,7 @@ describe("139 mark on outbound mail", () => {
     // A template that writes class="mark139" itself could put it at the bottom. Only the helper module may write it.
     const offenders = walk(FUNCTIONS)
       .filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !f.endsWith(join("_shared", "mark139.ts")))
-      .filter((f) => readFileSync(f, "utf8").includes('class="mark139'))
+      .filter((f) => /class=["']mark139/.test(readFileSync(f, "utf8")))
       .map((f) => f.slice(FUNCTIONS.length + 1).replace(/\\/g, "/"))
     expect(offenders).toEqual([])
   })
