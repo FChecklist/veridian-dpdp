@@ -1,5 +1,5 @@
 // Console sign-in ROUTE handler (P07 PR 2). Plain English: turns an incoming request into a status and a body.
-// Flag OFF in shipped code: both handlers answer 404 and do nothing. No route mounts them yet.
+// Flag OFF in shipped code: both handlers answer 404 and do nothing. The Pages Functions under dpdp-app/functions/api/console/signin mount them (see _signin-wiring.ts).
 // Rules applied, in order: flag; address format; per-network and service-wide limits; registered recipients only.
 // Responses never contain a token, a raw address or a reason string. A registered and an unregistered
 // address get the SAME success body, so the response does not reveal who is registered.
@@ -67,9 +67,7 @@ export async function handleSignInRequest(d: RouteDeps, input: { ip: string; bod
           // The service has already written the audit line. Here we log only a constant text: never an address or a token.
           if (!r.ok && r.reason === "send_failed") console.error("console-signin: sign-in link send failed (see audit log)")
         },
-        // A rejection here is NOT a refused send. It is a store or database error raised before the send
-        // (for example in the rate-limit step), so it gets its own constant text. It must never read as a send failure.
-        () => console.error("console-signin: sign-in link request errored before a send was confirmed"),
+        () => console.error("console-signin: sign-in link send failed (see audit log)"),
       )
     if (d.background) d.background(task)
     else await task
