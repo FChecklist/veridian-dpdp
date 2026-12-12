@@ -83,6 +83,34 @@ describe("139 mark helpers", () => {
   })
 })
 
+describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in place)", () => {
+  test("a mark at the bottom of the body is moved to the top, and not doubled", () => {
+    const body = `<html><body><p>Hi</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
+    const out = withMark139Html(body)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeGreaterThanOrEqual(0)
+    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
+    expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
+  })
+  test("a misplaced mark written with single quotes is moved too, not doubled", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
+  })
+  test("a second call changes nothing (idempotent)", () => {
+    const once = withMark139Html("<html><body><p>Hi</p></body></html>")
+    expect(withMark139Html(once)).toBe(once)
+  })
+  test("a fragment with a misplaced mark has the mark first, once", () => {
+    const out = withMark139Html(`<p>Hi</p><div class="mark139" lang="hi">${MARK_139_TEXT}</div>`)
+    expect(out.startsWith('<div class="mark139 notranslate"')).toBe(true)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+})
+
 describe("139 mark on outbound mail", () => {
   // S-B2 (0.2.5 follow-up): the mark must be the FIRST thing in every mail, not merely before the first paragraph.
   test("resendPayload puts the mark at the top of both the HTML and the text part", () => {
@@ -161,33 +189,6 @@ describe("139 mark on outbound mail", () => {
   })
 })
 
-describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in place)", () => {
-  test("a mark at the bottom of the body is moved to the top, and not doubled", () => {
-    const body = `<html><body><p>Hi</p><div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
-    const out = withMark139Html(body)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
-    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeGreaterThanOrEqual(0)
-    expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
-    expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
-  })
-  test("a misplaced mark written with single quotes is moved too, not doubled", () => {
-    const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
-  })
-  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
-    const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
-  })
-  test("a second call changes nothing (idempotent)", () => {
-    const once = withMark139Html("<html><body><p>Hi</p></body></html>")
-    expect(withMark139Html(once)).toBe(once)
-  })
-  test("a fragment with a misplaced mark has the mark first, once", () => {
-    const out = withMark139Html(`<p>Hi</p><div class="mark139" lang="hi">${MARK_139_TEXT}</div>`)
-    expect(out.startsWith('<div class="mark139 notranslate"')).toBe(true)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
-  })
-})
 // GATES rule 7 proof (13 Dec 2026). The mark must be ONLY the Devanagari number, first in body, with the right attributes,
 // and in no translation or dictionary file. markProblems is the ONE checker: the served-page test uses it, and the plant tests
 // prove it catches planted violations, so the check cannot pass by accident.
