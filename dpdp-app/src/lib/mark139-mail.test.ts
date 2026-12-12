@@ -1,6 +1,6 @@
 /// <reference types="bun-types" />
 // VERIDIAN DPDP -- the 139 mark on outbound e-mail.
-//   Project: VERIDIAN DPDP   Version: 0.2.7   Change ID: unverified   Date: 2026-12-11   Release: S-B2
+//   Project: VERIDIAN DPDP   Version: 0.2.8   Change ID: unverified   Date: 2026-12-12   Release: S-B2
 // Purpose: owner ruling (2 Dec 2026) says every e-mail carries the Devanagari number १३९ (a static symbol).
 // The brief for S-B2 puts it at the TOP of each mail. These tests prove two things:
 //   (1) the helper in supabase/functions/_shared/mark139.ts puts the mark at the top, once, and never stacks it;
