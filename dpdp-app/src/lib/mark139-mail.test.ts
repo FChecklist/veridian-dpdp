@@ -163,6 +163,10 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     expect(out.indexOf(`>${MARK_139_TEXT}</div>`)).toBeLessThan(out.indexOf("<p>Hi</p>"))
     expect(out.indexOf("<body>")).toBeLessThan(out.indexOf('class="mark139'))
   })
+  test("a misplaced mark written with single quotes is moved too, not doubled", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
     expect(withMark139Html(once)).toBe(once)
