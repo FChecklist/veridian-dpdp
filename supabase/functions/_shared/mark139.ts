@@ -26,11 +26,12 @@ const MARK_139_HTML =
 
 // Plain-English: any element that carries the mark139 class and holds the mark text (the mark is always one div in our markup).
 // Every such mark is taken out before the one correct mark is put at the top, so a misplaced mark is moved, never left in place.
-const ANY_MARK_RE = /<div\b[^>]*\bclass=(["'])[^"']*\bmark139\b[^"']*\1[^>]*>[^<]*<\/div>/g
+const ANY_MARK_RE = /<div\b[^>]*?\sclass=(["'])(?:[^"'\s]*\s)*mark139(?:\s[^"']*)?\1[^>]*>[^<]*<\/div>/g
 
 /**
- * The HTML body with the mark as its first child, so it sits at the top of the mail.
- * Adds it only once: a body that already carries the mark is returned unchanged, so a retry cannot stack two marks.
+ * The HTML body with exactly one mark, as its first child, so it sits at the top of the mail.
+ * Every mark already present is taken out first (wherever it sits), then one correct mark is put in. So a retry is unchanged
+ * and a misplaced mark is moved, never doubled. Limit: only a mark whose content is plain text (one div) is recognised.
  * An empty body stays empty (nothing to mark).
  */
 export function withMark139Html(html: string): string {
