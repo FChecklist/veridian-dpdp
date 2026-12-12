@@ -67,7 +67,9 @@ export async function handleSignInRequest(d: RouteDeps, input: { ip: string; bod
           // The service has already written the audit line. Here we log only a constant text: never an address or a token.
           if (!r.ok && r.reason === "send_failed") console.error("console-signin: sign-in link send failed (see audit log)")
         },
-        () => console.error("console-signin: sign-in link send failed (see audit log)"),
+        // A rejection here is NOT a refused send. It is a store or database error raised before the send
+        // (for example in the rate-limit step), so it gets its own constant text. It must never read as a send failure.
+        () => console.error("console-signin: sign-in link request errored before a send was confirmed"),
       )
     if (d.background) d.background(task)
     else await task
