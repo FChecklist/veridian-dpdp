@@ -126,14 +126,14 @@ describe("send failures and background hand-off (mounting PR: must-fix a and b)"
     console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")) }
     return { logs, restore: () => { console.error = orig } }
   }
-  test("a send that rejects is logged with a constant text, without the address, and the answer stays a neutral 200", async () => {
+  test("a rejected send call (any error before a send is confirmed) is logged with constant text, without the address, and the answer stays a neutral 200", async () => {
     const cap = captureErrors()
     try {
       const d = fakeDeps({ requestLink: async () => { throw new Error("mail down for owner@example.com") } })
       const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
       expect(r.status).toBe(200)
       expect(cap.logs.length).toBe(1)
-      // A throw is a store or database error before the send, so it must NOT use the send-failed text.
+      // A rejected send call means an error was raised before a send was confirmed. It gets the errored text, never the send-failed text (which is only for a refused send).
       expect(cap.logs[0]).toContain("errored")
       expect(cap.logs[0]).not.toContain("send failed")
       expect(cap.logs.join("\n")).not.toContain("owner@example.com")

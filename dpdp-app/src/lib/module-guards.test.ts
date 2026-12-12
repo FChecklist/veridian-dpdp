@@ -58,6 +58,11 @@ describe("consent guard", () => {
     expect(guardConsent(consent({ purpose: "a\u200eb" })).ok).toBe(false)
     expect(guardConsent(consent({ purpose: "a\ufeffb" })).ok).toBe(false)
   })
+  test("the invisible characters U+00AD, U+180E, U+2061 to U+2064 and U+FFF9 to U+FFFB are refused", () => {
+    for (const ch of ["\u00ad", "\u180e", "\u2061", "\u2062", "\u2063", "\u2064", "\ufff9", "\ufffa", "\ufffb"]) {
+      expect(guardConsent(consent({ purpose: "a" + ch + "b" })).ok).toBe(false)
+    }
+  })
   test("a line separator or byte-order mark at the edge of the purpose is refused, not silently trimmed", () => {
     expect(guardConsent(consent({ purpose: "\u2028abc" })).ok).toBe(false)
     expect(guardConsent(consent({ purpose: "abc\ufeff" })).ok).toBe(false)
