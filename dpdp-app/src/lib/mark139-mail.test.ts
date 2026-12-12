@@ -150,6 +150,8 @@ describe("139 mark on outbound mail", () => {
     for (const f of pages) {
       const tag = readFileSync(f, "utf8").match(/<div class="mark139[^"]*"[^>]*>/)?.[0] ?? ""
       expect(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag), f).toBe(true)
+      // GATES rule 7: the mark is the first element of <body> on every page (only whitespace before it).
+      expect(/<body[^>]*>\s*<div class="mark139/.test(readFileSync(f, "utf8")), `${f}: the mark is not the first element of body`).toBe(true)
     }
   })
 })
