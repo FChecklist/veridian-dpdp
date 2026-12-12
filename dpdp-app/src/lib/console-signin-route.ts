@@ -23,6 +23,11 @@ export type RouteDeps = {
   recordRequest: (ip: string, at: number) => Promise<void>
   /** Sends the link through the service (requestSignInLink). Only called for registered recipients. */
   requestLink: (address: string) => Promise<{ ok: true } | { ok: false; reason: string }>
+  /**
+   * Keeps a background task alive after the answer is sent (on Workers: ctx.waitUntil). The mounting code
+   * MUST pass it. When it is absent, the send is awaited instead: slower, but no send can be dropped.
+   */
+  background?: (task: Promise<unknown>) => void
   /** Uses a link through the service (consumeSignInLink). */
   useLink: (token: string) => Promise<{ ok: true; address: string } | { ok: false; reason: string }>
 }
@@ -52,9 +57,20 @@ export async function handleSignInRequest(d: RouteDeps, input: { ip: string; bod
   // Every outcome after the recipient check returns the SAME neutral body: registered, unregistered,
   // locked, rate-limited and a failed send. Nothing about the recipient or the lock is revealed here.
   if (isAuthorisedRecipient(address, d.registered)) {
-    // Started but NOT awaited: the answer must not wait for mail, or the timing would reveal who is registered.
-    // A failed send still answers neutrally; the failure is the service's to log.
-    void Promise.resolve().then(() => d.requestLink(address)).catch(() => undefined)
+    // The answer must not wait for mail, or the timing would reveal who is registered. So the send is handed
+    // to the host's background hook, and it is never left running unowned (that is how a send gets lost).
+    // Sync throws are caught by the Promise.resolve wrapper, so every failure reaches the handler below.
+    const task = Promise.resolve()
+      .then(() => d.requestLink(address))
+      .then(
+        (r) => {
+          // The service has already written the audit line. Here we log only a constant text: never an address or a token.
+          if (!r.ok && r.reason === "send_failed") console.error("console-signin: sign-in link send failed (see audit log)")
+        },
+        () => console.error("console-signin: sign-in link send failed (see audit log)"),
+      )
+    if (d.background) d.background(task)
+    else await task
   }
   return { status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } }
 }
