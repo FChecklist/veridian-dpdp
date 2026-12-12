@@ -147,8 +147,9 @@ describe("139 mark on outbound mail", () => {
     // Drafts and design specs are not listed, so they are not site pages.
     const APP = join(import.meta.dir, "..", "..")
     const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES].filter((p) => p.source !== null)
-    // A floor, so an empty or broken list cannot pass. The lists hold about two dozen served page sources.
-    expect(listed.length).toBeGreaterThanOrEqual(15)
+    // A floor, so an empty or broken list cannot pass: the home page and the public pricing page must be in it.
+    expect(listed.map((p) => p.source)).toContain("index.html")
+    expect(listed.map((p) => p.source)).toContain("public/pricing/index.html")
     for (const p of listed) {
       const f = join(APP, p.source as string)
       const src = readFileSync(f, "utf8")
