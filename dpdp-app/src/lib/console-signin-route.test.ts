@@ -53,11 +53,19 @@ describe("request route", () => {
     expect(r.status).toBe(400)
     expect(d.sent.length).toBe(0)
   })
-  test("a plausible address for an unregistered person still gets the same generic success (no oracle)", async () => {
+  test("a registered and an unregistered address get the SAME body (no registration oracle)", async () => {
     const d = fakeDeps()
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
-    expect(r.status).toBe(200)
-    expect(r.body.message).toContain("check your e-mail")
+    const reg = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const unreg = await handleSignInRequest(d, { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
+    expect(reg.status).toBe(200)
+    expect(unreg.status).toBe(200)
+    expect(JSON.stringify(reg.body)).toBe(JSON.stringify(unreg.body))
+    expect(reg.body.message).toContain("If this address can sign in")
+  })
+  test("an unregistered address is never sent a link", async () => {
+    const d = fakeDeps()
+    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(d.sent.length).toBe(0)
   })
   test("a registered address is sent the link", async () => {
     const d = fakeDeps()
