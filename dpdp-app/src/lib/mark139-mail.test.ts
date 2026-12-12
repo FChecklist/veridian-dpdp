@@ -188,6 +188,28 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
     const fake = `<div title='x lang="hi"' class="notranslate mark139" translate="no" aria-hidden="true">${MARK_139_TEXT}</div>`
     expect(markProblems(`<html><body>${fake}</body></html>`)).toContain("attributes")
   })
+  test("gap: an unquoted class on a second mark is counted", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span class=mark139>x</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: no whitespace before an attribute (id=\"x\"class=...) is still read", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span id="x"class="mark139">x</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: a > inside an earlier quoted value does not hide a second mark", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<a title="a>b" class="mark139">x</a></body></html>`)).toContain("not exactly one mark")
+  })
+  test("gap: odd spacing and attribute order on the real mark is valid", () => {
+    const odd = `<html><body>\n  <div  lang="hi"  class = 'notranslate mark139'   translate=no aria-hidden="true" >${MARK_139_TEXT}</div>\n<p>x</p></body></html>`
+    expect(markProblems(odd)).toEqual([])
+  })
+  test("gap: a Latin 139 typed after the mark text is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(`>${MARK_139_TEXT}</div>`, `>${MARK_139_TEXT}139</div>`)}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("gap: a child element holding 139 inside the mark is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML.replace(`>${MARK_139_TEXT}</div>`, `>${MARK_139_TEXT}<span>139</span></div>`)}</body></html>`)).toContain("text is not the Devanagari mark")
+  })
+  test("gap: a mark inside an HTML comment is not counted", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<!-- ${MARK_139_HTML} --></body></html>`)).toEqual([])
+  })
   test("planted: no mark at all is caught", () => {
     expect(markProblems("<html><body><p>x</p></body></html>")).toEqual(["no mark"])
   })
@@ -202,40 +224,104 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
 })
 
 // The one checker for the 139 mark on a page or a body. Returns the problems found; an empty array means clean.
-// Plain English: any element whose class list has mark139 (any tag, any quote style) is a mark. Exactly one must exist,
-// its text is the Devanagari number only, its attributes are right (parsed as attributes, not as text), and it is the
-// first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
-function markProblems(html: string): string[] {
-  const problems: string[] = []
-  const found: { index: number; attrs: Map<string, string>; text: string }[] = []
-  for (const m of html.matchAll(/<[a-zA-Z][^>]*>/g)) {
-    const attrs = parseAttrs(m[0])
-    if (!(attrs.get("class") ?? "").split(/\s+/).includes("mark139")) continue
-    const index = m.index ?? 0
-    const text = html.slice(index + m[0].length).split("<")[0] ?? ""
-    found.push({ index, attrs, text })
+// Plain English: every element whose class list has the token mark139 is a mark (any quote style, unquoted values, any
+// spacing, any attribute order). Exactly one must exist. Its attributes must be lang="hi", translate="no", aria-hidden="true"
+// and class notranslate. Its content must be exactly the Devanagari number, with no child element and no Latin digits after it.
+// It must be the first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
+type Tag = { name: string; attrs: Map<string, string>; start: number; end: number; closing: boolean }
+
+// One robust tokenizer for start and end tags. Comments and the content of script and style are skipped, so a mark
+// hidden in them is not counted. Attribute values are read whole (quoted, or unquoted up to whitespace or >).
+function tokenizeTags(html: string): Tag[] {
+  const tags: Tag[] = []
+  let i = 0
+  while (i < html.length) {
+    const lt = html.indexOf("<", i)
+    if (lt < 0) break
+    if (html.startsWith("<!--", lt)) {
+      const endC = html.indexOf("-->", lt + 4)
+      i = endC < 0 ? html.length : endC + 3
+      continue
+    }
+    const closing = html[lt + 1] === "/"
+    const nameStart = lt + (closing ? 2 : 1)
+    const nm = /^[A-Za-z][^\s/>]*/.exec(html.slice(nameStart, nameStart + 64))
+    if (!nm) {
+      i = lt + 1
+      continue
+    }
+    const name = nm[0].toLowerCase()
+    let p = nameStart + nm[0].length
+    const attrs = new Map<string, string>()
+    // Read attributes until the closing >. Whitespace and "/" may separate them, but are not required.
+    while (p < html.length && html[p] !== ">") {
+      if (/[\s/]/.test(html[p] as string)) {
+        p++
+        continue
+      }
+      const an = /^[^\s/>="']+/.exec(html.slice(p))
+      if (!an) {
+        p++
+        continue
+      }
+      const attrName = an[0].toLowerCase()
+      p += an[0].length
+      let q = p
+      while (q < html.length && /\s/.test(html[q] as string)) q++
+      let value = ""
+      if (html[q] === "=") {
+        q++
+        while (q < html.length && /\s/.test(html[q] as string)) q++
+        const ch = html[q]
+        if (ch === '"' || ch === "'") {
+          const close = html.indexOf(ch, q + 1)
+          const stop = close < 0 ? html.length : close
+          value = html.slice(q + 1, stop)
+          p = close < 0 ? html.length : close + 1
+        } else {
+          const um = /^[^\s>]*/.exec(html.slice(q))
+          value = um ? um[0] : ""
+          p = q + value.length
+        }
+      }
+      if (!attrs.has(attrName)) attrs.set(attrName, value)
+    }
+    const end = p < html.length ? p + 1 : html.length
+    tags.push({ name, attrs, start: lt, end, closing })
+    i = end
+    // Skip the raw content of script and style: a mark inside it is not a page element.
+    if (!closing && (name === "script" || name === "style")) {
+      const close = html.toLowerCase().indexOf(`</${name}`, end)
+      i = close < 0 ? html.length : close
+    }
   }
-  if (found.length === 0) return ["no mark"]
-  if (found.length !== 1) problems.push("not exactly one mark")
-  for (const f of found) {
-    const classes = (f.attrs.get("class") ?? "").split(/\s+/)
-    const ok = f.attrs.get("lang") === "hi" && f.attrs.get("translate") === "no" && f.attrs.get("aria-hidden") === "true" && classes.includes("notranslate")
-    if (!ok) problems.push("attributes")
-    if (f.text !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
-  }
-  const body = /<body[^>]*>\s*/i.exec(html)
-  const expectAt = body ? body.index + body[0].length : 0
-  const first = found[0]
-  if (first && first.index !== expectAt) problems.push("not first in body")
-  return problems
+  return tags
 }
 
-// Parses the attributes of one open tag. A quoted value is consumed whole, so text inside another value never counts as an attribute.
-function parseAttrs(tag: string): Map<string, string> {
-  const out = new Map<string, string>()
-  for (const m of tag.matchAll(/\s([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    const name = (m[1] ?? "").toLowerCase()
-    if (!out.has(name)) out.set(name, m[2] ?? m[3] ?? "")
+function markProblems(html: string): string[] {
+  const problems: string[] = []
+  const tags = tokenizeTags(html)
+  const marks = tags.filter((t) => !t.closing && (t.attrs.get("class") ?? "").split(/\s+/).includes("mark139"))
+  if (marks.length === 0) return ["no mark"]
+  if (marks.length !== 1) problems.push("not exactly one mark")
+  for (const m of marks) {
+    const classes = (m.attrs.get("class") ?? "").split(/\s+/)
+    const ok = m.attrs.get("lang") === "hi" && m.attrs.get("translate") === "no" && m.attrs.get("aria-hidden") === "true" && classes.includes("notranslate")
+    if (!ok) problems.push("attributes")
+    // The content, up to the next tag, must be exactly the mark text, and that next tag must close this element.
+    const next = tags.find((t) => t.start >= m.end)
+    const between = html.slice(m.end, next ? next.start : html.length)
+    const closeOk = next !== undefined && next.closing && next.name === m.name
+    if (between !== MARK_139_TEXT || !closeOk) problems.push("text is not the Devanagari mark")
   }
-  return out
+  // Position: the first mark starts right after <body ...> and any whitespace (or at 0 when there is no body).
+  const body = tags.find((t) => !t.closing && t.name === "body")
+  let expectAt = 0
+  if (body) {
+    expectAt = body.end
+    while (expectAt < html.length && /\s/.test(html[expectAt] as string)) expectAt++
+  }
+  const first = marks[0]
+  if (first && first.start !== expectAt) problems.push("not first in body")
+  return problems
 }
