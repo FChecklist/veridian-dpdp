@@ -1,6 +1,6 @@
 # Known issues (DPDP product)
 
-Must-fix items that block mounting the console sign-in route. Recorded 12 Dec 2026 (coordinator order). None is live: the route is not mounted and the flag is off.
+Must-fix items for the console sign-in route. Recorded 12 Dec 2026 (coordinator order). The two must-fix items are fixed in PR 25. The routes are mounted at /api/console/signin/request and /use, but they answer 404 while the flag is off, and no live wiring is configured, so nothing is live.
 
 1. **A failed link send is silent (FIXED in the mounting PR, 12 Dec 2026, tests in console-signin-service.test.ts and console-signin-route.test.ts).** The service catches a send failure, writes an audit line (kind `signin_link_failed`, hashed actor, no token) and returns `send_failed`. The route logs one constant line (no address, no token).
 2. **The send is not awaited (FIXED in the mounting PR; the host must pass its background hook).** The route hands the send to `background` (the Pages Function passes `ctx.waitUntil`). With no hook passed, the route awaits the send, which is slower but never drops it.

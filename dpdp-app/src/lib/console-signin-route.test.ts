@@ -1,6 +1,6 @@
 // Console sign-in ROUTE handler (P07 PR 2). Tests first.
 // Pure: a request object in, { status, body } out. Flag OFF by default: the handler answers 404 and does nothing.
-// Nothing mounts it (no route). Responses never contain a token, a raw address, or a reason string.
+// The Pages Functions under functions/api/console/signin mount it, and it answers 404 while the flag is off. Responses never contain a token, a raw address, or a reason string.
 import { describe, expect, test } from "bun:test"
 import {
   CONSOLE_SIGNIN_ROUTE_ENABLED,
@@ -133,7 +133,9 @@ describe("send failures and background hand-off (mounting PR: must-fix a and b)"
       const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
       expect(r.status).toBe(200)
       expect(cap.logs.length).toBe(1)
-      expect(cap.logs[0]).toContain("send failed")
+      // A throw is a store or database error before the send, so it must NOT use the send-failed text.
+      expect(cap.logs[0]).toContain("errored")
+      expect(cap.logs[0]).not.toContain("send failed")
       expect(cap.logs.join("\n")).not.toContain("owner@example.com")
     } finally { cap.restore() }
   })
@@ -143,6 +145,16 @@ describe("send failures and background hand-off (mounting PR: must-fix a and b)"
       const d = fakeDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
       await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
       expect(cap.logs.length).toBe(1)
+    } finally { cap.restore() }
+  })
+  test("a store or database error before the send logs its own text, never the send-failed text", async () => {
+    const cap = captureErrors()
+    try {
+      const d = fakeDeps({ requestLink: async () => { throw new Error("db down during rate-limit step") } })
+      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+      expect(cap.logs.length).toBe(1)
+      expect(cap.logs[0]).not.toContain("send failed")
+      expect(cap.logs[0]).toContain("errored")
     } finally { cap.restore() }
   })
   test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
