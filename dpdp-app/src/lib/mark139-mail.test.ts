@@ -62,10 +62,10 @@ describe("139 mark helpers", () => {
 
   test("HTML: a mark already in the body (even with the classes in another order) is not doubled", () => {
     const body = `<html><body><p>Hi</p><div class="notranslate mark139" lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`
-    // A mark that is already first is left as it is (only its place is checked here); a misplaced mark is moved (see below).
+    // The one mark is rewritten to the canonical markup at the top; no second copy is added.
     const out = withMark139Html(body)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
-    expect(out.indexOf('class="notranslate mark139"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
+    expect(out.indexOf('class="mark139 notranslate"')).toBeLessThan(out.indexOf("<p>Hi</p>"))
   })
 
   test("text: the mark is on the first line, then a blank line, and is added only once", () => {
