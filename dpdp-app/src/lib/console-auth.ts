@@ -32,6 +32,19 @@ export function normaliseAddress(address: string): string {
   return address.trim().toLowerCase()
 }
 
+/**
+ * The key for the RATE LIMIT only (DEC-P07-005): the address with any "+tag" removed from the
+ * part before the @, so aliases such as a+1@x and a+2@x cannot dodge the limit.
+ * The one-time link is still sent to the exact address typed (normaliseAddress), never to this key.
+ */
+export function rateLimitKey(address: string): string {
+  const a = normaliseAddress(address)
+  const at = a.lastIndexOf("@")
+  if (at < 0) return a
+  const local = a.slice(0, at).split("+")[0]
+  return `${local}${a.slice(at)}`
+}
+
 // Magic link rules: a link lasts 15 minutes, works once, and each address may ask
 // for a limited number of links in a 15 minute window.
 // Single use is enforced by the server with an atomic update, for example
@@ -50,7 +63,7 @@ const isTime = (t: unknown): t is number => typeof t === "number" && Number.isFi
 export function checkLinkUse(link: LinkState, nowMs: number): Decision {
   if (!isTime(nowMs) || !isTime(link.issuedAt)) return { ok: false, reason: "bad_time" }
   if (link.issuedAt > nowMs) return { ok: false, reason: "bad_time" }
-  if (link.used) return { ok: false, reason: "already_used" }
+  if (link.used !== false) return { ok: false, reason: "already_used" } // refuse anything not explicitly unused
   if (nowMs - link.issuedAt > LINK_TTL_MS) return { ok: false, reason: "expired" }
   return { ok: true }
 }
@@ -66,26 +79,35 @@ export function checkLinkRequest(requestTimesMs: number[], nowMs: number): Decis
   return { ok: true }
 }
 
-// Failed sign-in rules: after too many failures in the window, the address is locked
-// for 15 minutes from the newest failure. A new failure during the lock extends it.
+// Failed sign-in rules (DEC-P07-005): five failures inside one 15-minute window lock the address
+// for 15 minutes from the failure that trips it. Failures during the lock are ignored, so an
+// attacker cannot extend it. When the lock ends, the counter starts again from zero.
 export const SIGNIN_FAILURE_LIMIT = 5
 export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
-/**
- * Is this address locked out now, given its failed sign-in times?
- * A lock starts at the failure that makes the count reach the limit inside one 15-minute
- * window. It lasts 15 minutes from that failure, so it does not end early when old failures
- * age out. A later burst of failures starts a new lock.
- */
+// Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
+// Keep EVERY failure time since the last lock ended, including failures that arrive while locked.
+// Do NOT prune by age (for example "last 30 minutes"), do NOT keep only the last N failures
+// (a count cap), and do NOT clear the history after a successful sign-in while locked: each of these
+// can look like a new burst and end a real lock early. Failures that arrive while locked are ignored here, so storing them
+// is harmless.
+/** Is this address locked out now, given its failed sign-in times? */
 export function checkSignInFailures(failureTimesMs: number[], nowMs: number): Decision {
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
   const sorted = failureTimesMs.filter(isTime).slice().sort((a, b) => a - b)
-  let lockStart: number | null = null
-  for (let i = SIGNIN_FAILURE_LIMIT - 1; i < sorted.length; i++) {
-    if (sorted[i] - sorted[i - SIGNIN_FAILURE_LIMIT + 1] <= SIGNIN_FAILURE_WINDOW_MS) lockStart = sorted[i]
+  let lockedUntil = -Infinity
+  let window: number[] = []
+  for (const t of sorted) {
+    if (t < lockedUntil) continue // during a lock: ignored, so it cannot extend the lock
+    window = window.filter((x) => t - x <= SIGNIN_FAILURE_WINDOW_MS)
+    window.push(t)
+    if (window.length >= SIGNIN_FAILURE_LIMIT) {
+      lockedUntil = t + SIGNIN_LOCK_MS // fixed from the tripping failure
+      window = [] // counter resets once the lock ends
+    }
   }
-  if (lockStart !== null && nowMs < lockStart + SIGNIN_LOCK_MS) return { ok: false, reason: "locked" }
+  if (nowMs < lockedUntil) return { ok: false, reason: "locked" }
   return { ok: true }
 }
 
