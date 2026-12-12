@@ -47,10 +47,16 @@ export type ConsentForm = {
   noticeVersion: string // from the published notice (not built yet); passed in by the caller
 }
 
-/** Consent screen: runs the form through guardConsent. Nothing is stored here; the caller decides what to do with a record. */
-export function consentScreenModel(input: { enabled?: boolean; form: ConsentForm | null; now: number }): ScreenModel {
-  const enabled = input.enabled === undefined ? CONSOLE_CONSENT_SCREENS_ENABLED : input.enabled
-  if (!enabled) return EMPTY
+/** Consent screen: runs the form through guardConsent. Nothing is stored here; the caller decides what to do with a record.
+ *  The shipped flag decides. There is no override argument: a caller cannot switch the screen on. */
+export function consentScreenModel(input: { form: ConsentForm | null; now: number }): ScreenModel {
+  return consentModelWhen(CONSOLE_CONSENT_SCREENS_ENABLED, input)
+}
+
+/** TESTS ONLY. Runs the consent model with an explicit flag value so the enabled behaviour can be tested while the shipped flag is OFF.
+ *  Never call this from a route, page or component. */
+export function consentModelWhen(enabled: boolean, input: { form: ConsentForm | null; now: number }): ScreenModel {
+  if (enabled !== true) return EMPTY
   if (input.form === null) return { ...EMPTY, visible: true, canSubmit: true }
   const f = input.form
   const r = guardConsent({
@@ -70,9 +76,13 @@ export function consentScreenModel(input: { enabled?: boolean; form: ConsentForm
 export type RequestForm = { kind: string; requesterAddress: string; details: string }
 
 /** Data-request screen: runs the form through guardDataRequest, with the signed-in session address as the identity check. */
-export function requestScreenModel(input: { enabled?: boolean; sessionAddress: unknown; form: RequestForm | null }): ScreenModel {
-  const enabled = input.enabled === undefined ? CONSOLE_CONSENT_SCREENS_ENABLED : input.enabled
-  if (!enabled) return EMPTY
+export function requestScreenModel(input: { sessionAddress: unknown; form: RequestForm | null }): ScreenModel {
+  return requestModelWhen(CONSOLE_CONSENT_SCREENS_ENABLED, input)
+}
+
+/** TESTS ONLY. Same as consentModelWhen, for the data-request screen. Never call from a route, page or component. */
+export function requestModelWhen(enabled: boolean, input: { sessionAddress: unknown; form: RequestForm | null }): ScreenModel {
+  if (enabled !== true) return EMPTY
   if (input.form === null) return { ...EMPTY, visible: true, canSubmit: true }
   const r = guardDataRequest(
     { kind: input.form.kind, requesterAddress: input.form.requesterAddress, details: input.form.details, sessionAddress: input.sessionAddress },
