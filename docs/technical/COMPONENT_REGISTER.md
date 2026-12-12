@@ -14,10 +14,10 @@
 | C07 | Version pin and footer line | 6 | VERIFIED COMPLETE | dpdp-app/public/version.json; dpdp-app/package.json | Live 0.2.7 (12 Dec) |
 | C08 | Pricing page wording | 5 | IMPLEMENTED - NOT VERIFIED | dpdp-app/public/pricing/index.html (PR #11, 9c3ce0e) | Audits A and B PASS; release gate pending |
 | C09 | Sign-in mail route (magic link sender) | 3 | BLOCKED | Source lives in FChecklist/compliance-tracker: supabase/functions/dpdp-auth-send-email (not in this repo) | Only the CI fixture copy exists here; owner to confirm source home |
-| C10 | Console sign-in rules (magic link, rate limit, lock) | 2 (rules) | IMPLEMENTED - NOT VERIFIED | dpdp-app/src/lib/console-auth.ts; console-auth.test.ts (PR #10 f88dc68, PR #12 pending) | 963 tests pass on 924c1d8; no server or UI yet |
+| C10 | Console sign-in rules and server logic (magic link, rate limit, lock, single use) | 2 and 3 | IMPLEMENTED - NOT VERIFIED | dpdp-app/src/lib/console-auth.ts; dpdp-app/src/lib/console-signin-service.ts (+ .test.ts) | Rules merged f88dc68 and a1a04e9; server logic merged 7b2da24 (head 544f025, CI success, Audit A PASS minors, Audit B PASS). Guards (per-IP, global, recipient authorisation) in dpdp-app/src/lib/console-guards.ts, PR #16 (proposed values, not wired). Not reachable; database store and route not built |
 | C11 | Console role checks (deny by default) | 2 | IMPLEMENTED - NOT VERIFIED | dpdp-app/src/lib/console-auth.ts (can()) | Tests cover prototype keys and unknowns |
 | C12 | Console roles table | 4 (data) | BLOCKED | db/console/0001_console_roles.sql (NOT APPLIED) | Owner apply only (live DB write); DEC-P07-004 |
-| C13 | Console shell and sign-in screens | 5 | NOT STARTED | (none yet) | Next UI build; see projects/P07/NEXT_ACTIONS.md |
+| C13 | Console shell and sign-in screens | 5 | IN PROGRESS | dpdp-app/src/lib/console-signin-view.ts (+ .test.ts), PR #17 | View-model of screen states only (tests first). No browser UI, no route. Next: wire and approve |
 | C14 | Notice module | 5 | NOT STARTED | (none yet) | Console plan steps 13-17 |
 | C15 | Consent module | 5 | NOT STARTED | (none yet) | Console plan steps 18-22 |
 | C16 | Data requests module | 5 | NOT STARTED | (none yet) | Console plan steps 23-26 |
