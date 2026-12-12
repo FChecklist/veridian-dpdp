@@ -46,6 +46,8 @@ function hasUnsafeChar(t: string): boolean {
     if (n < 32 || (n >= 127 && n <= 159)) return true
     if (n === 0x2028 || n === 0x2029) return true
     if ((n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069)) return true
+    // Left-to-right and right-to-left marks, Arabic letter mark, zero-width characters, word joiner and byte-order mark.
+    if ((n >= 0x200b && n <= 0x200f) || n === 0x061c || n === 0x2060 || n === 0xfeff) return true
   }
   return false
 }
@@ -106,11 +108,14 @@ export type DataRequestInput = {
 export type DataRequest = { kind: RequestKind; requesterAddress: string; details: string }
 
 export function guardDataRequest(i: DataRequestInput, isPlausibleAddress: (a: unknown) => a is string): GuardResult<DataRequest> {
-  // Identity: no session, or a session for another address, is refused. Both sides are normalised (trim, lower case).
-  if (typeof i.sessionAddress !== "string" || !isPlausibleAddress(i.sessionAddress)) return { ok: false, reason: "not_signed_in_as_requester" }
-  if (!isPlausibleAddress(i.requesterAddress)) return { ok: false, reason: "address_invalid" }
-  if (normaliseAddress(i.sessionAddress) !== normaliseAddress(i.requesterAddress)) return { ok: false, reason: "not_signed_in_as_requester" }
-  if (typeof i.kind !== "string" || !(REQUEST_KINDS as readonly string[]).includes(i.kind)) return { ok: false, reason: "kind_invalid" }
+  // Both addresses are normalised first (trim, lower case), then checked. So "  Owner@Example.com " and "owner@example.com" are the same person.
+  // No session, or a session for another address, is refused.
+  const session = typeof i.sessionAddress === "string" ? normaliseAddress(i.sessionAddress) : null
+  if (session === null || !isPlausibleAddress(session)) return { ok: false, reason: "not_signed_in_as_requester" }
+  if (typeof i.requesterAddress !== "string") return { ok: false, reason: "address_invalid" }
+  const requester = normaliseAddress(i.requesterAddress)
+  if (!isPlausibleAddress(requester)) return { ok: false, reason: "address_invalid" }
+  if (session !== requester) return { ok: false, reason: "not_signed_in_as_requester" }
   // Details are optional text, but when present they must be clean and short.
   let details = ""
   if (i.details !== undefined && i.details !== null) {
@@ -119,5 +124,5 @@ export function guardDataRequest(i: DataRequestInput, isPlausibleAddress: (a: un
     if (hasUnsafeChar(i.details.replace(/\n/g, " "))) return { ok: false, reason: "details_invalid" }
     details = i.details.trim()
   }
-  return { ok: true, value: { kind: i.kind as RequestKind, requesterAddress: i.requesterAddress, details } }
+  return { ok: true, value: { kind: i.kind as RequestKind, requesterAddress: requester, details } }
 }
