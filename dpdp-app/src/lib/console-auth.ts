@@ -91,7 +91,7 @@ const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 // Do NOT prune by age (for example "last 30 minutes"), do NOT keep only the last N failures
 // (a count cap), and do NOT clear the history after a successful sign-in while locked: each of these
 // can look like a new burst and end a real lock early. Failures that arrive while locked are ignored here, so storing them
-// is safe and needed.
+// is harmless.
 /** Is this address locked out now, given its failed sign-in times? */
 export function checkSignInFailures(failureTimesMs: number[], nowMs: number): Decision {
   if (!isTime(nowMs)) return { ok: false, reason: "bad_time" }
