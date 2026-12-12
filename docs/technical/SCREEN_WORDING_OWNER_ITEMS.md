@@ -55,3 +55,7 @@ Rule: the owner approves the words. Legal text (privacy, terms, notice, consent 
 |---|---|---|
 | 95 | Support steps for the first customer: the steps file exists (ops-register projects/P07/SUPPORT-STEPS.md). Step 95 stays NO until the owner approves the wording. | Read SUPPORT-STEPS.md and approve or change the wording. |
 | 70 | Personal Gmail address is committed in tracked files (workers/dpdp-inbound-mail/wrangler.toml FALLBACK_FORWARD_TO and README; older migration and docs). Accepted for now (plan section 26). | Name a ROLE address (for example support or privacy at the domain) to replace it. The builder then replaces it in one PR. |
+
+## Step 82 (major audit findings) owner items (13 Dec 2026)
+- Item 1, written confirmation. Exact question: "Do you accept in writing that the personal Gmail address in workers/dpdp-inbound-mail/wrangler.toml (FALLBACK_FORWARD_TO) and workers/dpdp-inbound-mail/README.md stays as a known exception until a role address replaces it? Reply YES or NO." If YES, the item counts as accepted; step 70 is still NO until the replacement is made.
+- Item 4. The Next.js-host public-surface test was removed because its host file is not in this repo. Choose: restore that host file in its own repo, or accept the removal in writing (reply RESTORE or ACCEPT).
