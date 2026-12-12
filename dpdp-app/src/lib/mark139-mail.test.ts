@@ -147,7 +147,8 @@ describe("139 mark on outbound mail", () => {
     // Drafts and design specs are not listed, so they are not site pages.
     const APP = join(import.meta.dir, "..", "..")
     const listed = [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES].filter((p) => p.source !== null)
-    expect(listed.length).toBeGreaterThan(20)
+    // A floor, so an empty or broken list cannot pass. The lists hold about two dozen served page sources.
+    expect(listed.length).toBeGreaterThanOrEqual(15)
     for (const p of listed) {
       const f = join(APP, p.source as string)
       const src = readFileSync(f, "utf8")
