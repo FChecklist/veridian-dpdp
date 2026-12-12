@@ -147,6 +147,11 @@ describe("bad input fails closed (audit A majors)", () => {
     expect(checkSignInFailures(shuffled, 4000 + SIGNIN_LOCK_MS - 1)).toEqual(checkSignInFailures(sorted, 4000 + SIGNIN_LOCK_MS - 1))
     expect(checkSignInFailures(shuffled, 4000 + SIGNIN_LOCK_MS + 1)).toEqual({ ok: true })
   })
+  test("four failures right after the lock ends do not lock (the counter restarts from zero)", () => {
+    const lockEnd = 4000 + SIGNIN_LOCK_MS
+    const four = [lockEnd, lockEnd + 1000, lockEnd + 2000, lockEnd + 3000]
+    expect(checkSignInFailures([0, 1000, 2000, 3000, 4000, ...four], lockEnd + 3001)).toEqual({ ok: true })
+  })
   test("duplicate timestamps count as separate failures", () => {
     expect(checkSignInFailures([5000, 5000, 5000, 5000, 5000], 5000 + SIGNIN_LOCK_MS - 1)).toEqual({ ok: false, reason: "locked" })
   })
