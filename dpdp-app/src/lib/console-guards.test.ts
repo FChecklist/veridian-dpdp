@@ -85,3 +85,17 @@ describe("hardening", () => {
     expect(isAuthorisedRecipient("\u212Aumar@example.com", new Set(["kumar@example.com"]))).toBe(false)
   })
 })
+
+describe("hardening round 2 (audits A and B on 3fbf8a2)", () => {
+  test("a Kelvin-sign look-alike in the DOMAIN is refused too", () => {
+    expect(isAuthorisedRecipient("owner@\u212Aumar.com", new Set(["owner@kumar.com"]))).toBe(false)
+  })
+  test("a registered entry with a Kelvin sign never matches a plain address", () => {
+    expect(isAuthorisedRecipient("kumar@example.com", new Set(["\u212Aumar@example.com"]))).toBe(false)
+  })
+  test("timestamps that are not numbers are refused, never silently dropped (fail closed)", () => {
+    expect(checkIpRequest(["5000" as never], 10_000)).toEqual({ ok: false, reason: "bad_input" })
+    expect(checkGlobalRequest([new Date(5000) as never], 10_000)).toEqual({ ok: false, reason: "bad_input" })
+    expect(checkIpRequest([null as never], 10_000)).toEqual({ ok: false, reason: "bad_input" })
+  })
+})
