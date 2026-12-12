@@ -9,6 +9,13 @@
 import type { AuditEvent, LinkRecord, SigninStore } from "./console-signin-service"
 
 export type SqlRow = Record<string, unknown>
+/**
+ * Requirements the injected client must meet (the rate limit depends on them):
+ *  - tx() runs BEGIN on one dedicated connection, and nothing runs before the first statement in the callback;
+ *  - every q.query inside the callback uses that same connection;
+ *  - a throw inside the callback rolls back; there is no nesting inside an outer transaction;
+ *  - a pooler in transaction mode is fine; an autocommit client is NOT (the advisory lock would release at once).
+ */
 export interface SqlClient {
   query(sql: string, params: unknown[]): Promise<SqlRow[]>
   tx<T>(fn: (q: SqlClient) => Promise<T>): Promise<T>
@@ -16,20 +23,16 @@ export interface SqlClient {
 export type StoreLimits = {
   requestLimit: number
   requestWindowMs: number
-  /** Failure history kept this long. Must be at least 30 minutes (the lock 15 + burst window 15). */
-  failureRetentionMs: number
   /** The injected clock (the same one the service uses). Never the system clock inside the adapter. */
   now: () => number
 }
-const MIN_RETENTION_MS = 30 * 60 * 1000
 
 const num = (v: unknown) => Number(v)
 
 export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninStore {
   // Refuse unsafe settings at creation: a zero limit or a short history would silently switch the limits off.
-  if (!Number.isInteger(limits.requestLimit) || limits.requestLimit < 1) throw new Error("requestLimit must be a whole number of at least 1")
-  if (!(limits.requestWindowMs > 0)) throw new Error("requestWindowMs must be positive")
-  if (!(limits.failureRetentionMs >= MIN_RETENTION_MS)) throw new Error("failureRetentionMs must be at least 30 minutes")
+  if (!Number.isInteger(limits.requestLimit) || limits.requestLimit < 1 || limits.requestLimit > 1000) throw new Error("requestLimit must be a whole number from 1 to 1000")
+  if (!Number.isInteger(limits.requestWindowMs) || limits.requestWindowMs < 1) throw new Error("requestWindowMs must be a whole number of milliseconds, at least 1")
   if (typeof limits.now !== "function") throw new Error("now must be an injected clock")
   return {
     async claimRequestSlot(key: string, at: number): Promise<boolean> {
@@ -43,7 +46,9 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
           "SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2",
           [key, at - limits.requestWindowMs],
         )
-        const n = num(rows[0]?.n ?? 0)
+        // Fail CLOSED: anything but a finite count from the database is an error, never a granted slot.
+        const n = rows[0] ? num(rows[0].n) : Number.NaN
+        if (!Number.isFinite(n)) throw new Error("unexpected count result")
         if (n >= limits.requestLimit) return false
         await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, at])
         return true
@@ -51,10 +56,11 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
     },
 
     async listFailureTimes(key: string): Promise<number[]> {
-      // Keeps the retention window only (see docs/KNOWN_ISSUES.md: the lock needs the history since it began).
+      // NO age cutoff: the lock note (console-auth.ts) forbids pruning by age. The full history for the address is
+      // returned. Pruning needs an owner decision (docs/KNOWN_ISSUES.md item 3).
       const rows = await db.query(
-        "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 AND at_ms >= $2 ORDER BY at_ms",
-        [key, limits.now() - limits.failureRetentionMs],
+        "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 ORDER BY at_ms",
+        [key],
       )
       return rows.map((r) => num(r.at_ms))
     },

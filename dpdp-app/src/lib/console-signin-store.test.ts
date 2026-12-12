@@ -28,7 +28,7 @@ function fakeSql(rows: Array<Array<Record<string, unknown>>> = []) {
   return { q, calls, events }
 }
 const NOW = 10_000_000
-const store = (q: SqlClient) => createSigninStore(q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: () => NOW })
+const store = (q: SqlClient) => createSigninStore(q, { requestLimit: 5, requestWindowMs: 900_000, now: () => NOW })
 
 describe("audit A round on b71c027", () => {
   test("the rate-limit transaction sets READ COMMITTED first (the lock-then-count order depends on it)", async () => {
@@ -37,15 +37,21 @@ describe("audit A round on b71c027", () => {
     expect(calls[0].sql).toBe("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
     expect(calls[1].sql).toContain("pg_advisory_xact_lock")
   })
-  test("the failure cutoff uses the injected clock, not the system clock", async () => {
-    const { q, calls } = fakeSql([[]])
-    await store(q).listFailureTimes("a@example.com")
-    expect(calls[0].params[1]).toBe(NOW - 86_400_000)
+  test("the failure history is NOT pruned by age (the lock note forbids it): the read has no age cutoff", async () => {
+    const { q, calls } = fakeSql([[{ at_ms: "1000" }, { at_ms: "2000" }]])
+    expect(await store(q).listFailureTimes("a@example.com")).toEqual([1000, 2000])
+    expect(calls[0].params).toEqual(["a@example.com"])
   })
   test("unsafe store limits are refused at creation (no silent lock-off)", () => {
-    expect(() => createSigninStore(fakeSql().q, { requestLimit: 0, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: () => NOW })).toThrow()
-    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 1000, now: () => NOW })).toThrow()
-    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: undefined as never })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 0, requestWindowMs: 900_000, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 0, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000.5, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 2.5, requestWindowMs: 900_000, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000, now: undefined as never })).toThrow()
+  })
+  test("an unexpected count result fails CLOSED (throws), never grants the slot", async () => {
+    const { q } = fakeSql([[], []])
+    await expect(store(q).claimRequestSlot("a@example.com", 1000)).rejects.toThrow()
   })
 })
 
