@@ -181,6 +181,13 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
   test("planted: two marks on one page are caught", () => {
     expect(markProblems(`<html><body>${MARK_139_HTML}${MARK_139_HTML}</body></html>`)).toContain("not exactly one mark")
   })
+  test("planted: a second mark written as a span with single quotes is caught", () => {
+    expect(markProblems(`<html><body>${MARK_139_HTML}<span class='mark139'>${MARK_139_TEXT}</span></body></html>`)).toContain("not exactly one mark")
+  })
+  test("planted: lang=\"hi\" inside another attribute's value does not count as the lang attribute", () => {
+    const fake = `<div title='x lang="hi"' class="notranslate mark139" translate="no" aria-hidden="true">${MARK_139_TEXT}</div>`
+    expect(markProblems(`<html><body>${fake}</body></html>`)).toContain("attributes")
+  })
   test("planted: no mark at all is caught", () => {
     expect(markProblems("<html><body><p>x</p></body></html>")).toEqual(["no mark"])
   })
@@ -195,24 +202,40 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
 })
 
 // The one checker for the 139 mark on a page or a body. Returns the problems found; an empty array means clean.
-// Plain English: exactly one mark, its text is the Devanagari number only, its attributes are right, and it is the
+// Plain English: any element whose class list has mark139 (any tag, any quote style) is a mark. Exactly one must exist,
+// its text is the Devanagari number only, its attributes are right (parsed as attributes, not as text), and it is the
 // first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
 function markProblems(html: string): string[] {
   const problems: string[] = []
-  // Any <div> whose class list includes mark139, in any order (for example class="notranslate mark139").
-  const marks = [...html.matchAll(/<div\s[^>]*class="[^"]*\bmark139\b[^"]*"[^>]*>([^<]*)<\/div>/g)]
-  if (marks.length === 0) return ["no mark"]
-  if (marks.length !== 1) problems.push("not exactly one mark")
-  for (const m of marks) {
-    const tag = m[0].slice(0, m[0].indexOf(">") + 1)
-    // Whole attributes only: data-lang="hi" does not count as lang="hi".
-    const has = (name: string, value: string) => new RegExp(`(?:^|\\s)${name}="${value}"(?=[\\s>])`).test(tag)
-    const classes = /(?:^|\s)class="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? []
-    if (!(has("lang", "hi") && has("translate", "no") && has("aria-hidden", "true") && classes.includes("notranslate") && classes.includes("mark139"))) problems.push("attributes")
-    if (m[1] !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
+  const found: { index: number; attrs: Map<string, string>; text: string }[] = []
+  for (const m of html.matchAll(/<[a-zA-Z][^>]*>/g)) {
+    const attrs = parseAttrs(m[0])
+    if (!(attrs.get("class") ?? "").split(/\s+/).includes("mark139")) continue
+    const index = m.index ?? 0
+    const text = html.slice(index + m[0].length).split("<")[0] ?? ""
+    found.push({ index, attrs, text })
+  }
+  if (found.length === 0) return ["no mark"]
+  if (found.length !== 1) problems.push("not exactly one mark")
+  for (const f of found) {
+    const classes = (f.attrs.get("class") ?? "").split(/\s+/)
+    const ok = f.attrs.get("lang") === "hi" && f.attrs.get("translate") === "no" && f.attrs.get("aria-hidden") === "true" && classes.includes("notranslate")
+    if (!ok) problems.push("attributes")
+    if (f.text !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
   }
   const body = /<body[^>]*>\s*/i.exec(html)
   const expectAt = body ? body.index + body[0].length : 0
-  if (marks[0].index !== expectAt) problems.push("not first in body")
+  const first = found[0]
+  if (first && first.index !== expectAt) problems.push("not first in body")
   return problems
+}
+
+// Parses the attributes of one open tag. A quoted value is consumed whole, so text inside another value never counts as an attribute.
+function parseAttrs(tag: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of tag.matchAll(/\s([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const name = (m[1] ?? "").toLowerCase()
+    if (!out.has(name)) out.set(name, m[2] ?? m[3] ?? "")
+  }
+  return out
 }
