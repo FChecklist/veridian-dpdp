@@ -10,6 +10,8 @@
 //  - A child's consent needs a guardian's consent recorded with it.
 //  - Every refusal is a constant reason string. Nothing echoes the input back (no personal data in errors).
 
+import { normaliseAddress } from "./console-auth"
+
 export type GuardResult<T> = { ok: true; value: T } | { ok: false; reason: string }
 
 export const MAX_PURPOSE_LENGTH = 200
@@ -36,18 +38,31 @@ export type ConsentRecord = {
   guardianConsent: boolean
 }
 
+// Plain English: characters that can hide or reorder text on screen or in a log: C0 and C1 controls, DEL,
+// the line and paragraph separators, and the bidirectional override and isolate marks. Refused in every text field.
+function hasUnsafeChar(t: string): boolean {
+  for (const c of Array.from(t)) {
+    const n = c.charCodeAt(0)
+    if (n < 32 || (n >= 127 && n <= 159)) return true
+    if (n === 0x2028 || n === 0x2029) return true
+    if ((n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069)) return true
+  }
+  return false
+}
+
 // Plain English: a clean text field: a string, trimmed, not empty, no control characters, at most max characters.
 function cleanText(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null
   const t = v.trim()
   if (t.length === 0 || t.length > max) return null
   // Control characters (line breaks, tabs, NUL and others) are refused in single-line fields.
-  const hasControl = Array.from(t).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
-  if (hasControl) return null
+  if (hasUnsafeChar(t)) return null
   return t
 }
 
 export function guardConsent(i: ConsentInput): GuardResult<ConsentRecord> {
+  // Without a real clock the future-date check would be switched off, so a bad clock is refused.
+  if (typeof i.now !== "number" || !Number.isFinite(i.now)) return { ok: false, reason: "clock_invalid" }
   if (i.preTicked === true) return { ok: false, reason: "pre_ticked_refused" }
   if (i.preTicked !== false) return { ok: false, reason: "pre_ticked_flag_missing" }
   const purpose = cleanText(i.purpose, MAX_PURPOSE_LENGTH)
@@ -84,20 +99,24 @@ export type DataRequestInput = {
   kind: unknown
   requesterAddress: unknown
   details: unknown
-  // Identity: the requester must be signed in as the same address. Checked by the caller; passed here as a boolean.
-  signedInAsRequester: unknown
+  // The address of the signed-in session. The guard compares it with requesterAddress, so a request cannot name someone else.
+  sessionAddress: unknown
 }
 
 export type DataRequest = { kind: RequestKind; requesterAddress: string; details: string }
 
 export function guardDataRequest(i: DataRequestInput, isPlausibleAddress: (a: unknown) => a is string): GuardResult<DataRequest> {
-  if (i.signedInAsRequester !== true) return { ok: false, reason: "not_signed_in_as_requester" }
-  if (typeof i.kind !== "string" || !(REQUEST_KINDS as readonly string[]).includes(i.kind)) return { ok: false, reason: "kind_invalid" }
+  // Identity: no session, or a session for another address, is refused. Both sides are normalised (trim, lower case).
+  if (typeof i.sessionAddress !== "string" || !isPlausibleAddress(i.sessionAddress)) return { ok: false, reason: "not_signed_in_as_requester" }
   if (!isPlausibleAddress(i.requesterAddress)) return { ok: false, reason: "address_invalid" }
+  if (normaliseAddress(i.sessionAddress) !== normaliseAddress(i.requesterAddress)) return { ok: false, reason: "not_signed_in_as_requester" }
+  if (typeof i.kind !== "string" || !(REQUEST_KINDS as readonly string[]).includes(i.kind)) return { ok: false, reason: "kind_invalid" }
   // Details are optional text, but when present they must be clean and short.
   let details = ""
   if (i.details !== undefined && i.details !== null) {
     if (typeof i.details !== "string" || i.details.length > MAX_DETAILS_LENGTH) return { ok: false, reason: "details_invalid" }
+    // Details may have line breaks, but no other control or hidden characters.
+    if (hasUnsafeChar(i.details.replace(/\n/g, " "))) return { ok: false, reason: "details_invalid" }
     details = i.details.trim()
   }
   return { ok: true, value: { kind: i.kind as RequestKind, requesterAddress: i.requesterAddress, details } }
