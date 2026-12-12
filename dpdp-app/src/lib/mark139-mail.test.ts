@@ -144,7 +144,8 @@ describe("139 mark on outbound mail", () => {
   test("every page mark carries lang hi, translate no and the notranslate class, and is the first element of body", () => {
     // Plain English: every page is checked, including a page with no mark at all (a missing mark fails the test).
     const APP = join(import.meta.dir, "..", "..")
-    const pages = walk(APP).filter((f) => f.endsWith(".html") && !/[\\/](node_modules|dist)[\\/]/.test(f))
+    // dpdp-app/spec holds a design-spec page that is not a Vite entry (not built, not served), so it is not a site page.
+    const pages = walk(APP).filter((f) => f.endsWith(".html") && !/[\\/](node_modules|dist|spec)[\\/]/.test(f))
     expect(pages.length).toBeGreaterThan(20)
     for (const f of pages) {
       const src = readFileSync(f, "utf8")
