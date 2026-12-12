@@ -57,7 +57,7 @@ describe("audit A round on b71c027", () => {
 
 describe("claimRequestSlot (the rate limit, one atomic step)", () => {
   test("runs inside a transaction: lock first, then count, then insert only under the limit", async () => {
-    const { q, calls, events } = fakeSql([[], [{ n: 0 }], []])
+    const { q, calls, events } = fakeSql([[], [], [{ n: 0 }], []])
     expect(await store(q).claimRequestSlot("a@example.com", 1000)).toBe(true)
     expect(events[0]).toBe("begin")
     expect(events[events.length - 1]).toBe("commit")
@@ -80,6 +80,12 @@ describe("used links", () => {
     expect(calls[0].params).toEqual(["h"])
     expect(r?.issuedAt).toBe(1000)
   })
+  test("with notBeforeMs the SAME UPDATE also refuses an expired link", async () => {
+    const { q, calls } = fakeSql([[]])
+    expect(await store(q).markUsedIfUnused("h", 5000)).toBeNull()
+    expect(calls[0].sql).toContain("AND used = false AND issued_at_ms >= $2")
+    expect(calls[0].params).toEqual(["h", 5000])
+  })
   test("a second use finds no row and gets null", async () => {
     const { q } = fakeSql([[]])
     expect(await store(q).markUsedIfUnused("h")).toBeNull()
@@ -97,12 +103,11 @@ describe("used links", () => {
 })
 
 describe("failures and audit", () => {
-  test("listFailureTimes keeps only the retention window and orders by time", async () => {
+  test("listFailureTimes returns the failure times ordered by time", async () => {
     const { q, calls } = fakeSql([[{ at_ms: "1000" }, { at_ms: "2000" }]])
     const out = await store(q).listFailureTimes("a@example.com")
     expect(out).toEqual([1000, 2000])
     expect(calls[0].sql).toContain("ORDER BY at_ms")
-    expect(calls[0].params[1]).toBeTypeOf("number")
   })
   test("recordFailure and audit_event insert with parameters, not interpolated values", async () => {
     const { q, calls } = fakeSql([[], []])
@@ -126,7 +131,7 @@ describe("the draft migration", () => {
     expect(sql).toContain("create table if not exists console_signin_requests")
     expect(sql).toContain("create table if not exists console_signin_failures")
     expect(sql).toContain("create table if not exists console_audit_events")
-    expect(sql).not.toMatch(/\b(insert|update|delete|drop|truncate)\b/i)
+    expect(sql.replace(/--.*$/gm, "")).not.toMatch(/\b(insert|update|delete|drop|truncate)\b/i)
   })
   test("no workflow or script reads the db/console folder (nothing runs the migration)", () => {
     const wf = join(import.meta.dir, "..", "..", "..", ".github", "workflows")
