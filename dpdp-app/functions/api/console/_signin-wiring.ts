@@ -25,7 +25,9 @@ export function unconfigured(): Response {
 }
 
 // Returns the live dependencies, or null. Null until the owner-approved live wiring lands: the route then fails closed.
-export function liveDeps(_env: WiringEnv): RouteDeps | null {
+export function liveDeps(env: WiringEnv): RouteDeps | null {
+  // Nothing is wired yet, so the env is not read. Reading it here later is part of the owner-approved wiring change.
+  void env
   return null
 }
 
