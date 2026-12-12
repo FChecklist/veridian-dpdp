@@ -13,16 +13,31 @@ export interface SqlClient {
   query(sql: string, params: unknown[]): Promise<SqlRow[]>
   tx<T>(fn: (q: SqlClient) => Promise<T>): Promise<T>
 }
-export type StoreLimits = { requestLimit: number; requestWindowMs: number; failureRetentionMs: number }
+export type StoreLimits = {
+  requestLimit: number
+  requestWindowMs: number
+  /** Failure history kept this long. Must be at least 30 minutes (the lock 15 + burst window 15). */
+  failureRetentionMs: number
+  /** The injected clock (the same one the service uses). Never the system clock inside the adapter. */
+  now: () => number
+}
+const MIN_RETENTION_MS = 30 * 60 * 1000
 
 const num = (v: unknown) => Number(v)
 
 export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninStore {
+  // Refuse unsafe settings at creation: a zero limit or a short history would silently switch the limits off.
+  if (!Number.isInteger(limits.requestLimit) || limits.requestLimit < 1) throw new Error("requestLimit must be a whole number of at least 1")
+  if (!(limits.requestWindowMs > 0)) throw new Error("requestWindowMs must be positive")
+  if (!(limits.failureRetentionMs >= MIN_RETENTION_MS)) throw new Error("failureRetentionMs must be at least 30 minutes")
+  if (typeof limits.now !== "function") throw new Error("now must be an injected clock")
   return {
     async claimRequestSlot(key: string, at: number): Promise<boolean> {
       // Plain English: one transaction. The lock makes two requests for the same address queue up, so the
       // count below is never stale. Only then do we insert, and only under the limit.
       return db.tx(async (q) => {
+        // The isolation level is set first, explicitly: the lock-then-count order is only correct under READ COMMITTED.
+        await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
         await q.query("SELECT pg_advisory_xact_lock(hashtext($1))", [key])
         const rows = await q.query(
           "SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2",
@@ -39,7 +54,7 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       // Keeps the retention window only (see docs/KNOWN_ISSUES.md: the lock needs the history since it began).
       const rows = await db.query(
         "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 AND at_ms >= $2 ORDER BY at_ms",
-        [key, Date.now() - limits.failureRetentionMs],
+        [key, limits.now() - limits.failureRetentionMs],
       )
       return rows.map((r) => num(r.at_ms))
     },

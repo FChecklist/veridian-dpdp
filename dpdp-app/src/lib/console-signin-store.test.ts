@@ -27,7 +27,27 @@ function fakeSql(rows: Array<Array<Record<string, unknown>>> = []) {
   }
   return { q, calls, events }
 }
-const store = (q: SqlClient) => createSigninStore(q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 86_400_000 })
+const NOW = 10_000_000
+const store = (q: SqlClient) => createSigninStore(q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: () => NOW })
+
+describe("audit A round on b71c027", () => {
+  test("the rate-limit transaction sets READ COMMITTED first (the lock-then-count order depends on it)", async () => {
+    const { q, calls } = fakeSql([[], [], [{ n: 0 }], []])
+    await store(q).claimRequestSlot("a@example.com", 1000)
+    expect(calls[0].sql).toBe("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+    expect(calls[1].sql).toContain("pg_advisory_xact_lock")
+  })
+  test("the failure cutoff uses the injected clock, not the system clock", async () => {
+    const { q, calls } = fakeSql([[]])
+    await store(q).listFailureTimes("a@example.com")
+    expect(calls[0].params[1]).toBe(NOW - 86_400_000)
+  })
+  test("unsafe store limits are refused at creation (no silent lock-off)", () => {
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 0, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 1000, now: () => NOW })).toThrow()
+    expect(() => createSigninStore(fakeSql().q, { requestLimit: 5, requestWindowMs: 900_000, failureRetentionMs: 86_400_000, now: undefined as never })).toThrow()
+  })
+})
 
 describe("claimRequestSlot (the rate limit, one atomic step)", () => {
   test("runs inside a transaction: lock first, then count, then insert only under the limit", async () => {
@@ -35,12 +55,12 @@ describe("claimRequestSlot (the rate limit, one atomic step)", () => {
     expect(await store(q).claimRequestSlot("a@example.com", 1000)).toBe(true)
     expect(events[0]).toBe("begin")
     expect(events[events.length - 1]).toBe("commit")
-    expect(calls[0].sql).toContain("pg_advisory_xact_lock")
-    expect(calls[1].sql).toContain("count(*)")
-    expect(calls[2].sql).toContain("INSERT INTO console_signin_requests")
+    expect(calls[1].sql).toContain("pg_advisory_xact_lock")
+    expect(calls[2].sql).toContain("count(*)")
+    expect(calls[3].sql).toContain("INSERT INTO console_signin_requests")
   })
   test("at the limit: no insert, and the answer is false", async () => {
-    const { q, calls } = fakeSql([[], [{ n: 5 }]])
+    const { q, calls } = fakeSql([[], [], [{ n: 5 }]])
     expect(await store(q).claimRequestSlot("a@example.com", 1000)).toBe(false)
     expect(calls.some((c) => c.sql.includes("INSERT"))).toBe(false)
   })
