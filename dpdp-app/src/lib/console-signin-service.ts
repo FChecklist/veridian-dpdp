@@ -60,7 +60,7 @@ export interface SigninStore {
    */
   claimRequestSlot(key: string, at: number): Promise<boolean>
   /** ATOMIC single use: marks the link used only if it was unused; returns it only to the caller that did it. */
-  markUsedIfUnused(tokenHash: string): Promise<LinkRecord | null>
+  markUsedIfUnused(tokenHash: string, notBeforeMs?: number): Promise<LinkRecord | null> // notBeforeMs: oldest issue time still inside the link lifetime; the database store applies it in the same UPDATE
   audit_event(e: AuditEvent): Promise<void>
 }
 
