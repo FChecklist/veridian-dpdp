@@ -114,6 +114,7 @@ describe("139 mark on outbound mail", () => {
     "scripts/dpdp-inbox-placement.ts",
     "supabase/functions/_shared/billing-mail.ts", // receipts and reminders
     "supabase/functions/dpdp-ai-link/index.ts",
+    "supabase/functions/dpdp-auth-send-email/handler.ts", // sign-in mail; only present when the CI fixture step copies it in (see dpdp-app-ci.yml)
     "supabase/functions/dpdp-audit-lifecycle/index.ts",
     "supabase/functions/dpdp-invoice-email/index.ts",
     "supabase/functions/dpdp-inbound-mail/index.ts", // inbound replies, marked with withMark139Text
