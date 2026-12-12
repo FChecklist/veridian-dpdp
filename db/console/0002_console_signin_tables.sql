@@ -1,6 +1,6 @@
 -- NOT APPLIED. Owner step: apply with owner approval after a backup. This file changes no live database by itself.
 -- DRAFT (P07 PR 3). Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses.
--- Plain English: links are stored as hashes only; requests and failures are kept per address for the rate limit and
+-- Plain English: the sign-in TOKEN is stored as a hash only; email ADDRESSES are stored as plain text (address_key and exact_address); requests and failures are kept per address for the rate limit and
 -- the lock; audit lines hold a kind, a hashed actor and a time. Nothing here holds a token or a raw address
 -- in an audit line.
 -- Nothing in the repository runs this file (a test checks no workflow reads db/console).
