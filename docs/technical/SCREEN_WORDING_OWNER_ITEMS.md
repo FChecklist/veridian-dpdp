@@ -1,0 +1,51 @@
+# Screen wording: owner items (consent and data-request screens, P07)
+
+Status 13 Dec 2026. The screens in dpdp-app/src/lib/console-screens.ts and dpdp-app/src/components/ConsentScreen.tsx and DataRequestScreen.tsx are NOT mounted and OFF. Every visible word is a placeholder key shown as [[key]]. No wording was written by the builder. Each key below needs owner-approved text before the screens are switched on.
+
+Rule: the owner approves the words. Legal text (privacy, terms, notice, consent wording that carries legal effect) is owner only and is not drafted here.
+
+## Consent screen
+| Key | Where it shows | Owner text needed |
+|---|---|---|
+| consent.title | heading | Title of the consent screen |
+| consent.purpose.label | purpose field | Label for the purpose (the purposes list is an owner decision) |
+| consent.granted.label | yes/no choice | Wording of the choice; must be an act by the person (not pre-ticked) |
+| consent.child.label | child flag | Question: is the person a child? |
+| consent.guardian.label | guardian flag | Question: has a guardian given consent? |
+| consent.submit | button | Button label |
+| consent.saved | success | Message after a valid consent is recorded |
+| consent.error.pre_ticked_refused | error | Shown when a default was ticked |
+| consent.error.pre_ticked_flag_missing | error | Shown when the form did not say whether a default was ticked |
+| consent.error.purpose_invalid | error | Purpose empty, too long or with hidden characters |
+| consent.error.granted_not_boolean | error | Choice not recorded |
+| consent.error.given_at_invalid | error | Time of consent not recorded |
+| consent.error.given_at_in_future | error | Time of consent is in the future |
+| consent.error.notice_version_invalid | error | Notice version missing (needs the notice module) |
+| consent.error.child_flag_not_boolean | error | Child answer missing |
+| consent.error.guardian_flag_not_boolean | error | Guardian answer missing |
+| consent.error.guardian_consent_missing | error | A child's consent needs a guardian's consent |
+| consent.error.clock_invalid | error | The clock is not valid (system error) |
+
+## Data-request screen
+| Key | Where it shows | Owner text needed |
+|---|---|---|
+| request.title | heading | Title of the request screen |
+| request.kind.label | kind choice | Label for the kind of request |
+| request.kind.access | kind | Name of the request kind "access" (the list of kinds is an owner decision) |
+| request.kind.correction | kind | Name of the request kind "correction" |
+| request.kind.erasure | kind | Name of the request kind "erasure" |
+| request.kind.grievance | kind | Name of the request kind "grievance" |
+| request.address.label | address field | Label for the address |
+| request.details.label | details field | Label for the details (optional text) |
+| request.submit | button | Button label |
+| request.saved | success | Message after a valid request is recorded |
+| request.error.not_signed_in_as_requester | error | Sign in as the same address first |
+| request.error.address_invalid | error | Address is not valid |
+| request.error.kind_invalid | error | Kind is not on the list |
+| request.error.details_invalid | error | Details too long or with hidden characters |
+
+## Owner decisions behind these keys (not wording)
+- The list of request kinds (currently access, correction, erasure, grievance; the code uses this list).
+- The purposes a person can consent to.
+- The response deadline for a request (not set in code).
+- Whether a child's consent flow applies to the product at all.
