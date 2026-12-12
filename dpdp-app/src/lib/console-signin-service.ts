@@ -21,11 +21,20 @@ import {
 // Plain-English address rules (audit A): one address, one "@", no spaces or control characters
 // (no line breaks, so no header injection), no comma (no second recipient), a short length cap.
 export const MAX_ADDRESS_LENGTH = 254
-const BAD_CHARS = /[\s\x00-\x1f\x7f,;<>"]/
+// Characters that never belong in an address: whitespace, control characters (code 0 to 31 and 127),
+// and a few separators. Checked one character at a time (no control characters inside a regex).
+const BAD_SEPARATORS = ",;<>\""
+function hasBadCharacter(address: string): boolean {
+  for (const ch of address) {
+    const code = ch.charCodeAt(0)
+    if (code <= 0x1f || code === 0x7f || /\s/.test(ch) || BAD_SEPARATORS.includes(ch)) return true
+  }
+  return false
+}
 export function isPlausibleAddress(address: unknown): address is string {
   if (typeof address !== "string") return false
   if (address.length === 0 || address.length > MAX_ADDRESS_LENGTH) return false
-  if (BAD_CHARS.test(address)) return false
+  if (hasBadCharacter(address)) return false
   const parts = address.split("@")
   if (parts.length !== 2) return false
   const [local, domain] = parts
