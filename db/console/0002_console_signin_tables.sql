@@ -6,7 +6,7 @@
 -- Nothing in the repository runs this file (a test checks no workflow reads db/console).
 -- ROLE REQUIREMENT (owner): row level security is enabled and NOT forced, and no policies are defined. The sign-in
 -- store must connect as the table owner or a role with BYPASSRLS (for example the Supabase service role). Any other
--- role sees zero rows on read and is refused on insert, which would make the lock silently inert.
+-- role sees zero rows on read and is refused when it tries to write, which would make the lock silently inert.
 -- No browser role may write these tables.
 
 create table if not exists console_signin_links (
