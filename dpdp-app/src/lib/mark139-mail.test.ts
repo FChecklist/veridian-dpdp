@@ -199,12 +199,16 @@ describe("GATES rule 7: plant proof and dictionary check", () => {
 // first thing in <body> (only whitespace before it). A fragment with no <body> must start with the mark.
 function markProblems(html: string): string[] {
   const problems: string[] = []
-  const marks = [...html.matchAll(/<div class="mark139[^"]*"[^>]*>([^<]*)<\/div>/g)]
+  // Any <div> whose class list includes mark139, in any order (for example class="notranslate mark139").
+  const marks = [...html.matchAll(/<div\s[^>]*class="[^"]*\bmark139\b[^"]*"[^>]*>([^<]*)<\/div>/g)]
   if (marks.length === 0) return ["no mark"]
   if (marks.length !== 1) problems.push("not exactly one mark")
   for (const m of marks) {
     const tag = m[0].slice(0, m[0].indexOf(">") + 1)
-    if (!(tag.includes('lang="hi"') && tag.includes('translate="no"') && /class="mark139 notranslate"/.test(tag) && tag.includes('aria-hidden="true"'))) problems.push("attributes")
+    // Whole attributes only: data-lang="hi" does not count as lang="hi".
+    const has = (name: string, value: string) => new RegExp(`(?:^|\\s)${name}="${value}"(?=[\\s>])`).test(tag)
+    const classes = /(?:^|\s)class="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? []
+    if (!(has("lang", "hi") && has("translate", "no") && has("aria-hidden", "true") && classes.includes("notranslate") && classes.includes("mark139"))) problems.push("attributes")
     if (m[1] !== MARK_139_TEXT) problems.push("text is not the Devanagari mark")
   }
   const body = /<body[^>]*>\s*/i.exec(html)
