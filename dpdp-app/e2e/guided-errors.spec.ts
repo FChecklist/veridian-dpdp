@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
+import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
 
 // Guided errors, in a real browser, as each role (owner, 2026-10-22): a polite title, a plain
 // explanation, numbered steps, a button that takes the person to the exact box, and a way back.
@@ -95,14 +96,10 @@ test.describe("guided errors -- every role, real browser", () => {
     await expect(page.getByText(/^✓ Date changed to/)).toBeVisible()
   })
 
-  test("owner: 'doesn't apply' without a reason, then without the tick", async ({ page }) => {
+  test("owner: 'doesn't apply' without a reason", async ({ page }) => {
     await seed(page, "owner-live")
     await openRowWithAllFour(page)
     await page.getByRole("tab", { name: "Doesn't apply", exact: true }).click()
-    await page.getByRole("button", { name: "It doesn't apply", exact: true }).click()
-    await expectGuide(page, "One box needs ticking first")
-    await takeMeThere(page, page.getByRole("checkbox", { name: /This control really doesn.t apply/ }))
-    await page.getByRole("checkbox", { name: /This control really doesn.t apply/ }).check()
     await page.getByRole("button", { name: "It doesn't apply", exact: true }).click()
     await expectGuide(page, "Please say why this does not apply")
     await takeMeThere(page, page.getByLabel(/Why doesn.t this apply/))
@@ -184,15 +181,16 @@ test.describe("guided errors -- every role, real browser", () => {
   })
 
   test("school: a person opening their organisation without a name is guided to the name box", async ({ page }) => {
+    test.skip(!ORG_DIRECT_ENABLED, "organisation-direct is hidden (src/lib/org-direct.mjs)")
     await page.goto("/app/?mock=visitor")
-    await expect(page.getByRole("heading", { level: 1, name: "Open your organisation", exact: true })).toBeVisible()
-    await page.getByLabel("A school or institution", { exact: true }).check()
+    await expect(page.getByRole("heading", { level: 1, name: "Open your account", exact: true })).toBeVisible()
+    await page.getByRole("button", { name: /^For organisations/ }).click()
     await page.getByRole("checkbox").last().check()
     await page.getByRole("button", { name: "Open my organisation", exact: true }).click()
     await expectGuide(page, "Please give the organisation’s name")
     await takeMeThere(page, page.getByLabel("Organisation name", { exact: true }))
     await page.getByLabel("Organisation name", { exact: true }).fill("St Anne's High School")
     await page.getByRole("button", { name: "Open my organisation", exact: true }).click()
-    await expect(page.getByRole("heading", { level: 1, name: "Open your organisation", exact: true })).toHaveCount(0)
+    await expect(page.getByRole("heading", { level: 1, name: "Open your organisation account", exact: true })).toHaveCount(0)
   })
 })

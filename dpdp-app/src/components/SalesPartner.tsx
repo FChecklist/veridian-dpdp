@@ -99,7 +99,6 @@ export function SalesPartner({ client, email, onClose }: { client: DpdpClient; e
   const [d, setD] = useState<PartnerDashboardPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState("")
-  const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [changing, setChanging] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -196,18 +195,15 @@ export function SalesPartner({ client, email, onClose }: { client: DpdpClient; e
 
             {needsAccept && (
               <div style={card}>
-                <h2 style={h2}>{status === null ? "Step 1: accept the partner terms" : `Accept the updated partner terms (version ${d.currentTermsVersion})`}</h2>
+                <h2 style={h2}>{status === null ? "Step 1: the partner terms" : `The updated partner terms (version ${d.currentTermsVersion})`}</h2>
                 <p style={muted}>Read the <a href="/partner/terms/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Sales Partner terms</a> (version {d.currentTermsVersion}). They are short and in plain English.</p>
                 {status === null && (
                   <Field id="sp-name" label="Your name (optional, used in our emails to you)">
                     <input id="sp-name" maxLength={80} className="rounded-xl border px-3.5 py-3" style={input} value={name} onChange={(e) => setName(e.target.value)} />
                   </Field>
                 )}
-                <label className="flex gap-2 items-start" style={{ fontSize: 14, marginBottom: 12 }}>
-                  <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 4 }} />
-                  <span>I have read the Sales Partner terms, version {d.currentTermsVersion}, and I accept them.</span>
-                </label>
-                <button type="button" disabled={!agree || busy} onClick={() => void accept()} style={{ ...primary, opacity: !agree || busy ? 0.6 : 1 }}>{busy ? "Saving..." : "Accept the terms"}</button>
+                <p style={muted}>Pressing Continue records, with the date, that you have accepted the Sales Partner terms (version {d.currentTermsVersion}).</p>
+                <button type="button" disabled={busy} onClick={() => void accept()} style={{ ...primary, opacity: busy ? 0.6 : 1 }}>{busy ? "Saving..." : "Continue"}</button>
               </div>
             )}
 

@@ -73,8 +73,10 @@ type InvoiceDetails = {
   ownerEmail: string | null
 }
 
+// Money in the invoice e-mail uses the Indian rupee sign (U+20B9), as the owner ruled for every e-mail (version 0.2.5).
+// Why: the old two-letter prefix was not the currency sign the owner asked for. The amount digits are formatted as before.
 function rupees(paise: number): string {
-  return `Rs ${(paise / 100).toLocaleString("en-IN")}`
+  return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
 
 function renderInvoice(d: InvoiceDetails): { subject: string; text: string; html: string } {

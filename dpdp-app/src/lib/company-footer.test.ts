@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { companyFooterHtml, companyFooterParts } from "./facts.mjs"
-import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, FAMILY_LINKS, HIDDEN_PAGES, LEGAL_PAGES, PAYTEST_URL, PUBLIC_PAGES, SITEMAP_PAGES } from "./public-surface.mjs"
+import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, FAMILY_LINKS, HIDDEN_PAGES, LEGAL_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, VERSION_LINE } from "./public-surface.mjs"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (rel: string) => readFileSync(join(root, rel), "utf8")
@@ -56,7 +56,7 @@ describe("the seller line", () => {
 })
 
 describe("legal pages: search and sharing basics", () => {
-  test("each has a title <= 70 chars, a 60-200 char description, canonical = the apex URL, Open Graph + Twitter card, an icon", () => {
+  test("each has a title <= 70 chars, a 60-200 char description, canonical = the public-host URL, Open Graph + Twitter card, an icon", () => {
     for (const p of LEGAL_PAGES) {
       const html = read(p.source)
       const title = /<title>([^<]*)<\/title>/.exec(html)![1]!
@@ -64,9 +64,9 @@ describe("legal pages: search and sharing basics", () => {
       expect(title.length, p.source).toBeLessThanOrEqual(70)
       expect(description.length, p.source).toBeGreaterThanOrEqual(60)
       expect(description.length, p.source).toBeLessThanOrEqual(200)
-      expect(html, p.source).toContain(`<link rel="canonical" href="https://veridian-aios.com${p.path}">`)
-      expect(html, p.source).toContain(`<meta property="og:url" content="https://veridian-aios.com${p.path}">`)
-      expect(html, p.source).toContain('<meta property="og:image" content="https://veridian-aios.com/og-image.png">')
+      expect(html, p.source).toContain(`<link rel="canonical" href="https://dpdp.veridian-aios.com${p.path}">`)
+      expect(html, p.source).toContain(`<meta property="og:url" content="https://dpdp.veridian-aios.com${p.path}">`)
+      expect(html, p.source).toContain('<meta property="og:image" content="https://dpdp.veridian-aios.com/og-image.png">')
       expect(html, p.source).toContain('<meta name="twitter:card" content="summary_large_image">')
       expect(html, p.source).toContain('<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">')
       expect(html, p.source).not.toMatch(/<meta\s+name="robots"/i)
@@ -79,7 +79,7 @@ describe("legal pages: search and sharing basics", () => {
 
   test("the privacy notice says the public pages measure speed and errors, without cookies, and is dated", () => {
     const html = read("public/privacy/index.html")
-    expect(html).toContain("Version 1.8 · Effective 6 October 2026")
+    expect(html).toContain("Version 1.9 · Effective 2 December 2026")
     expect(html).toContain("Visit journey (public pages only)")
     expect(html).toContain("one random visitor-id cookie for a year")
     expect(html).toContain("gets no cookie and is only counted")
@@ -99,7 +99,7 @@ describe("legal pages: search and sharing basics", () => {
 })
 
 // 2026-10-18 (owner order, family web-quality checks C07/C08/C14): every public footer is `<footer class="... uf">`, holds working Terms / Privacy / Refund / Contact links
-// and ONE shared family block (the Rs 1 payment test + the other things we make), and still ends with the company line.
+// and ONE shared family block (the payments line + the links to the same maker), and still ends with the company line.
 describe("the uniform footer (class uf) and the shared family block", () => {
   const trimLines = (h: string) => h.split("\n").map((l) => l.trim()).filter(Boolean).join("\n")
   const footerOf = (rel: string) => /<footer\b[\s\S]*?<\/footer>/.exec(read(rel))![0]
@@ -122,24 +122,27 @@ describe("the uniform footer (class uf) and the shared family block", () => {
     }
   })
 
-  test("the block says what the owner ordered: Payments, Razorpay, Test a payment (Rs 1) -> the pay-test page with ?from=DPD, and the eight 'More from us' links", () => {
+  test("the block says what the owner ordered in 0.2.2: Payments and Razorpay, no public 'Test a payment' link, no retired game sites, only the two links to the same maker", () => {
     const text = textOf(FAMILY_BLOCK)
     expect(text).toContain("Payments Safe online payment through Razorpay.")
-    expect(FAMILY_BLOCK).toContain(`<a class="uf-pay-link" href="https://itservices-rajat-agarwal.pages.dev/paytest/?from=DPD" rel="noopener">Test a payment (Rs 1)</a>`)
-    expect(PAYTEST_URL).toBe("https://itservices-rajat-agarwal.pages.dev/paytest/?from=DPD")
+    expect(FAMILY_BLOCK).not.toMatch(/paytest|Test a payment|uf-pay/i)
+    expect(FAMILY_BLOCK).not.toMatch(/corporate-[a-z-]+\.pages\.dev|All games|Tambola|Bingo|Tic Tac Toe|Snakes|Luck by Chance/)
     expect(FAMILY_LINKS).toEqual([
-      ["All games", "https://corporate-games.pages.dev"],
-      ["Tambola", "https://corporate-tambola.pages.dev"],
-      ["Bingo", "https://corporate-bingo.pages.dev"],
-      ["Tic Tac Toe", "https://corporate-tic-tac-toe.pages.dev"],
-      ["Snakes and Ladders", "https://corporate-snakes-and-ladders.pages.dev"],
-      ["Luck by Chance", "https://corporate-luck-by-chance.pages.dev"],
       ["Startup Coach", "https://rajat-agarwal-startup-coach.pages.dev"],
       ["IT Services by Rajat Agarwal", "https://itservices-rajat-agarwal.pages.dev"],
     ])
-    expect(text).toContain("More from us")
+    expect(text).toContain("More from the same maker")
+    expect(text).not.toMatch(/\bus\b/i)
     // the only seller named is IT Services by Rajat Agarwal; nothing internal or unfinished
     expect(FAMILY_BLOCK).not.toMatch(/shobha|kamal|pending|draft|TODO|lorem/i)
+  })
+
+  test("every footer on every page (generated, landing, legal) carries the version line and none carries a public payment-test or retired-game link", () => {
+    for (const p of everyPage) {
+      const footer = footerOf(p.source)
+      expect(footer, p.source).toContain(VERSION_LINE)
+      expect(footer, p.source).not.toMatch(/paytest|Test a payment|corporate-[a-z-]+\.pages\.dev/i)
+    }
   })
 
   test("every footer links Terms, Privacy, Refund and Contact (each a page that exists), and the family block sits before the company line, which stays last", () => {
@@ -164,7 +167,7 @@ describe("the uniform footer (class uf) and the shared family block", () => {
     for (const p of [...PUBLIC_PAGES, ...HIDDEN_PAGES]) expect(textOf(footerOf(p.source)), p.source).toBe(want)
   })
 
-  test("the family block's CSS is the same in site.css (public pages) and legal.css (legal pages); text is >= 14px, links >= 40px, a light card", () => {
+  test("the family block's CSS is the same in site.css (public pages) and legal.css (legal pages); text is >= 14px, links >= 44px, a light card", () => {
     const rules = (file: string) =>
       [...read(file).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:footer\s+)?(\.uf-family[^{]*)\{([^}]*)\}/g)].map((m) => `${m[1]!.trim()}{${m[2]!.trim()}}`)
     const site = rules("src/site.css")
@@ -175,6 +178,6 @@ describe("the uniform footer (class uf) and the shared family block", () => {
     expect(all).toMatch(/\.uf-family\{[^}]*background:#fffdf9/)
     for (const m of all.matchAll(/font-size:(\d+)px/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(14)
     expect(all).toMatch(/\.uf-pay-link\{[^}]*min-height:44px/)
-    expect(all).toMatch(/\.uf-links a\{[^}]*min-height:40px/)
+    expect(all).toMatch(/\.uf-links a\{[^}]*min-height:44px/)
   })
 })

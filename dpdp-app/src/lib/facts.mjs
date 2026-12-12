@@ -56,7 +56,7 @@ export function loadFacts() {
   // 2026-10-01 (SEO): the public pages are indexed under the apex, not the
   // app host. The signed-in app stays on dpdp.veridian-aios.com (see
   // src/lib/site-origin.mjs) -- that is NOT this field.
-  need(f.site === "https://veridian-aios.com", "site must be https://veridian-aios.com (the host the public pages are indexed under)")
+  need(f.site === "https://dpdp.veridian-aios.com", "site must be https://dpdp.veridian-aios.com (the host the public pages are indexed under)")
 
   for (const key of ["one_line", "fact_block_title", "who_for_line", "what_it_does", "deadline_line", "what_it_does_not_do", "ai_work_link_public_sentence"]) {
     need(isStr(f[key]), `${key} missing`)

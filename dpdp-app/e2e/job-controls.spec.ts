@@ -114,7 +114,7 @@ test.describe("control controls on the person's own page -- by accessible names"
     await expect(page.getByText(new RegExp(`due on ${soon}`)).first()).toBeVisible()
   })
 
-  test("owner: 'doesn't apply' needs a reason and a tick, then the control is marked and the reason is in History", async ({ page }) => {
+  test("owner: 'doesn't apply' needs a reason (no tick box), then the control is marked and the reason is in History", async ({ page }) => {
     await seed(page, "owner-live")
     await openRowOffering(page, ALL_FOUR)
     await page.getByRole("tab", { name: "Doesn't apply", exact: true }).click()
@@ -124,10 +124,7 @@ test.describe("control controls on the person's own page -- by accessible names"
 
     const reason = "We have no cameras anywhere."
     await page.getByLabel(/Why doesn.t this apply/).fill(reason)
-    await page.getByRole("button", { name: "It doesn't apply", exact: true }).click()
-    await expect(page.getByRole("alert")).toContainText("Tick the box to confirm")
-
-    await page.getByRole("checkbox", { name: /This control really doesn.t apply/ }).check()
+    await expect(page.getByRole("checkbox", { name: /This control really doesn.t apply/ })).toHaveCount(0)
     await page.getByRole("button", { name: "It doesn't apply", exact: true }).click()
     await expect(page.getByLabel(/Why doesn.t this apply/)).toHaveCount(0)
     await expect(saidOnPage(page, "Marked as not applicable.")).toBeVisible()
@@ -191,13 +188,12 @@ test.describe("control controls on the person's own page -- by accessible names"
     await expect(page.getByText("🕘 History")).toHaveCount(0)
   })
 
-  test("staff: their own control can be marked 'doesn't apply' with a reason and a tick, and the page says so", async ({ page }) => {
+  test("staff: their own control can be marked 'doesn't apply' with a reason, and the page says so", async ({ page }) => {
     await seed(page, "staff")
     await page.getByRole("button", MORE).first().click()
     await page.getByRole("tab", { name: "Doesn't apply", exact: true }).click()
     await expect(page.getByLabel(/Why doesn.t this apply to you/)).toBeVisible()
     await page.getByLabel(/Why doesn.t this apply to you/).fill("We do not keep customer bank details.")
-    await page.getByRole("checkbox", { name: /This control really doesn.t apply/ }).check()
     await page.getByRole("button", { name: "It doesn't apply", exact: true }).click()
     await expect(saidOnPage(page, "Marked as not applicable.")).toBeVisible()
   })

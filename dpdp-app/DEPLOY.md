@@ -124,39 +124,44 @@ the Step 2 spike), so a missing entry looks like "the link opens the wrong site"
 | 12 | Each named crawler user agent gets HTTP 200 on public pages, 4xx on `/app/` | `curl -A` table |
 | 13 | Owner sign-off recorded | KT folder |
 
-## 6. One public host for search engines (SEO, 2026-10-01)
+## 6. One public host for search engines (SEO 2026-10-01; host set by owner order 2026-12-01)
 
-The same Pages project answers on `veridian-aios.com`, `www.veridian-aios.com`
-(301 to the apex, set at the zone) and `dpdp.veridian-aios.com` (the signed-in app), plus the legacy
-`app.veridian-aios.com`, with identical files. Search engines are told **one** host:
+**Owner order, 1 Dec 2026:** the DPDP product is at `dpdp.veridian-aios.com`; `veridian-aios.com` and
+`www.veridian-aios.com` redirect to `dpdp.veridian-aios.com`. This replaces the 1 Oct 2026 choice of the apex as the
+indexed host and closes the question left open on 30 Nov 2026.
+
+The same Pages project answers on `dpdp.veridian-aios.com` and the legacy `app.veridian-aios.com`, with identical
+files. The apex and `www.` answer 301 to `dpdp.`, path and query kept (observed 1 Dec 2026, `curl -I`, read-only);
+nothing in this repository makes that redirect. Search engines are told **one** host:
 
 - every public page's `<link rel="canonical">`, `og:url`, JSON-LD `@id`/`url`,
-  the sitemap, `robots.txt`'s `Sitemap:` line and `llms*.txt` say `https://veridian-aios.com/...` (`PUBLIC_ORIGIN` in
+  the sitemap, `robots.txt`'s `Sitemap:` line and `llms*.txt` say `https://dpdp.veridian-aios.com/...` (`PUBLIC_ORIGIN` in
   `src/lib/site-origin.mjs`);
-- the signed-in app, the Monday email's links and the AI work link stay on
-  `dpdp.veridian-aios.com` (`SITE_ORIGIN`, same file) and are `noindex`/`no-store`.
+- the signed-in app, the Monday email's links and the AI work link are on the same host (`SITE_ORIGIN`, same file);
+  their private prefixes stay `noindex`/`no-store`.
   `app.veridian-aios.com` (`LEGACY_APP_ORIGIN`) keeps answering with the same
   files and the same headers so old links work; nothing new is built from it.
 
-There is **no** `dpdp.`/`app.` to apex redirect, on purpose: a Pages `_redirects` rule
-matches a path, never a host, so it would also bounce the apex and swallow
-`/app/`, `/act/`, `/copy/`, `/p/`, `/unsubscribe/` and `/ai/`. If the owner ever
-wants one, it must be a zone-level Cloudflare Redirect Rule with the host
-condition `http.host eq "dpdp.veridian-aios.com"` (or the legacy `app.`) AND a path exclusion for those
-six prefixes -- never a file rule. `scripts/check-two-doors.mjs` (g) fails the
-build if any public surface names either app host.
+There is **no** `app.` redirect, on purpose: a Pages `_redirects` rule matches a path, never a host. If the owner ever
+wants one, it must be a zone-level Cloudflare Redirect Rule with the host condition
+`http.host eq "app.veridian-aios.com"` AND a path exclusion for `/app/`, `/act/`, `/copy/`, `/p/`, `/unsubscribe/` and
+`/ai/` -- never a file rule. `scripts/check-two-doors.mjs` (g) fails the build if any public surface names `app.` or
+carries an address into a private prefix of `dpdp.`.
 
 Brand images (`public/og-image.png` 1200x630, `logo.png`, `favicon-48.png`) are
 rendered from `brand/social-images.html` (the recipe is in its header comment).
+The touch icon, `favicon-32.png` and the four app icons under `public/app/` are rendered from
+`brand/app-icons.html` (recipe in its header comment). All of them show the mark in `public/logo-mark.svg`:
+after a logo change, re-render all nine files (26 Nov 2026: re-rendered for logo option C).
 Cache: `/assets/*` and `/fonts/*` one year `immutable` (fonts are not
 hashed: never replace one in place, ship a new file name); public HTML stays on
 the Pages default (revalidate) on purpose.
 
-After the first deploy that carries this: `curl -s https://veridian-aios.com/ | grep -E 'canonical|og:url|og:image'`,
-`curl -s https://veridian-aios.com/sitemap.xml`, grep the live pages for
-`[email protected]` (must be absent), then in Google Search Console add the
-`veridian-aios.com` domain property, submit `https://veridian-aios.com/sitemap.xml`
-and request indexing of `/`, `/dpdp-firm/`, `/dpdp-institution/`, `/about/`; do the
+After the first deploy that carries this: `curl -s https://dpdp.veridian-aios.com/ | grep -E 'canonical|og:url|og:image'`,
+`curl -s https://dpdp.veridian-aios.com/sitemap.xml`, grep the live pages for
+`[email protected]` (must be absent), then in Google Search Console (the `veridian-aios.com` domain property covers
+`dpdp.`) submit `https://dpdp.veridian-aios.com/sitemap.xml`
+and request indexing of `/`, `/dpdp-firm/`, `/about/`; do the
 same in Bing Webmaster Tools.
 
 ## 7. Rollback

@@ -55,7 +55,8 @@ import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { APP_DIR, companyFooterHtml, contactSentence, grievanceOfficerLine, loadClaims, loadFacts, loadProof, pageDescription, pageTitle, subjectTopicsClause } from "../src/lib/facts.mjs"
-import { FOOTER_LINKS, HIDDEN_PAGES, NAV_AI, NAV_PARTNER, NAV_SIGN_IN, FAMILY_BLOCK, OG_IMAGE, PUBLIC_ORIGIN, PUBLIC_PAGES, PWA, PWA_SCRIPT, REF_SCRIPT, RUM_SCRIPT, VISIT_SCRIPT, pageUrl } from "../src/lib/public-surface.mjs"
+import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
+import { FOOTER_LINKS, HIDDEN_PAGES, NAV_AI, NAV_PARTNER, NAV_SIGN_IN, FAMILY_BLOCK, MARK_139, VERSION_LINE, OG_IMAGE, PUBLIC_ORIGIN, LISTED_PAGES, PUBLIC_PAGES, PWA, PWA_SCRIPT, REF_SCRIPT, RUM_SCRIPT, VISIT_SCRIPT, pageUrl } from "../src/lib/public-surface.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
 
@@ -96,6 +97,7 @@ export function decodeEntities(s) {
 export function visibleLines(html, { keepBrandLine = false, keepNav = false } = {}) {
   let body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html
   body = body.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ")
+  body = body.replace(/<div class="mark139[^"]*"[\s\S]*?<\/div>/i, " ").replace(/<p class="footer-version">[\s\S]*?<\/p>/i, " ")
   if (!keepBrandLine) body = body.replace(/<div class="brand-line"[\s\S]*?<\/div>/i, " ")
   if (!keepNav) body = body.replace(/<header class="nav"[\s\S]*?<\/header>/i, " ")
   // Source whitespace (a heading wrapped over two lines) is not a line break.
@@ -173,7 +175,8 @@ function organizationNode(facts) {
     })),
   }
   node.legalName = facts.company.legal_name
-  node.address = { "@type": "PostalAddress", streetAddress: facts.company.address, addressCountry: "IN" }
+  // Owner ruling X8 (2 Dec 2026): the structured data names the country only, never a street, city, state or postal code.
+  node.address = { "@type": "PostalAddress", addressCountry: "IN" }
   return node
 }
 
@@ -301,7 +304,7 @@ function nav(facts, current) {
     ["/dpdp-firm/", "For CA, CS, legal and audit firms"],
     ["/dpdp-institution/", "For companies, schools and NGOs"],
     ["/about/", facts.pages["/about/"].name],
-  ]
+  ].filter(([href]) => LISTED_PAGES.some((p) => p.path === href) || href !== "/dpdp-institution/") // the hidden organisation door is advertised only while the switch is on
   return [
     `<header class="nav">`,
     `  <div class="nav-inner">`,
@@ -329,7 +332,7 @@ function footerLinks() {
 
 /** The inside of every public footer, in one place (2026-10-18): the generated pages write it into their `<footer class="footer uf">`, and the three landings carry it between
  * `<!-- BEGIN generated: footer -->` markers, so the footer text is identical on every page (the family web-quality check compares it). Order: the page's own lines, the legal
- * links, the shared family block (Rs 1 payment test + more from us), then the company ownership line, which stays the LAST line. */
+ * links, the shared family block (payments line + links to the same maker), the version line, then the company ownership line, which stays the LAST line. */
 function footerInner(facts) {
   return [
     `<b class="font-heading footer-brand">VERIDIAN · VERy INDIAN</b>`,
@@ -340,6 +343,7 @@ function footerInner(facts) {
     footerLinks(),
     `<p class="footer-legal footer-legal-links"><a href="/terms/">Terms of Service</a> · <a href="/privacy/">Privacy Notice</a> · <a href="/disclaimer/">Disclaimer</a> · <a href="/pricing/">Pricing</a> · <a href="/refund/">Cancellation &amp; Refund</a> · <a href="/shipping/">Delivery</a> · <a href="/contact/">Contact</a> · <a href="/subprocessors/">Sub-processors</a></p>`,
     FAMILY_BLOCK,
+    VERSION_LINE,
     companyFooterHtml(facts),
   ].join("\n")
 }
@@ -367,7 +371,7 @@ function companyLines(facts) {
 }
 
 function libraryLines(facts) {
-  const lines = [`Version ${facts.library.version}: ${facts.library.job_count} controls, each mapped to its legal source.`]
+  const lines = [`Version ${facts.library.version}: ${facts.library.job_count} controls, each naming the law it comes from or marked as good practice.`]
   // Owner, 2026-10-14: no public page may say a review is pending or not recorded. The reviewer line appears only once a reviewer exists.
   if (facts.library.reviewer && facts.library.reviewed_on) {
     lines.push(`Reviewed by ${facts.library.reviewer} on ${facts.library.reviewed_on}.`)
@@ -399,6 +403,7 @@ function page(facts, { path, description, nodes, hidden = false, shareAsk, body 
     head(facts, { path, title: pageTitle(facts, path), description, nodes, hidden }),
     `  </head>`,
     `  <body class="site">`,
+    `    ${MARK_139}`,
     `    <!-- BEGIN generated: brand-line -->`,
     indent(brandLine(facts, { shareAsk }), 4),
     `    <!-- END generated: brand-line -->`,
@@ -607,6 +612,11 @@ export function applyToLanding(facts, html, path, file) {
   out = replaceOne(out, /<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`, file, "<title>")
   out = replaceOne(out, /<meta name="description" content="[^"]*" \/>/i, `<meta name="description" content="${esc(description)}" />`, file, "the meta description")
   out = replaceOne(out, /<link rel="canonical" href="[^"]*" \/>/i, `<link rel="canonical" href="${esc(pageUrl(path))}" />`, file, "the canonical link")
+  // The organisation page is noindex only while the organisation-direct switch is off (src/lib/org-direct.mjs); removed when it is on.
+  out = out.replace(/^[ \t]*<meta name="robots" content="noindex" \/>\r?\n/gm, "")
+  if (path === "/dpdp-institution/" && !ORG_DIRECT_ENABLED) {
+    out = replaceOne(out, /^([ \t]*)(<link rel="canonical" href="[^"]*" \/>)\r?\n/m, (m) => `${m[1]}${m[2]}\n${m[1]}<meta name="robots" content="noindex" />\n`, file, "the canonical link (to attach the noindex tag)")
+  }
   out = replaceOne(out, /<meta property="og:url" content="[^"]*" \/>/i, `<meta property="og:url" content="${esc(pageUrl(path))}" />`, file, "og:url")
   out = replaceOne(out, /<meta property="og:title" content="[^"]*" \/>/i, `<meta property="og:title" content="${esc(title)}" />`, file, "og:title")
   out = replaceOne(out, /<meta property="og:description" content="[^"]*" \/>/i, `<meta property="og:description" content="${esc(description)}" />`, file, "og:description")
@@ -646,6 +656,9 @@ export function applyToLanding(facts, html, path, file) {
   const nodes = pageNodes(facts, path, faq)
   out = out.slice(0, block.index) + jsonLdScript(nodes) + out.slice(block.index + block[0].length)
 
+  // The "139" mark is the first child of <body> (idempotent: any earlier copy is removed, then it is written again right after the opening tag).
+  out = out.replace(/^[ \t]*<div class="mark139[^"]*"[^>]*>[^<]*<\/div>\r?\n/m, "")
+  out = replaceOne(out, /^([ \t]*)(<body\b[^>]*>)\r?\n/m, (m) => `${m[1]}${m[2]}\n${m[1]}  ${MARK_139}\n`, file, "the <body> tag (to attach the 139 mark)")
   out = replaceBetween(out, "brand-line", brandLine(facts, { shareAsk: true }), file)
   if (path === "/") out = replaceBetween(out, "ai-assistant", homeAiSection(facts), file)
   out = replaceBetween(out, "facts", factBlock(facts, { compact: path === "/" }), file)
@@ -678,7 +691,7 @@ function llmsTxt(facts) {
     ``,
     `## Pages`,
     ``,
-    ...PUBLIC_PAGES.map((p) => `- [${facts.pages[p.path].name}](${pageUrl(p.path)}): ${facts.pages[p.path].summary}`),
+    ...LISTED_PAGES.map((p) => `- [${facts.pages[p.path].name}](${pageUrl(p.path)}): ${facts.pages[p.path].summary}`),
     `- The sitemap: ${facts.site}/sitemap.xml`,
     ``,
     `## Contact`,
@@ -692,7 +705,7 @@ function llmsTxt(facts) {
 
 function llmsFullTxt(facts, pagesHtml) {
   const out = [`# ${facts.product} — full text`, ``, `> ${facts.one_line}`, ``, `This is the visible text of every public page of ${facts.site}.`, ``]
-  for (const p of PUBLIC_PAGES) {
+  for (const p of LISTED_PAGES) {
     out.push(`## ${facts.pages[p.path].name} — ${pageUrl(p.path)}`, ``)
     for (const line of visibleLines(pagesHtml.get(p.source).replace(/<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/, ""))) out.push(line.startsWith("# ") ? `### ${line.slice(2)}` : line.startsWith("## ") ? `### ${line.slice(3)}` : line)
     out.push(``)

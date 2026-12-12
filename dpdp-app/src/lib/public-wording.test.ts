@@ -54,7 +54,7 @@ const FEATURE_DRAFT_WORDS = [
   "drafts updates", // the AI assistant page's meta description
   "draft an update, such as marking a control as done", // the AI assistant page's list
   "is a draft that you confirm", // "Anything with legal weight is a draft that you confirm."
-  "draft ready for your review", // the sample chat on the home page
+  "draft ready for review", // the sample chat on the home page
   "drafted. please confirm to record it", // the sample chat on the home page
 ]
 
@@ -108,7 +108,7 @@ describe("receipt and reminder e-mail text", () => {
   const rendered: Array<readonly [string, Rendered]> = [
     ["receipt (bank transfer)", renderReceipt(receipt)],
     ["receipt (online)", renderReceipt({ ...receipt, razorpayPaymentId: "pay_Abc123" })],
-    ...REMINDER_KINDS.map((kind) => [`reminder ${kind}`, renderReminder({ kind, orgName: "Mehta & Co", daysLeft: 3, dueDate: "2026-11-01", priceLabel: "Rs 9,999", appUrl: "https://dpdp.veridian-aios.com/app/" })] as const),
+    ...REMINDER_KINDS.map((kind) => [`reminder ${kind}`, renderReminder({ kind, orgName: "Mehta & Co", daysLeft: 3, dueDate: "2026-11-01", priceLabel: "₹9,999", appUrl: "https://dpdp.veridian-aios.com/app/" })] as const),
     ["billing note", renderBillingDue({ orgName: "Mehta & Co", state: "DUE", line: "Payment is due.", role: "owner", payUrl: "https://dpdp.veridian-aios.com/app/", unsubscribeUrl: "https://dpdp.veridian-aios.com/unsubscribe/#t", finalDownload: false, downloadUrl: "https://dpdp.veridian-aios.com/app/" })],
     ["billing note (final download)", renderBillingDue({ orgName: "Mehta & Co", state: "LOCKED", line: "Payment is overdue.", role: "owner", payUrl: "https://dpdp.veridian-aios.com/app/", unsubscribeUrl: "https://dpdp.veridian-aios.com/unsubscribe/#t", finalDownload: true, downloadUrl: "https://dpdp.veridian-aios.com/app/" })],
   ]

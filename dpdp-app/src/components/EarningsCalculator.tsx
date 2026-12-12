@@ -19,7 +19,7 @@ export function EarningsCalculator({ plans }: { plans: PlanWirePayload[] }) {
         <label style={{ flex: 1, fontSize: 13 }}>Clients
           <input style={field} type="number" min={0} max={1000} inputMode="numeric" value={clients} onChange={(ev) => setClients(Number(ev.target.value))} />
         </label>
-        <label style={{ flex: 1, fontSize: 13 }}>You charge each, a month (Rs)
+        <label style={{ flex: 1, fontSize: 13 }}>You charge each, a month (₹)
           <input style={field} type="number" min={0} inputMode="numeric" value={fee} onChange={(ev) => setFee(Number(ev.target.value))} />
         </label>
       </div>
