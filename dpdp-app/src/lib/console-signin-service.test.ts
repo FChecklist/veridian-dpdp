@@ -240,6 +240,24 @@ describe("hardening (audit A and B on dd5da16)", () => {
   })
 })
 
+describe("failed send is audited (mounting PR: must-fix a)", () => {
+  test("a refused send writes signin_link_failed, returns send_failed, and writes no signin_link_sent", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1000), send: async () => { throw new Error("smtp down") } }
+    const r = await requestSignInLink(d, "owner@example.com")
+    expect(r).toEqual({ ok: false, reason: "send_failed" })
+    expect(store.audit.map((e) => e.kind)).toEqual(["signin_link_failed"])
+  })
+  test("the audit line of a failed send carries no token and no raw address", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1000), send: async () => { throw new Error("smtp down for owner@example.com") } }
+    await requestSignInLink(d, "owner@example.com")
+    const text = JSON.stringify(store.audit)
+    expect(text).not.toContain("owner@example.com")
+    expect(text).not.toContain("TOK")
+  })
+})
+
 describe("audit lines (no tokens, no raw e-mail)", () => {
   test("audit events carry kind, a hashed actor and time; never the token or the address", async () => {
     const s = memoryStore()
