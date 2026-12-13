@@ -5,9 +5,9 @@
 // The secret is read by name (DPDP_SIGNIN_HASH_SECRET) and never logged or stored. Also: a 256-bit random token and a random id.
 // Web Crypto is used throughout (available on Cloudflare Pages Functions and in Bun).
 
-/** HMAC-SHA-256 of `message` under `secret`, as lowercase hex. The secret must be non-empty (fail closed otherwise). */
+/** HMAC-SHA-256 of `message` under `secret`, as lowercase hex. An empty secret is refused. The minimum length is enforced by liveRouteDepsFromEnv. */
 export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  if (typeof secret !== "string" || secret.length < 16) throw new Error("hash secret missing or too short")
+  if (typeof secret !== "string" || secret.length === 0) throw new Error("hash secret missing")
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("")
