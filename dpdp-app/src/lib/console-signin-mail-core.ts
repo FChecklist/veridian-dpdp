@@ -19,6 +19,8 @@ export type SendFn = (to: string, token: string) => Promise<void>
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim().length > 0 ? v.trim() : null)
 
+// EXPORTED FOR TESTS ONLY. The app never calls this with its own wording: production goes through makeSigninSender in
+// console-signin-mail.ts, which always passes the code wording. Do not import this file from a route or a page.
 export function buildSigninSender(wording: SigninMailWording, fetchImpl: typeof fetch, env: SigninMailEnv): SendFn {
   // Refuse before anything is built: the wording must be approved in code AND switched on in the environment.
   if (wording.approved !== true) throw new Error("sign-in mail is not enabled: wording not approved in code")

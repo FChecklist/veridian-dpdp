@@ -87,7 +87,7 @@ export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
 // Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
-// Keep EVERY failure time since the last lock ended, including failures that arrive while locked.
+// Keep every failure in the last 30 minutes, including failures that arrive while locked (older ones cannot matter).
 // Pruning (engineering rule, 13 Dec 2026): failure rows older than 1 day may be deleted. This lock looks only at the last
 // 30 minutes (a 15-minute window before a trip, and a 15-minute lock), so a 1-day-old failure cannot change any decision.
 // Do NOT keep only the last N failures

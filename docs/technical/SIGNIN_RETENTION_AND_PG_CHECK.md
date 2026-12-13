@@ -50,7 +50,7 @@ Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or 
 Owner checklist:
 1. Start a LOCAL throwaway Postgres on your own machine (for example a Docker container). Never use the Supabase project URL.
 2. Install the postgres driver locally only if it is not yet in `package.json` (an owner-approved lockfile change; do not commit it from this check).
-3. Set `DPDP_SIGNIN_TEST_DB_URL` to the local URL in the terminal only (never in a repo file).
+3. Set `DPDP_SIGNIN_TEST_DB_URL` to the local URL in the terminal only (never in a repo file). The URL must have NO query parameters (no `?host=` or any other); the script refuses anything else, and it checks that the server answers on loopback before any DDL.
 4. From `dpdp-app`, run `bun run scripts/signin-pg-check.ts`.
 5. Record the four PASS lines (without the URL) in `tests.csv` with the head SHA tested.
 6. Delete the local database.
@@ -69,7 +69,7 @@ Owner checklist:
 - **P-PG:** section 2 passes (four PASS lines) on the head that will be switched on.
 - **P-RETENTION:** section 1 is done: pg_cron confirmed, 0003 applied, job scheduled.
 - **P-CONSUMER:** the sign-in page is mounted to read `#token=` and call `consumeFromFragment` (`dpdp-app/src/lib/console-signin-consume.ts`). Written and tested; the mount is a later change, behind the route switch.
-- **P-HEADERS:** the `/console/*` headers (Referrer-Policy no-referrer, no-store, noindex) are verified on the live site after the next Pages deploy.
+- **P-HEADERS:** the `/console/*` headers (Referrer-Policy no-referrer, no-store, noindex) go live on the next Pages deploy regardless of the route switch. This is benign (they only restrict); the coordinator verifies them on the live site after that deploy.
 - **P-RATE (owner step, both endpoints):** the edge (Cloudflare) rate-limit rule must cover `/api/console/signin/request` and `/api/console/signin/use`, per client address, before switch-on. In code, each request writes one rate-limit row per network address and use requests and refusal audit rows have service-wide daily or 15-minute ceilings (500 refusal audit rows per day; 5000 use requests per 15 minutes). The per-address write has no global cap in code; the edge rule is the bound, or the owner accepts it.
 - **P-SESSION (owner decision):** a valid link is consumed on use and shows "not switched on yet". Session creation is not built.
 - **P-SW7 (load test):** a load test on the chosen driver, before switch-on. The rate limits use global advisory locks, so concurrent requests serialise; the test must show the p95 latency of the request route under the expected peak, with the lock held. Not run.

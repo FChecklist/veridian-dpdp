@@ -14,13 +14,11 @@ import { readFileSync } from "node:fs"
 import { createSigninStore } from "../src/lib/console-signin-store"
 import { sqlClientFromPg } from "../src/lib/console-signin-pg"
 import { pruneSigninTables } from "../src/lib/console-signin-prune"
+import { assertLocalDatabaseUrl, isLoopbackServerAddr } from "./signin-pg-guard"
 
+// F1: the URL is checked first (no query parameters, local host name only), before any connection is made.
 const url = process.env.DPDP_SIGNIN_TEST_DB_URL
-if (!url) throw new Error("set DPDP_SIGNIN_TEST_DB_URL to a LOCAL throwaway database")
-const host = new URL(url).hostname
-if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(host)) {
-  throw new Error("refused: this check runs only against a local database, never a hosted project")
-}
+assertLocalDatabaseUrl(url)
 
 const schema = `signin_check_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`
 const DAY = 24 * 60 * 60 * 1000
@@ -32,9 +30,16 @@ const check = (name: string, ok: boolean) => {
 }
 
 // The admin connection creates the schema; the working connections get search_path set on every pooled connection.
-const admin = postgres(url, { max: 1, onnotice: () => {} })
-const withPath = (max: number) => postgres(url, { max, onnotice: () => {}, connection: { search_path: schema } })
+const admin = postgres(url as string, { max: 1, onnotice: () => {} })
+const withPath = (max: number) => postgres(url as string, { max, onnotice: () => {}, connection: { search_path: schema } })
 let sql: ReturnType<typeof withPath> | null = null
+
+// F1: the server must answer on loopback (or a Unix socket) BEFORE any DDL runs. Refusing here also skips the cleanup below.
+const addr = await admin.unsafe("select inet_server_addr()::text as a")
+if (!isLoopbackServerAddr(addr[0]?.a ?? null)) {
+  await admin.end()
+  throw new Error("refused: the server address is not loopback")
+}
 
 try {
   await admin.unsafe(`create schema ${schema}`)

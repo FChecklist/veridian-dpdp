@@ -115,6 +115,9 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return db.tx(async (q) => {
         await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
         await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [key])
+        // In-path delete (F-note, audit T): this key's rows older than the window are removed inside the same locked
+        // transaction. The window is 15 minutes, so the rows removed here can no longer count for any decision. The daily
+        // prune (db/console/0003) removes everything older than 1 day for keys that stop being used.
         await q.query("DELETE FROM console_signin_requests WHERE address_key = $1 AND at_ms < $2", [key, atMs - windowMs])
         const n = await countSince(q, key, atMs - windowMs)
         if (n >= limit) return { ok: false, reason: "rate_limited" }
