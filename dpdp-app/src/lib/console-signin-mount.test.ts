@@ -71,7 +71,11 @@ describe("the order of checks inside the two Functions (audit W3, N6 and N7)", (
 // KNOWN_ISSUES.
 describe("the request Function hands the send to waitUntil (source check, audit V5)", () => {
   test("request.ts passes its background task to ctx.waitUntil", () => {
+    // Only code lines count: a comment that quotes the call must not satisfy the pin (N7).
     const src = source("../../functions/api/console/signin/request.ts")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("//"))
+      .join("\n")
     expect(src).toContain("background: (task) => ctx.waitUntil(task)")
   })
 })

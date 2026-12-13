@@ -40,13 +40,13 @@ Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule
 7. To stop it: `select cron.unschedule('dpdp-signin-prune');`
 
 ## 2. Real-Postgres check (owner runs it; never on a hosted project)
-Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any host other than localhost, 127.0.0.1 or ::1. It creates a random schema, sets `search_path` on every pooled connection, applies `0001` and `0002` inside it, and runs four checks:
+Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any URL that is not on the allow-list (localhost, 127.0.0.1 or [::1] only, no query, no second @), and it checks that the server answers on loopback before any DDL. It REFUSES if the sign-in tables, the function public.dpdp_signin_prune() or any object it would create already exists in public. It then creates, in public, the tables (0001 and 0002) and the prune function (0003, unchanged, with its revoke lines; the anon and authenticated roles are created only if missing). At the end it drops exactly what it created, and the database is left as it was found. It creates no private schema: the prune pins its search_path to public, so the check must run in public to catch an unpinned path.
 1. 30 parallel claims on one key, limit 20: exactly 20 succeed.
 2. The connecting role has BYPASSRLS (the code's rule; table ownership is not accepted).
 3. The 1-day window, through the SQL function `public.dpdp_signin_prune()` (the same statement pg_cron will run): request and failure rows 2 days old are deleted; rows 1 hour old are kept.
 4. The 180-day window, through the same SQL function: link and audit rows 200 days old are deleted; rows 100 days old are kept. The check applies 0003 to the throwaway database only (its revoke lines are skipped, since a local database may lack the anon and authenticated roles).
 
-Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or a host refusal, stops the switch-on. The script then drops its schema.
+Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or a refusal, stops the switch-on. Method: a native local Postgres on the machine (a local install on 127.0.0.1 or ::1). The loopback check fails closed behind a Docker bridge, by design; do not relax it for Docker.
 
 **Status: NOT RUN.** No local database has been used for this check yet. The owner runs it on a local throwaway Postgres, and it must pass before 0003 is applied to verdian-ai (precondition P-PG). Until then the prune SQL is tested only by reading it.
 

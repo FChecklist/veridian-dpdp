@@ -390,7 +390,8 @@ describe("main route tests restored (audit V3)", () => {
       },
     })
     await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
-    await expect(Promise.all(pending)).resolves.toBeDefined()
+    expect(pending.length).toBe(1)
+    await expect(Promise.all(pending)).resolves.toEqual([undefined])
   })
 })
 
@@ -491,19 +492,40 @@ describe("the wrappers, switch on and switch off (audit W4)", () => {
 // The on/off seam (makeRouteHandlers) is for tests only. No production file may use it (audit W5).
 describe("the switch seam stays out of production code (audit W5)", () => {
   test("no non-test file under dpdp-app/src or dpdp-app/functions mentions makeRouteHandlers, except the route module", () => {
-    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions")]
+    // Every production root: the app source, the Pages Functions, and the scripts (N2).
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions"), join(import.meta.dir, "..", "..", "scripts")]
+    const routeModule = join(import.meta.dir, "console-signin-route.ts") // the exact file, not a suffix match
     const offenders: string[] = []
     const walk = (dir: string): void => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name)
         if (statSync(path).isDirectory()) {
           walk(path)
-        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !path.endsWith("console-signin-route.ts")) {
+        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
           if (readFileSync(path, "utf8").includes("makeRouteHandlers")) offenders.push(path)
         }
       }
     }
     for (const root of roots) walk(root)
     expect(offenders).toEqual([])
+  })
+})
+
+// The wrapper with the switch ON still refuses a null or a bad body with 400 and sends nothing (audit V6, N9).
+describe("the wrapper with the switch on: null and bad bodies (audit V6 N9)", () => {
+  test("a null input and a null or non-object body are refused with 400, and nothing is sent", async () => {
+    const { deps, sent } = requestDeps()
+    const on = makeRouteHandlers(true)
+    expect((await on.request(deps, null as never)).status).toBe(400)
+    expect((await on.request(deps, { ip: "1.2.3.4", body: null })).status).toBe(400)
+    expect((await on.request(deps, { ip: "1.2.3.4", body: "text" })).status).toBe(400)
+    expect(sent).toEqual([])
+  })
+  test("use with the switch on: a null input and a null body are refused with 400", async () => {
+    const { deps, calls } = linkDeps()
+    const on = makeRouteHandlers(true)
+    expect((await on.use(deps, null as never)).status).toBe(400)
+    expect((await on.use(deps, { ip: "1.2.3.4", body: null })).status).toBe(400)
+    expect(calls).toEqual([])
   })
 })

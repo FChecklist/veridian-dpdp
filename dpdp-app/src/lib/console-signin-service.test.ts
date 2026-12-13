@@ -309,3 +309,46 @@ describe("refusal audit cap (SW-2)", () => {
     expect(store.audit.some((e) => e.kind === "signin_unknown_link")).toBe(true)
   })
 })
+
+// The real service with fake stores (audit V6 B1). The ceiling is a spy here, not a route-level stub: the order and the
+// "sends nothing" rules are the service's own code (requestSignInLink, around its allowSend call).
+describe("the service: per-address limit first, then the service-wide ceiling", () => {
+  test("a refused address limit never asks the ceiling", async () => {
+    const store = memoryStore()
+    const asked: string[] = []
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowSend: async () => { asked.push("ceiling"); return true } }
+    for (let i = 0; i < LINK_REQUEST_LIMIT; i++) expect((await requestSignInLink(d, "a@example.com")).ok).toBe(true)
+    asked.length = 0
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r).toEqual({ ok: false, reason: "rate_limited" })
+    expect(asked).toEqual([])
+  })
+
+  test("a refused ceiling sends nothing and stores no link", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowSend: async () => false }
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r).toEqual({ ok: false, reason: "global_rate_limited" })
+    expect(store.sent).toEqual([])
+    expect(store.links.size).toBe(0)
+  })
+
+  test("the order is: the address check, then the ceiling once, then the send", async () => {
+    const store = memoryStore()
+    const order: string[] = []
+    const d: ServiceDeps = {
+      ...deps(store, () => 1_000_000),
+      allowSend: async () => {
+        order.push("ceiling")
+        return true
+      },
+      send: async (to, token) => {
+        order.push("send")
+        store.sent.push({ to, token })
+      },
+    }
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r.ok).toBe(true)
+    expect(order).toEqual(["ceiling", "send"])
+  })
+})

@@ -1,11 +1,13 @@
 // Sign-in live route dependencies (P07 live wiring). Tests first. Everything is fake: no database, no network.
 // The real wording is NOT approved in code, so the env-level builder returns null; the positive paths are tested through
 // buildRouteDeps with a fake send. The SQL in these tests is checked by the fake client's recorded statements, not a real database.
+import { readFileSync } from "node:fs"
 import { describe, expect, test } from "bun:test"
 import { buildRouteDeps, liveRouteDepsFromEnv, LIVE_DB_ENV, LIVE_HASH_SECRET_ENV, makeAssertRole } from "./console-signin-live"
 import { createSigninStore } from "./console-signin-store"
 import { sqlClientFromPg, type PgLike } from "./console-signin-pg"
 import { hmacSha256Hex } from "./console-signin-crypto"
+import type { SigninStore } from "./console-signin-service"
 
 const SECRET = "a-long-server-secret-for-tests"
 const NOW = 10_000_000
@@ -146,5 +148,85 @@ describe("database role (fail closed without RLS bypass)", () => {
     await deps.claimIp("1.2.3.4", NOW)
     await deps.claimIp("5.6.7.8", NOW)
     expect(seen.filter((s) => s.text.includes("pg_roles")).length).toBe(1)
+  })
+})
+
+// Every store path runs the role check first (audit V6, N1). The fake store records each call; the role check always fails,
+// so a path that reaches the store would be visible as a recorded call.
+describe("the role check runs before every store path (audit V6 N1)", () => {
+  function refusingRoleDeps() {
+    const calls: string[] = []
+    const store = {
+      claimKeySlot: async (key: string) => {
+        calls.push(`claim:${key}`)
+        return { ok: true as const }
+      },
+      claimRequestSlot: async () => {
+        calls.push("request-slot")
+        return true
+      },
+      listFailureTimes: async () => {
+        calls.push("failures")
+        return []
+      },
+      insertLink: async () => {
+        calls.push("insert-link")
+      },
+      findLink: async () => {
+        calls.push("find-link")
+        return null
+      },
+      markUsedIfUnused: async () => {
+        calls.push("mark-used")
+        return null
+      },
+      recordFailure: async () => {
+        calls.push("record-failure")
+      },
+      audit_event: async () => {
+        calls.push("audit")
+      },
+    }
+    const deps = buildRouteDeps({
+      store: store as unknown as SigninStore,
+      now: () => NOW,
+      send: async () => {
+        calls.push("send")
+      },
+      registered,
+      hash: async (s) => s,
+      assertRole: async () => {
+        throw new Error("database role cannot see all rows (BYPASSRLS required)")
+      },
+    })
+    return { deps, calls }
+  }
+
+  test("claimIp, claimSend, claimUnregistered, claimUseAll and claimUse all refuse before any store call", async () => {
+    for (const run of [
+      (d: ReturnType<typeof refusingRoleDeps>["deps"]) => d.claimIp("1.2.3.4", NOW),
+      (d: ReturnType<typeof refusingRoleDeps>["deps"]) => d.claimSend(NOW),
+      (d: ReturnType<typeof refusingRoleDeps>["deps"]) => d.claimUnregistered(NOW),
+      (d: ReturnType<typeof refusingRoleDeps>["deps"]) => d.claimUseAll(NOW),
+      (d: ReturnType<typeof refusingRoleDeps>["deps"]) => d.claimUse("1.2.3.4", NOW),
+    ]) {
+      const { deps, calls } = refusingRoleDeps()
+      await expect(run(deps)).rejects.toThrow("BYPASSRLS")
+      expect(calls).toEqual([])
+    }
+  })
+
+  test("requestLink and useLink refuse before any store call", async () => {
+    const { deps, calls } = refusingRoleDeps()
+    await expect(deps.requestLink("owner@example.com", async () => true)).rejects.toThrow("BYPASSRLS")
+    await expect(deps.useLink("some-token")).rejects.toThrow("BYPASSRLS")
+    expect(calls).toEqual([])
+  })
+
+  test("the refusal-audit cap runs ensureRole first (pinned in the source, since it is reached only through the service)", () => {
+    const src = readFileSync(new URL("./console-signin-live.ts", import.meta.url), "utf8")
+    const line = src.split("\n").find((l) => l.includes("allowRefusalAudit: async"))
+    expect(line).toBeDefined()
+    expect(line).toContain("await ensureRole()")
   })
 })
