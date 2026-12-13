@@ -1,11 +1,11 @@
--- NOT APPLIED. Owner step: apply with owner approval after a backup. This file changes no live database by itself.
--- DRAFT (P07 PR 3). Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses.
+-- APPLIED to verdian-ai (pcrjmlpuqsbocqfwoxod) on 13 Dec 2026 by the coordinator, after a zero-table pre-check (DEC-P07-011). This header is the record of what was applied.
+-- Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses. This was a DRAFT until the application recorded in line 1; that line is the record.
 -- Plain English: the sign-in TOKEN is stored as a hash only; email ADDRESSES are stored as plain text (address_key and exact_address); requests and failures are kept per address for the rate limit and
 -- the lock; audit lines hold a kind, a hashed actor and a time. Nothing here holds a token or a raw address
 -- in an audit line.
--- Nothing in the repository runs this file (a test checks no workflow reads db/console).
+-- No workflow runs this file: the coordinator applied it once by hand (DEC-P07-011). A test checks that no workflow reads db/console.
 -- ROLE REQUIREMENT (owner): row level security is enabled and NOT forced, and no policies are defined. The sign-in
--- store must connect as the table owner or a role with BYPASSRLS (for example the Supabase service role). Any other
+-- store must connect as a role with BYPASSRLS (for example the Supabase service role); the code checks rolbypassrls = true and refuses every other role, table owner included. Any other
 -- role sees zero rows on read and is refused when it tries to write, which would make the lock silently inert.
 -- No browser role may write these tables.
 

@@ -1,6 +1,9 @@
 // Sign-in link mail sender tests (P07 live wiring). The network is a fake fetch; the wording is passed in for tests only.
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
-import { _buildSigninSenderForTest, makeSigninSender } from "./console-signin-mail"
+import { buildSigninSender } from "./console-signin-mail-core"
+import { makeSigninSender } from "./console-signin-mail"
 import { SIGNIN_MAIL_WORDING } from "./console-signin-wording"
 
 const good = {
@@ -26,22 +29,22 @@ describe("refusals before any send", () => {
     expect(() => makeSigninSender(fakeFetch().f, good)).toThrow("wording not approved in code")
   })
   test("the env switch alone is not enough (the approval is a code change)", () => {
-    expect(() => _buildSigninSenderForTest({ ...approvedTestWording, approved: false }, fakeFetch().f, good)).toThrow("wording not approved in code")
-    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_WORDING_APPROVED: undefined })).toThrow("not enabled")
+    expect(() => buildSigninSender({ ...approvedTestWording, approved: false }, fakeFetch().f, good)).toThrow("wording not approved in code")
+    expect(() => buildSigninSender(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_WORDING_APPROVED: undefined })).toThrow("not enabled")
   })
   test("a missing key, sender or base is refused", () => {
-    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_KEY: "" })).toThrow("not configured")
-    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_FROM: undefined })).toThrow("not configured")
+    expect(() => buildSigninSender(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_KEY: "" })).toThrow("not configured")
+    expect(() => buildSigninSender(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_FROM: undefined })).toThrow("not configured")
   })
   test("a link base that is not https is refused", () => {
-    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_LINK_BASE: "http://x" })).toThrow("https")
+    expect(() => buildSigninSender(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_LINK_BASE: "http://x" })).toThrow("https")
   })
 })
 
 describe("sending (approved test wording, fake network)", () => {
   test("the link carries the token in the FRAGMENT, never in the query string", async () => {
     const { f, calls } = fakeFetch()
-    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    const send = buildSigninSender(approvedTestWording, f, good)
     await send("reader@example.com", "tok+/=abc")
     const payload = JSON.parse(String(calls[0].init.body)) as { text: string }
     expect(payload.text).toContain("https://dpdp.example.com/console/signin#token=tok%2B%2F%3Dabc")
@@ -51,7 +54,7 @@ describe("sending (approved test wording, fake network)", () => {
 
   test("the request uses the bearer key, the configured sender and the given subject and body", async () => {
     const { f, calls } = fakeFetch()
-    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    const send = buildSigninSender(approvedTestWording, f, good)
     await send("reader@example.com", "t")
     const init = calls[0].init
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer k-test")
@@ -65,7 +68,7 @@ describe("sending (approved test wording, fake network)", () => {
 
   test("a refused send throws a message with no address and no token", async () => {
     const { f } = fakeFetch(500)
-    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    const send = buildSigninSender(approvedTestWording, f, good)
     let message = ""
     try {
       await send("reader@example.com", "secret-token-value")
@@ -75,5 +78,16 @@ describe("sending (approved test wording, fake network)", () => {
     expect(message).toBe("sign-in mail refused (status 500)")
     expect(message).not.toContain("reader@example.com")
     expect(message).not.toContain("secret-token-value")
+  })
+})
+
+// The test-only builder (buildSigninSender) is reached in production only through the production entry (audit V6 N8). The
+// live module uses makeSigninSender from console-signin-mail.ts, which always passes the code wording.
+describe("buildSigninSender has one production importer (audit V6 N8)", () => {
+  test("in non-test code only console-signin-mail.ts imports console-signin-mail-core", () => {
+    const importers = readdirSync(import.meta.dir)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "console-signin-mail-core.ts")
+      .filter((f) => readFileSync(join(import.meta.dir, f), "utf8").includes("console-signin-mail-core"))
+    expect(importers).toEqual(["console-signin-mail.ts"])
   })
 })

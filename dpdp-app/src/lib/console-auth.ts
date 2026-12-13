@@ -87,8 +87,13 @@ export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
 // Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
-// Keep EVERY failure time since the last lock ended, including failures that arrive while locked.
-// Do NOT prune by age (for example "last 30 minutes"), do NOT keep only the last N failures
+// Keep every failure row: the check reads all of them. The rule that bounds retention: a gap of more than 15 minutes between
+// two consecutive failure rows cuts the chain, so rows before the gap cannot affect a decision after it (a window keeps only
+// failures within 15 minutes, and a lock ends 15 minutes after its trip).
+// Pruning (engineering rule, 13 Dec 2026): rows older than 1 day may be deleted. Deleting them can change a decision only if the
+// failures have had no gap longer than 15 minutes from before the 1-day boundary up to the decision time, i.e. a flood that has
+// lasted more than a day. KNOWN_ISSUES item 3.
+// Do NOT keep only the last N failures
 // (a count cap), and do NOT clear the history after a successful sign-in while locked: each of these
 // can look like a new burst and end a real lock early. Failures that arrive while locked are ignored here, so storing them
 // is harmless.

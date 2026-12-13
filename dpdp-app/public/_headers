@@ -133,6 +133,16 @@
   Referrer-Policy: no-referrer
   Cache-Control: no-store
 
+# /console/* is the P07 console (sign-in page). Private: never indexed, never cached, and no Referrer so the link token cannot leak
+# in a Referer header to any other site. Detach the site-wide Referrer-Policy first, as the rules above do.
+/console/*
+  ! Referrer-Policy
+
+/console/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
 # /proof/ (WO-DPDP-013 v2 §2.1) is built but hidden until the owner switches
 # facts.proof.enabled on in data/veridian-facts.yaml. The block between the
 # two markers is written by scripts/generate-public-facts.mjs -- do not edit

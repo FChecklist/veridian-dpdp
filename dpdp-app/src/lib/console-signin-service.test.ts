@@ -50,6 +50,13 @@ function memoryStore(): MemStore {
       return { ...l }
     },
     async audit_event(e) { audit.push(e) },
+    // Atomic: no await inside, so two calls can never both see room under the limit (one JS turn each).
+    async claimKeySlot(key, atMs, limit, windowMs) {
+      const inWin = (requests.get(key) ?? []).filter((x) => x >= atMs - windowMs)
+      if (inWin.length >= limit) return { ok: false, reason: "rate_limited" }
+      requests.set(key, [...inWin, atMs])
+      return { ok: true }
+    },
   }
 }
 
@@ -269,5 +276,95 @@ describe("audit lines (no tokens, no raw e-mail)", () => {
     expect(text).not.toContain(s.sent[0].token)
     expect(text).not.toContain("secret.person")
     expect(text).not.toContain("example.com")
+  })
+})
+
+// LIMIT: this describe runs against the in-memory store, whose claim has no awaits and no database lock, so it proves the
+// service logic under parallel calls, NOT the SQL lock. The SQL lock is tested with fake SQL in console-signin-store.test.ts and on a real Postgres by the check script.
+describe("concurrency (in-memory store only: the SQL lock is NOT exercised here)", () => {
+  test("30 parallel requests on one key with a limit of 20 give exactly 20 accepted", async () => {
+    const store = memoryStore()
+    const results = await Promise.all(Array.from({ length: 30 }, () => store.claimKeySlot("ip:x", 1000, 20, LINK_REQUEST_WINDOW_MS)))
+    expect(results.filter((r) => r.ok).length).toBe(20)
+  })
+  test("the keys are independent: a full IP key does not block another IP", async () => {
+    const store = memoryStore()
+    for (let i = 0; i < 20; i++) await store.claimKeySlot("ip:a", 1000, 20, LINK_REQUEST_WINDOW_MS)
+    expect((await store.claimKeySlot("ip:a", 1000, 20, LINK_REQUEST_WINDOW_MS)).ok).toBe(false)
+    expect((await store.claimKeySlot("ip:b", 1000, 20, LINK_REQUEST_WINDOW_MS)).ok).toBe(true)
+  })
+})
+
+// SW-2: refusal audit rows are capped by the host. When the cap is used up the refusal still happens, but no row is written.
+describe("refusal audit cap (SW-2)", () => {
+  test("with the cap used up, a refused link is still refused and writes no refusal row", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowRefusalAudit: async () => false }
+    const r = await consumeSignInLink(d, "no-such-token-value-1234567890")
+    expect(r).toEqual({ ok: false, reason: "unknown" })
+    expect(store.audit.some((e) => e.kind === "signin_unknown_link")).toBe(false)
+  })
+  test("with room under the cap, the refusal row is written", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowRefusalAudit: async () => true }
+    await consumeSignInLink(d, "no-such-token-value-1234567890")
+    expect(store.audit.some((e) => e.kind === "signin_unknown_link")).toBe(true)
+  })
+})
+
+// The real service with fake stores (audit V6 B1). The ceiling is a spy here, not a route-level stub: the order and the
+// "sends nothing" rules are the service's own code (requestSignInLink, around its allowSend call).
+describe("the service: per-address limit first, then the service-wide ceiling", () => {
+  test("a refused address limit never asks the ceiling", async () => {
+    const store = memoryStore()
+    const asked: string[] = []
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowSend: async () => { asked.push("ceiling"); return true } }
+    for (let i = 0; i < LINK_REQUEST_LIMIT; i++) expect((await requestSignInLink(d, "a@example.com")).ok).toBe(true)
+    asked.length = 0
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r).toEqual({ ok: false, reason: "rate_limited" })
+    expect(asked).toEqual([])
+  })
+
+  test("a refused ceiling sends nothing and stores no link", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowSend: async () => false }
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r).toEqual({ ok: false, reason: "global_rate_limited" })
+    expect(store.sent).toEqual([])
+    expect(store.links.size).toBe(0)
+  })
+
+  test("the order is: the address check, then the ceiling once, then the send", async () => {
+    const store = memoryStore()
+    const order: string[] = []
+    const d: ServiceDeps = {
+      ...deps(store, () => 1_000_000),
+      allowSend: async () => {
+        order.push("ceiling")
+        return true
+      },
+      send: async (to, token) => {
+        order.push("send")
+        store.sent.push({ to, token })
+      },
+    }
+    const r = await requestSignInLink(d, "a@example.com")
+    expect(r.ok).toBe(true)
+    expect(order).toEqual(["ceiling", "send"])
+  })
+})
+
+// A locked address never asks the service-wide ceiling (audit V7): the lock is checked before the address claim, and the
+// ceiling comes after that, so a locked address cannot use a global slot.
+describe("a locked address never asks the ceiling (audit V7)", () => {
+  test("a locked address is refused before the ceiling is asked, and nothing is sent", async () => {
+    const s = memoryStore()
+    for (const t of [0, 1000, 2000, 3000, 4000]) await s.recordFailure("a@example.com", t)
+    const asked: string[] = []
+    const d: ServiceDeps = { ...deps(s, () => 5000), allowSend: async () => { asked.push("ceiling"); return true } }
+    expect(await requestSignInLink(d, "a@example.com")).toEqual({ ok: false, reason: "locked" })
+    expect(asked).toEqual([])
+    expect(s.sent.length).toBe(0)
   })
 })

@@ -4,8 +4,8 @@
 //  - the rate limit is one transaction: take a per-address lock, count, insert only under the limit;
 //  - single use is one conditional UPDATE that returns the row only to the caller that changed it;
 //  - the token itself is never stored: only its hash.
-// The migration that creates these tables is a DRAFT (db/console/0002_console_signin_tables.sql). It is never
-// applied by any code here. Applying it is an owner step (live database write).
+// The tables it uses are created by db/console/0001 and 0002, APPLIED to verdian-ai on 13 Dec 2026 (DEC-P07-011). The
+// retention prune (db/console/0003) is NOT applied. No code here applies a migration (applying one is an owner step).
 import type { AuditEvent, LinkRecord, SigninStore } from "./console-signin-service"
 
 export type SqlRow = Record<string, unknown>
@@ -28,6 +28,16 @@ export type StoreLimits = {
 }
 
 const num = (v: unknown) => Number(v)
+
+export type ClaimOutcome = { ok: true } | { ok: false; reason: string }
+
+// Counts the rows for one key at or after `since`. Anything but a finite count fails closed (throws).
+async function countSince(q: SqlClient, key: string, since: number): Promise<number> {
+  const rows = await q.query("SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2", [key, since])
+  const n = rows[0] ? num(rows[0].n) : Number.NaN
+  if (!Number.isFinite(n)) throw new Error("unexpected count result")
+  return n
+}
 
 export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninStore {
   // Refuse unsafe settings at creation: a zero limit or a short history would silently switch the limits off.
@@ -58,8 +68,9 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
     },
 
     async listFailureTimes(key: string): Promise<number[]> {
-      // NO age cutoff: the lock note (console-auth.ts) forbids pruning by age. The full history for the address is
-      // returned. Pruning needs an owner decision (docs/KNOWN_ISSUES.md item 3).
+      // No age cutoff in this read: the lock reads every retained row. Rows older than 1 day are to be deleted by the prune (once applied
+      // and scheduled); KNOWN_ISSUES item 3 says when that can change a decision.
+      // prune (db/console/0003, scheduled by the owner). See docs/KNOWN_ISSUES.md item 3.
       const rows = await db.query(
         "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 ORDER BY at_ms",
         [key],
@@ -97,6 +108,23 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
         notBeforeMs === undefined ? [tokenHash] : [tokenHash, notBeforeMs],
       )
       return rows[0] ? toLink(rows[0]) : null
+    },
+
+    async claimKeySlot(key: string, atMs: number, limit: number, windowMs: number): Promise<ClaimOutcome> {
+      // ONE key, ONE transaction: lock the key, drop this key's rows that are older than the window (the rows only
+      // count inside the window, so this is safe), count, and insert only when there is room. A failed count throws.
+      return db.tx(async (q) => {
+        await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
+        await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [key])
+        // In-path delete (F-note, audit T): this key's rows older than the window are removed inside the same locked
+        // transaction. The window is 15 minutes, so the rows removed here can no longer count for any decision. The daily
+        // prune (db/console/0003) removes everything older than 1 day for keys that stop being used.
+        await q.query("DELETE FROM console_signin_requests WHERE address_key = $1 AND at_ms < $2", [key, atMs - windowMs])
+        const n = await countSince(q, key, atMs - windowMs)
+        if (n >= limit) return { ok: false, reason: "rate_limited" }
+        await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, atMs])
+        return { ok: true }
+      })
     },
 
     async audit_event(e: AuditEvent): Promise<void> {

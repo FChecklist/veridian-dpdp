@@ -4,13 +4,14 @@
 //   and do not read the request body or touch any database or mail code.
 // - While it is ON but the live wiring is not configured, they answer 503 with the neutral message (fail closed).
 // - The live wiring (database client, mail sender, registered list) is a LATER, owner-approved change. It is
-//   deliberately NOT here: it needs the migration applied first, which is an owner step.
-import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, type RouteDeps } from "../../../src/lib/console-signin-route"
+//   deliberately NOT here. Database state: 0001 and 0002 applied 13 Dec 2026 (DEC-P07-011); 0003 (prune) not applied.
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, switchIsOn, type RouteDeps } from "../../../src/lib/console-signin-route"
+import { isJsonContentType } from "../../../src/lib/console-signin-request-guard"
 
 export type WiringEnv = Record<string, unknown>
 
 // Typed as boolean on purpose: the shipped value is false, and a literal type would make the checks below look unreachable to the compiler.
-export const signinFlagOn: boolean = CONSOLE_SIGNIN_ROUTE_ENABLED
+export const signinFlagOn: boolean = switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED) // the Functions gate on the same switch function the routes use (V4)
 
 export function notFound(): Response {
   return new Response(null, { status: 404, headers: { "cache-control": "no-store" } })
@@ -31,11 +32,58 @@ export function liveDeps(env: WiringEnv): RouteDeps | null {
   return null
 }
 
-// Reads a JSON body without throwing; a bad body becomes null, which the route refuses with 400.
+// The largest body the sign-in routes read. A sign-in request is one short address; anything bigger is not read.
+export const MAX_BODY_BYTES = 2048
+
+// Reads a JSON body without throwing; a bad or oversized body becomes null, which the route refuses with 400.
 export async function readJson(request: Request): Promise<unknown> {
   try {
-    return await request.json()
+    // Refuse by the declared size first, so a large body is never read at all.
+    const declared = Number(request.headers.get("content-length") ?? "0")
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null
+    // The declared size can be missing or wrong, so the REAL bytes are counted while reading. The stream is cut off the
+    // moment it passes the cap, so an oversized body is never held in memory.
+    if (!request.body) return null
+    const reader = request.body.getReader()
+    const parts: Uint8Array[] = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      parts.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let at = 0
+    for (const p of parts) {
+      bytes.set(p, at)
+      at += p.byteLength
+    }
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
   } catch {
     return null
   }
+}
+
+// Answered before the body is read when the request is not JSON (SW-3). A cross-site form cannot send application/json
+// without a preflight, so this refuses the form-post route to a mail.
+export function unsupportedMediaType(): Response {
+  return new Response(JSON.stringify({ message: SAFE_DEFAULT_MESSAGE }), {
+    status: 415,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  })
+}
+
+// The gate both sign-in Functions run BEFORE reading any body, in this fixed order (audit W): flag off = 404 (nothing is read);
+// no live wiring = 503; a body that is not application/json = 415. Returns null when the request may go on to read the body.
+// Kept as one pure function so the order is tested without a Pages runtime.
+export function preBodyGate(flagOn: boolean, deps: unknown | null, contentType: string | null): Response | null {
+  if (!flagOn) return notFound()
+  if (deps === null) return unconfigured()
+  if (!isJsonContentType(contentType)) return unsupportedMediaType()
+  return null
 }

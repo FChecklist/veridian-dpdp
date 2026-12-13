@@ -49,6 +49,8 @@ export type AuditEvent = { kind: string; actor: string; at: number }
 
 export interface SigninStore {
   listFailureTimes(key: string): Promise<number[]>
+  /** ATOMIC per-key claim: counts the key's requests in the window and records one only when there is room. */
+  claimKeySlot(key: string, atMs: number, limit: number, windowMs: number): Promise<{ ok: true } | { ok: false; reason: string }>
   recordFailure(key: string, at: number): Promise<void>
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
@@ -68,19 +70,29 @@ export interface SigninStore {
 export interface ServiceDeps {
   store: SigninStore
   now: () => number
-  /** One-way hash (SHA-256 in production). Used for stored token hashes and for audit actors. */
-  hash: (s: string) => string
+  /** One-way KEYED hash (HMAC-SHA-256 under the server secret in production; a plain hash is never used). Used for stored token hashes and for audit actors. */
+  hash: (s: string) => string | Promise<string>
   /** A fresh, unguessable token (CSPRNG in production). */
   newToken: () => string
   newId: () => string
   /** Sends the link to the exact address. The token goes only into this call, never to a log. */
   send: (to: string, token: string) => Promise<void>
+  /**
+   * The service-wide send ceiling, asked AFTER this address's own limit has passed and BEFORE anything is stored or sent.
+   * A refusal sends nothing. Optional: absent in the in-memory tests.
+   */
+  allowSend?: () => Promise<boolean>
+  /**
+   * Refusal audit rows, capped per day by the host. When the cap is reached the row is NOT written (the refusal itself still
+   * happens). Success and send rows are never capped: they are bounded by the number of links.
+   */
+  allowRefusalAudit?: () => Promise<boolean>
 }
 
 export type RequestResult = { ok: true } | { ok: false; reason: string }
 export type ConsumeResult = { ok: true; address: string } | { ok: false; reason: string }
 
-const actorOf = (d: ServiceDeps, key: string) => d.hash(key)
+const actorOf = async (d: ServiceDeps, key: string): Promise<string> => d.hash(key)
 
 /** Asks for a sign-in link. Refuses if the address is locked or over the request limit. */
 export async function requestSignInLink(d: ServiceDeps, address: unknown): Promise<RequestResult> {
@@ -90,20 +102,26 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
   const now = d.now()
   const exact = normaliseAddress(address)
   const key = rateLimitKey(address)
-  const actor = actorOf(d, key)
+  const actor = await actorOf(d, key)
 
   // Known minor (docs/KNOWN_ISSUES.md): the failure lock is read here, and the request slot is claimed a
   // moment later, as two steps. Two requests can both pass the lock in the same instant. The rate limit
   // still bounds them, and the lock only grows from failed USES, so this does not undo a lock.
   const lock = checkSignInFailures(await d.store.listFailureTimes(key), now)
   if (!lock.ok) {
-    await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
+    await auditRefusal(d, { kind: "signin_link_refused", actor, at: now })
     return { ok: false, reason: lock.reason }
   }
   const slot = await d.store.claimRequestSlot(key, now)
   if (!slot) {
-    await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
+    await auditRefusal(d, { kind: "signin_link_refused", actor, at: now })
     return { ok: false, reason: "rate_limited" }
+  }
+  // The service-wide ceiling is asked only now, after this address's own limit has passed, so a refused address never
+  // uses a global slot. A refusal here sends nothing (the caller answers neutrally).
+  if (d.allowSend && !(await d.allowSend())) {
+    await auditRefusal(d, { kind: "signin_link_refused", actor, at: now })
+    return { ok: false, reason: "global_rate_limited" }
   }
 
   const token = d.newToken()
@@ -111,7 +129,7 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
     id: d.newId(),
     addressKey: key,
     exactAddress: exact,
-    tokenHash: d.hash(token),
+    tokenHash: await d.hash(token),
     issuedAt: now,
     used: false,
   })
@@ -127,32 +145,41 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
   return { ok: true }
 }
 
+/**
+ * Writes a refusal audit row unless the host's daily cap is used up. Plain English: a flood of bad links must not fill the
+ * audit table without limit (SW-2). The refusal itself is never skipped; only its audit row can be.
+ */
+async function auditRefusal(d: ServiceDeps, e: AuditEvent): Promise<void> {
+  if (d.allowRefusalAudit && !(await d.allowRefusalAudit())) return
+  await d.store.audit_event(e)
+}
+
 /** Uses a sign-in link. Every refusal of a known link counts as a failure for that address. */
 export async function consumeSignInLink(d: ServiceDeps, token: unknown): Promise<ConsumeResult> {
   const now = d.now()
   if (typeof token !== "string" || token.length === 0 || token.length > 512) {
-    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
+    await auditRefusal(d, { kind: "signin_unknown_link", actor: await d.hash("unknown-link"), at: now })
     return { ok: false, reason: "unknown" }
   }
-  const tokenHash = d.hash(token)
+  const tokenHash = await d.hash(token)
   const link = await d.store.findLink(tokenHash)
   if (!link) {
     // Unknown tokens are audited with a hashed constant actor (never the token, never "none").
-    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
+    await auditRefusal(d, { kind: "signin_unknown_link", actor: await d.hash("unknown-link"), at: now })
     return { ok: false, reason: "unknown" }
   }
-  const actor = actorOf(d, link.addressKey)
+  const actor = await actorOf(d, link.addressKey)
 
   const lock = checkSignInFailures(await d.store.listFailureTimes(link.addressKey), now)
   if (!lock.ok) {
-    await d.store.audit_event({ kind: "signin_refused", actor, at: now })
+    await auditRefusal(d, { kind: "signin_refused", actor, at: now })
     return { ok: false, reason: lock.reason }
   }
 
   const use = checkLinkUse({ issuedAt: link.issuedAt, used: link.used }, now)
   if (!use.ok) {
     await d.store.recordFailure(link.addressKey, now)
-    await d.store.audit_event({ kind: "signin_refused", actor, at: now })
+    await auditRefusal(d, { kind: "signin_refused", actor, at: now })
     return use
   }
 
@@ -161,7 +188,7 @@ export async function consumeSignInLink(d: ServiceDeps, token: unknown): Promise
   if (!claimed) {
     // Another caller used this link first (or it was used between the read and the claim).
     await d.store.recordFailure(link.addressKey, now)
-    await d.store.audit_event({ kind: "signin_refused", actor, at: now })
+    await auditRefusal(d, { kind: "signin_refused", actor, at: now })
     return { ok: false, reason: "already_used" }
   }
   await d.store.audit_event({ kind: "signin_ok", actor, at: now })

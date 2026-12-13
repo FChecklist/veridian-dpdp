@@ -36,10 +36,10 @@ describe("request a link: what the screen says", () => {
 })
 
 describe("use a link: what the screen says", () => {
-  test("a good link signs the person in", () => {
+  test("a valid link is accepted (no session is created in this release, so the screen does not say signed in)", () => {
     const v = signInUseView({ ok: true, address: "owner@example.com" })
     expect(v.tone).toBe("info")
-    expect(v.signedIn).toBe(true)
+    expect(v.accepted).toBe(true)
     expect(v.message).not.toContain("owner@example.com")
   })
   test("used, expired and unknown links all say ask for a new one (same message)", () => {
@@ -49,20 +49,20 @@ describe("use a link: what the screen says", () => {
     expect(used.message).toBe(expired.message)
     expect(expired.message).toBe(unknown.message)
     expect(used.message).toContain("Ask for a new one")
-    expect(used.signedIn).toBe(false)
+    expect(used.accepted).toBe(false)
   })
   test("a locked address on use gives the SAME message as used, expired and unknown (no account-state leak)", () => {
     expect(signInUseView({ ok: false, reason: "locked" }).message).toBe(signInUseView({ ok: false, reason: "unknown" }).message)
-    expect(signInUseView({ ok: false, reason: "locked" }).signedIn).toBe(false)
+    expect(signInUseView({ ok: false, reason: "locked" }).accepted).toBe(false)
   })
   test("the exact wording is pinned: the use message and the success message", () => {
     expect(signInUseView({ ok: false, reason: "expired" }).message).toBe("This link cannot be used. Ask for a new one.")
-    expect(signInUseView({ ok: true, address: "a@example.com" }).message).toBe("You are signed in.")
+    expect(signInUseView({ ok: true, address: "a@example.com" }).message).toBe("This link is valid. Console sign-in is not switched on yet.")
     expect(signInRequestView({ ok: true }).message).toBe("Please check your e-mail. The sign-in link works once and lasts 15 minutes.")
   })
   test("a malformed result never shows signed in", () => {
-    expect(signInUseView({ ok: "false" } as never).signedIn).toBe(false)
-    expect(signInUseView(null as never).signedIn).toBe(false)
+    expect(signInUseView({ ok: "false" } as never).accepted).toBe(false)
+    expect(signInUseView(null as never).accepted).toBe(false)
   })
   test("no message names a lock, an account or a registration", () => {
     const messages = [
@@ -86,11 +86,11 @@ describe("use screen: every rate-limit reason gives the same message (audit A)",
     const one = signInUseView({ ok: false, reason: "expired" }).message
     for (const reason of ["ip_rate_limited", "global_rate_limited", "rate_limited", "bad_time", "something_new"]) {
       expect(signInUseView({ ok: false, reason }).message).toBe(one)
-      expect(signInUseView({ ok: false, reason }).signedIn).toBe(false)
+      expect(signInUseView({ ok: false, reason }).accepted).toBe(false)
     }
   })
   test("a success with no usable address is never shown as signed in", () => {
-    expect(signInUseView({ ok: true, address: "" }).signedIn).toBe(false)
-    expect(signInUseView({ ok: true } as never).signedIn).toBe(false)
+    expect(signInUseView({ ok: true, address: "" }).accepted).toBe(false)
+    expect(signInUseView({ ok: true } as never).accepted).toBe(false)
   })
 })

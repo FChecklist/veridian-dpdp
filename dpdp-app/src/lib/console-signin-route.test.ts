@@ -1,270 +1,546 @@
-// Console sign-in ROUTE handler (P07 PR 2). Tests first.
-// Pure: a request object in, { status, body } out. Flag OFF by default: the handler answers 404 and does nothing.
-// The Pages Functions under functions/api/console/signin mount it, and it answers 404 while the flag is off. Responses never contain a token, a raw address, or a reason string.
+// Sign-in route tests (P07 live wiring). Project: P07 (DPDP). Tests first; fake dependencies only.
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
-import {
-  CONSOLE_SIGNIN_ROUTE_ENABLED,
-  handleSignInRequest,
-  handleSignInUse,
-  type RouteDeps,
-} from "./console-signin-route"
-import { IP_REQUEST_LIMIT } from "./console-guards"
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse, makeRouteHandlers, switchIsOn } from "./console-signin-route"
+import { consumeLinkCore, NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
 
-function fakeDeps(over: Partial<RouteDeps> = {}): RouteDeps & { sent: string[] } {
+const NOW = 10_000_000
+const LINK_VALID = "This link is valid. Console sign-in is not switched on yet."
+const LINK_NOT_USABLE = "This link cannot be used. Ask for a new one."
+const TOO_MANY = "Too many requests. Please try again later."
+
+type Outcome = { ok: true } | { ok: false; reason: string }
+
+function requestDeps(over: Partial<RequestDeps> = {}) {
   const sent: string[] = []
-  const ipTimes = new Map<string, number[]>()
-  const allTimes: number[] = []
-  return {
-    sent,
-    enabled: true,
-    now: () => 1000,
+  const claimed: string[] = []
+  const deps: RequestDeps = {
+    now: () => NOW,
     registered: new Set(["owner@example.com"]),
-    ipRequestTimes: async (ip: string) => [...(ipTimes.get(ip) ?? [])],
-    allRequestTimes: async () => [...allTimes],
-    recordRequest: async (ip: string, at: number) => {
-      ipTimes.set(ip, [...(ipTimes.get(ip) ?? []), at])
-      allTimes.push(at)
+    claimIp: async (ip) => {
+      claimed.push(`ip:${ip}`)
+      return { ok: true }
     },
-    requestLink: async (address: string) => {
+    claimSend: async () => {
+      claimed.push("send")
+      return { ok: true }
+    },
+    claimUnregistered: async () => {
+      claimed.push("unreg")
+      return { ok: true }
+    },
+    // Like the service: the per-address check runs first, then the global ceiling is asked, then the send.
+    requestLink: async (address, allowSend) => {
+      claimed.push("address")
+      if (!(await allowSend())) return { ok: false, reason: "global_rate_limited" }
       sent.push(address)
       return { ok: true }
     },
-    useLink: async (token: string) => (token === "good" ? { ok: true, address: "owner@example.com" } : { ok: false, reason: "unknown" }),
     ...over,
-  } as never
+  }
+  return { deps, sent, claimed }
 }
 
-describe("audit A fixes on 404a531", () => {
-  test("a registered address whose send is refused gets the SAME neutral body as an unregistered one", async () => {
-    const locked = fakeDeps({ requestLink: async () => ({ ok: false, reason: "locked" }) })
-    const unreg = fakeDeps()
-    const a = await handleSignInRequest(locked, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    const b = await handleSignInRequest(unreg, { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
-    expect(a.status).toBe(b.status)
-    expect(JSON.stringify(a.body)).toBe(JSON.stringify(b.body))
-  })
-  test("a send that throws gets the neutral 200, never a 500, and is the same as unregistered", async () => {
-    const boom = fakeDeps({ requestLink: async () => { throw new Error("mail down") } })
-    const a = await handleSignInRequest(boom, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    const b = await handleSignInRequest(fakeDeps(), { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
-    expect(a.status).toBe(200)
-    expect(JSON.stringify(a.body)).toBe(JSON.stringify(b.body))
-  })
-  test("a store failure before the recipient check gets 503 for every address (no oracle)", async () => {
-    const d = fakeDeps({ ipRequestTimes: async () => { throw new Error("db down") } })
-    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(503)
-    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })).status).toBe(503)
-  })
-  test("with no enabled value passed, the shipped constant (OFF) decides", async () => {
-    const d = fakeDeps({ enabled: undefined as never })
-    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
-    expect(d.sent.length).toBe(0)
-  })
-  test("a null input is refused with 400, never thrown", async () => {
-    expect((await handleSignInRequest(fakeDeps(), null as never)).status).toBe(400)
-    expect((await handleSignInUse(fakeDeps(), null as never)).status).toBe(400)
-  })
-})
-
-describe("audit A round 2 on 8ad0204", () => {
-  test("an unregistered probe is recorded against the limits too (counts before the recipient check)", async () => {
-    const recorded: string[] = []
-    const d = fakeDeps({ recordRequest: async () => { recorded.push("x") } })
-    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
-    expect(recorded.length).toBe(1)
-  })
-  test("a request is recorded before any send is started", async () => {
-    const order: string[] = []
-    const d = fakeDeps({
-      recordRequest: async () => { order.push("record") },
-      requestLink: async () => { order.push("send"); return { ok: true } },
-    })
-    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(order[0]).toBe("record")
-  })
-  test("the 503 body is the constant and carries no error text", async () => {
-    const d = fakeDeps({ ipRequestTimes: async () => { throw new Error("secret db detail") } })
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(JSON.stringify(r)).not.toContain("secret db detail")
-    expect(r.body.message).toBe("We could not send a link right now. Please try again later.")
-  })
-  test("a use whose lookup rejects gets a 400 neutral message, never a throw", async () => {
-    const d = fakeDeps({ useLink: async () => { throw new Error("db down") } })
-    const r = await handleSignInUse(d, { body: { token: "good" } })
-    expect(r.status).toBe(400)
-    expect(r.body.message).toBe("This link cannot be used. Ask for a new one.")
-  })
-  test("a use whose lookup returns nothing gets a 400 neutral message", async () => {
-    const d = fakeDeps({ useLink: async () => undefined as never })
-    const r = await handleSignInUse(d, { body: { token: "good" } })
-    expect(r.status).toBe(400)
-  })
-  test("the success body carries the message only, never the address", async () => {
-    const r = await handleSignInUse(fakeDeps(), { body: { token: "good" } })
-    expect(Object.keys(r.body)).toEqual(["message"])
-    expect(JSON.stringify(r)).not.toContain("owner@example.com")
-  })
-  test("only a boolean true enables the route (a truthy string does not)", async () => {
-    const d = fakeDeps({ enabled: "false" as never })
-    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
-  })
-  test("a registered send does not hold the response (the answer does not wait for mail)", async () => {
-    const d = fakeDeps({ requestLink: () => new Promise(() => {}) as never, background: () => {} })
-    const r = await Promise.race([
-      handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } }),
-      new Promise((resolve) => setTimeout(() => resolve("timeout"), 200)),
-    ])
-    expect((r as { status?: number }).status).toBe(200)
-  })
-})
-
-describe("send failures and background hand-off (mounting PR: must-fix a and b)", () => {
-  // Plain English: the route must never lose a send silently, and must never leak an address into its log.
-  function captureErrors(): { logs: string[]; restore: () => void } {
-    const logs: string[] = []
-    const orig = console.error
-    console.error = (...a: unknown[]) => { logs.push(a.map(String).join(" ")) }
-    return { logs, restore: () => { console.error = orig } }
+function linkDeps(over: Partial<UseDeps> = {}) {
+  const calls: string[] = []
+  const deps: UseDeps = {
+    now: () => NOW,
+    claimUse: async (): Promise<Outcome> => ({ ok: true }),
+    claimUseAll: async (): Promise<Outcome> => ({ ok: true }),
+    useLink: async (token) => {
+      calls.push(token)
+      return { ok: false, reason: "unknown" }
+    },
+    ...over,
   }
-  test("a rejected send call (any error before a send is confirmed) is logged with constant text, without the address, and the answer stays a neutral 200", async () => {
-    const cap = captureErrors()
-    try {
-      const d = fakeDeps({ requestLink: async () => { throw new Error("mail down for owner@example.com") } })
-      const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-      expect(r.status).toBe(200)
-      expect(cap.logs.length).toBe(1)
-      // A rejected send call means an error was raised before a send was confirmed. It gets the errored text, never the send-failed text (which is only for a refused send).
-      expect(cap.logs[0]).toContain("errored")
-      expect(cap.logs[0]).not.toContain("send failed")
-      expect(cap.logs.join("\n")).not.toContain("owner@example.com")
-    } finally { cap.restore() }
-  })
-  test("a send the service reports as send_failed is logged once", async () => {
-    const cap = captureErrors()
-    try {
-      const d = fakeDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
-      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-      expect(cap.logs.length).toBe(1)
-    } finally { cap.restore() }
-  })
-  test("a store or database error before the send logs its own text, never the send-failed text", async () => {
-    const cap = captureErrors()
-    try {
-      const d = fakeDeps({ requestLink: async () => { throw new Error("db down during rate-limit step") } })
-      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-      expect(cap.logs.length).toBe(1)
-      expect(cap.logs[0]).not.toContain("send failed")
-      expect(cap.logs[0]).toContain("errored")
-    } finally { cap.restore() }
-  })
-  test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
-    const cap = captureErrors()
-    try {
-      const d = fakeDeps({ requestLink: async () => ({ ok: false, reason: "locked" }) })
-      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-      expect(cap.logs.length).toBe(0)
-    } finally { cap.restore() }
-  })
-  test("with background passed, the send is handed over and still runs after the answer", async () => {
-    const handed: Promise<unknown>[] = []
-    let done = false
-    const d = fakeDeps({
-      background: (t: Promise<unknown>) => { handed.push(t) },
-      requestLink: async () => { await new Promise((r) => setTimeout(r, 20)); done = true; return { ok: true } },
-    })
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(r.status).toBe(200)
-    expect(done).toBe(false)
-    expect(handed.length).toBe(1)
-    await handed[0]
-    expect(done).toBe(true)
-  })
-  test("with background passed, a rejected send resolves the handed task (no unhandled rejection)", async () => {
-    const cap = captureErrors()
-    try {
-      const handed: Promise<unknown>[] = []
-      const d = fakeDeps({
-        background: (t: Promise<unknown>) => { handed.push(t) },
-        requestLink: async () => { throw new Error("boom") },
-      })
-      await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-      await expect(handed[0]).resolves.toBeUndefined()
-    } finally { cap.restore() }
-  })
-  test("with no background passed, the send is awaited, so no send can be dropped", async () => {
-    let done = false
-    const d = fakeDeps({ requestLink: async () => { await new Promise((r) => setTimeout(r, 20)); done = true; return { ok: true } } })
-    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(done).toBe(true)
-  })
-})
+  return { deps, calls }
+}
 
-describe("route flag", () => {
-  test("the route flag defaults OFF in the shipped code", () => {
+describe("the switch", () => {
+  test("the shipped switch is off", () => {
     expect(CONSOLE_SIGNIN_ROUTE_ENABLED).toBe(false)
   })
-  test("while off, both routes answer 404 and do nothing", async () => {
-    const d = fakeDeps({ enabled: false })
-    expect((await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
-    expect((await handleSignInUse(d, { body: { token: "good" } })).status).toBe(404)
-    expect(d.sent.length).toBe(0)
+  test("with the switch off, request answers 404 and sends nothing", async () => {
+    const { deps, sent, claimed } = requestDeps()
+    const r = await handleSignInRequest(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(404)
+    expect(sent).toEqual([])
+    expect(claimed).toEqual([])
+  })
+  test("with the switch off, use answers 404 and reads nothing", async () => {
+    const { deps, calls } = linkDeps()
+    const r = await handleSignInUse(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(404)
+    expect(calls).toEqual([])
   })
 })
 
-describe("request route", () => {
-  test("a bad body is refused with 400 and nothing is sent", async () => {
-    const d = fakeDeps()
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: 42 } })
+describe("request rules", () => {
+  test("a malformed address is refused before any counting", async () => {
+    const { deps, claimed } = requestDeps()
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "not-an-address" } })
     expect(r.status).toBe(400)
-    expect(d.sent.length).toBe(0)
+    expect(claimed).toEqual([])
   })
-  test("a registered and an unregistered address get the SAME body (no registration oracle)", async () => {
-    const d = fakeDeps()
-    const reg = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    const unreg = await handleSignInRequest(d, { ip: "5.6.7.8", body: { address: "stranger@example.com" } })
-    expect(reg.status).toBe(200)
-    expect(unreg.status).toBe(200)
-    expect(JSON.stringify(reg.body)).toBe(JSON.stringify(unreg.body))
-    expect(reg.body.message).toContain("If this address can sign in")
+  test("a missing or placeholder network address is refused (no shared bucket)", async () => {
+    for (const ip of ["", "unknown", "   "]) {
+      const { deps, sent } = requestDeps()
+      const r = await requestCore(deps, { ip, body: { address: "owner@example.com" } })
+      expect(r.status).toBe(503)
+      expect(r.body.message).toBe(SAFE_DEFAULT_MESSAGE)
+      expect(sent).toEqual([])
+    }
   })
-  test("an unregistered address is never sent a link", async () => {
-    const d = fakeDeps()
-    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
-    expect(d.sent.length).toBe(0)
+  test("a store error on the network claim is 503 and sends nothing", async () => {
+    const { deps, sent } = requestDeps({
+      claimIp: async () => {
+        throw new Error("db down")
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(503)
+    expect(sent).toEqual([])
   })
-  test("a registered address is sent the link", async () => {
-    const d = fakeDeps()
-    await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(d.sent).toEqual(["owner@example.com"])
+  test("a store error on the network claim gives the SAME 503 body and sends nothing, for a registered and an unregistered address", async () => {
+    const { deps, sent } = requestDeps({
+      claimIp: async () => {
+        throw new Error("db down")
+      },
+    })
+    const owner = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const stranger = await requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(owner).toEqual({ status: 503, body: { message: SAFE_DEFAULT_MESSAGE } })
+    expect(stranger).toEqual(owner)
+    expect(sent).toEqual([])
   })
-  test("one network address above its limit gets 429 and no link", async () => {
-    const d = fakeDeps({ ipRequestTimes: async () => Array.from({ length: IP_REQUEST_LIMIT }, () => 1000) })
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(r.status).toBe(429)
-    expect(d.sent.length).toBe(0)
+  test("a refused network claim is 429 for every address, registered or not", async () => {
+    const refuse = requestDeps({ claimIp: async () => ({ ok: false, reason: "ip_rate_limited" }) })
+    const a = await requestCore(refuse.deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const b = await requestCore(refuse.deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(a.status).toBe(429)
+    expect(a).toEqual(b)
+    expect(a.body.message).toBe(TOO_MANY)
+    expect(refuse.sent).toEqual([])
   })
-  test("responses never carry an address, a token or a reason string", async () => {
-    const d = fakeDeps()
-    const r = await handleSignInRequest(d, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    const text = JSON.stringify(r)
-    expect(text).not.toContain("owner@example.com")
-    expect(text).not.toContain("rate_limited")
-    expect(text).not.toContain("locked")
+  test("an unregistered address gets the neutral answer, is not counted against the send ceiling, and is not mailed", async () => {
+    const { deps, sent, claimed } = requestDeps()
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
+    expect(sent).toEqual([])
+    expect(claimed).toEqual(["ip:1.2.3.4", "unreg"])
+  })
+  test("a registered address is counted against the ceiling and mailed once, with the same neutral answer", async () => {
+    const { deps, sent, claimed } = requestDeps()
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "Owner@Example.com" } })
+    expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
+    expect(sent).toEqual(["Owner@Example.com"])
+    expect(claimed).toEqual(["ip:1.2.3.4", "address", "send"])
+  })
+  test("a refused send ceiling gives the SAME neutral answer and sends nothing (no oracle)", async () => {
+    const { deps, sent } = requestDeps({ claimSend: async () => ({ ok: false, reason: "global_rate_limited" }) })
+    const registeredAnswer = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const unknownAnswer = await requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(registeredAnswer).toEqual(unknownAnswer)
+    expect(sent).toEqual([])
+  })
+  test("a store error on the ceiling is the same neutral answer and sends nothing", async () => {
+    const { deps, sent } = requestDeps({
+      claimSend: async () => {
+        throw new Error("db down")
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
+    expect(sent).toEqual([])
+  })
+  test("a failed send does not change the answer", async () => {
+    const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
   })
 })
 
-describe("use route", () => {
-  test("a good token signs in and returns 200 with the signed-in message", async () => {
-    const r = await handleSignInUse(fakeDeps(), { body: { token: "good" } })
-    expect(r.status).toBe(200)
-    expect(r.body.message).toBe("You are signed in.")
+describe("use rules", () => {
+  test("a missing or placeholder network address is refused", async () => {
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, { ip: "unknown", body: { token: "t" } })
+    expect(r.status).toBe(503)
+    expect(calls).toEqual([])
   })
-  test("a bad or missing token gets the one generic message, never the address", async () => {
-    const d = fakeDeps()
-    const bad = await handleSignInUse(d, { body: { token: "nope" } })
-    expect(bad.status).toBe(400)
-    expect(bad.body.message).toBe("This link cannot be used. Ask for a new one.")
-    expect((await handleSignInUse(d, { body: {} })).status).toBe(400)
-    expect(JSON.stringify(bad)).not.toContain("owner@example.com")
+  test("a refused use claim is 429 and the link is not looked up", async () => {
+    const { deps, calls } = linkDeps({ claimUse: async () => ({ ok: false, reason: "ip_rate_limited" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(429)
+    expect(calls).toEqual([])
+  })
+  test("a refused service-wide use ceiling is 429 and the link is not looked up", async () => {
+    const { deps, calls } = linkDeps({ claimUseAll: async () => ({ ok: false, reason: "global_rate_limited" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(429)
+    expect(calls).toEqual([])
+  })
+  test("the use limit is a fixed number of uses per network address", () => {
+    expect(USE_IP_LIMIT).toBe(60)
+  })
+  test("a missing token is 400", async () => {
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: {} })
+    expect(r.status).toBe(400)
+    expect(calls).toEqual([])
+  })
+  test("a valid link is accepted with the honest message: no session is claimed, and the address is not echoed", async () => {
+    const { deps } = linkDeps({ useLink: async () => ({ ok: true, address: "owner@example.com" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(200)
+    expect(r.body.message).toBe(LINK_VALID)
+    expect(Object.keys(r.body)).toEqual(["message"]) // the success body carries the message only (main test, restored)
+    expect(JSON.stringify(r.body)).not.toContain("owner@example.com")
+    expect(r.body.message).not.toContain("signed in")
+  })
+  test("an unusable link is 400 with one message for every reason", async () => {
+    for (const reason of ["used", "expired", "unknown", "locked"]) {
+      const { deps } = linkDeps({ useLink: async () => ({ ok: false, reason }) })
+      const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+      expect(r).toEqual({ status: 400, body: { message: LINK_NOT_USABLE } })
+    }
+  })
+  test("a failed lookup is the same neutral 400", async () => {
+    const { deps } = linkDeps({
+      useLink: async () => {
+        throw new Error("db down")
+      },
+    })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(400)
+    expect(r.body.message).toBe(LINK_NOT_USABLE)
+  })
+})
+
+// Restored checks (audit V, N3): constant logging for a failed send, the awaited path without a background hook, and no
+// address, token or reason in any response.
+describe("route checks restored after audit V", () => {
+  test("a failed send is logged as one constant line with no address and no token", async () => {
+    const logged: string[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "))
+    }
+    try {
+      const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
+      await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    } finally {
+      console.error = original
+    }
+    expect(logged.length).toBe(1)
+    expect(logged[0]).toContain("sign-in link send failed")
+    expect(logged.join(" ")).not.toContain("owner@example.com")
+  })
+
+  test("without a background hook the send is awaited before the answer comes back", async () => {
+    let sent = false
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        sent = true
+        return { ok: true }
+      },
+    })
+    await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(sent).toBe(true)
+  })
+
+  test("no response carries an address, a token or an internal reason", async () => {
+    const forbidden = ["owner@example.com", "token", "send_failed", "rate_limited", "global_rate_limited", "ip_rate_limited", "locked"]
+    const scenarios: Array<Partial<RequestDeps>> = [
+      {},
+      { claimIp: async () => ({ ok: false, reason: "ip_rate_limited" }) },
+      { claimSend: async () => ({ ok: false, reason: "global_rate_limited" }) },
+      { requestLink: async () => ({ ok: false, reason: "send_failed" }) },
+      { requestLink: async () => ({ ok: false, reason: "rate_limited" }) },
+    ]
+    for (const over of scenarios) {
+      for (const address of ["owner@example.com", "stranger@example.com", "not-an-address"]) {
+        const { deps } = requestDeps(over)
+        const r = await requestCore(deps, { ip: "1.2.3.4", body: { address } })
+        const text = JSON.stringify(r.body)
+        for (const word of forbidden) expect(text).not.toContain(word)
+      }
+    }
+  })
+})
+
+// Main's tests that had no equivalent at head (audit V3, item 1). Each one is restored here under the same behaviour.
+describe("main route tests restored (audit V3)", () => {
+  // Captures console.error for one call, so the logging rules can be checked without noise in the test output.
+  async function captureErrors(run: () => Promise<unknown>): Promise<string[]> {
+    const logged: string[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "))
+    }
+    try {
+      await run()
+    } finally {
+      console.error = original
+    }
+    return logged
+  }
+
+  test("a null input is refused with 400, never thrown (request)", async () => {
+    const { deps, sent, claimed } = requestDeps()
+    const r = await requestCore(deps, null as never)
+    expect(r.status).toBe(400)
+    expect(sent).toEqual([])
+    expect(claimed).toEqual([])
+  })
+
+  test("a null input is refused with 400, never thrown (use)", async () => {
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, undefined as never)
+    expect(r.status).toBe(400)
+    expect(calls).toEqual([])
+  })
+
+  test("a bad body is refused with 400 and nothing is sent", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: null })
+    expect(r.status).toBe(400)
+    const r2 = await requestCore(deps, { ip: "1.2.3.4", body: "not an object" })
+    expect(r2.status).toBe(400)
+    const r3 = await requestCore(deps, { ip: "1.2.3.4", body: { address: 42 } })
+    expect(r3.status).toBe(400)
+    expect(sent).toEqual([])
+  })
+
+  test("the 503 body is the constant and carries no error text", async () => {
+    const { deps } = requestDeps({
+      claimIp: async () => {
+        throw new Error("db password is hunter2")
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r).toEqual({ status: 503, body: { message: SAFE_DEFAULT_MESSAGE } })
+    expect(JSON.stringify(r)).not.toContain("hunter2")
+  })
+
+  test("a use whose lookup returns nothing gets a 400 neutral message", async () => {
+    const { deps } = linkDeps({ useLink: async () => undefined as never })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r).toEqual({ status: 400, body: { message: "This link cannot be used. Ask for a new one." } })
+  })
+
+  test("a rejected send call is logged with constant text, without the address, and the answer stays a neutral 200", async () => {
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        throw new Error("network down for owner@example.com")
+      },
+    })
+    let r: { status: number; body: unknown } | undefined
+    const logged = await captureErrors(async () => {
+      r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    })
+    expect(r?.status).toBe(200)
+    expect(logged.length).toBe(1)
+    expect(logged[0]).toContain("errored before a send was confirmed")
+    expect(logged.join(" ")).not.toContain("owner@example.com")
+    // The answer must be the SAME body an unregistered request gets (audit V5, item 3).
+    const { deps: plain } = requestDeps()
+    const unregistered = await requestCore(plain, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(r?.body).toEqual(unregistered.body)
+  })
+
+  test("a store or database error before the send logs its own text, never the send-failed text", async () => {
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        throw new Error("db down")
+      },
+    })
+    const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+    expect(logged.join(" ")).toContain("errored before a send was confirmed")
+    expect(logged.join(" ")).not.toContain("send failed")
+  })
+
+  test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
+    for (const reason of ["rate_limited", "locked"]) {
+      const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason }) })
+      const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+      expect(logged).toEqual([])
+    }
+  })
+  test("with a background hook, a rejected send still resolves the handed task (no unhandled rejection)", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: async () => {
+        throw new Error("db down")
+      },
+    })
+    await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+    expect(pending.length).toBe(1)
+    await expect(Promise.all(pending)).resolves.toEqual([undefined])
+  })
+})
+
+// Restored (audit W3, B1): only a boolean true switches the routes on. The wrappers use switchIsOn, so this rule is tested
+// directly without a second flag seam.
+describe("only a boolean true enables the route", () => {
+  test("a boolean true is on; every other value is off", () => {
+    expect(switchIsOn(true)).toBe(true)
+    expect(switchIsOn("true")).toBe(false)
+    expect(switchIsOn(1)).toBe(false)
+    expect(switchIsOn("1")).toBe(false)
+    expect(switchIsOn({})).toBe(false)
+    expect(switchIsOn(undefined)).toBe(false)
+  })
+  test("the shipped constant is off through the same helper", () => {
+    expect(switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED)).toBe(false)
+  })
+})
+
+// Restored from main (audit W4 blocker): the timing oracle. A send that never resolves must not hold the answer, for a
+// registered address AND for an unregistered one. Raced against a timer, so a waiting answer fails the test.
+describe("the answer does not wait for the mail (timing, audit W4)", () => {
+  const notYet = () => new Promise<"not answered">((resolve) => setTimeout(() => resolve("not answered"), 200))
+
+  test("a registered send that never resolves does not hold the response", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: () => new Promise(() => {}),
+    })
+    const winner = await Promise.race([requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }).then(() => "answered"), notYet()])
+    expect(winner).toBe("answered")
+  })
+
+  test("an unregistered request whose background work never resolves does not hold the response", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      claimUnregistered: () => new Promise(() => {}),
+    })
+    const winner = await Promise.race([requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } }).then(() => "answered"), notYet()])
+    expect(winner).toBe("answered")
+  })
+})
+
+// Restored from main (audit W4 blocker): with a background hook, the answer comes back BEFORE the send has finished, and the
+// send still runs afterwards.
+describe("the send runs after the answer (background hand-off, audit W4)", () => {
+  test("with background passed, the send is handed over and still runs after the answer", async () => {
+    let done = false
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        done = true
+        return { ok: true }
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(200)
+    expect(done).toBe(false)
+    await Promise.all(pending)
+    expect(done).toBe(true)
+  })
+})
+
+// The wrappers with the switch forced on (audit W4): makeRouteHandlers(true) is the on-path wiring; the shipped handlers are
+// built from the shipped constant, which is false. Nothing here changes the shipped value.
+describe("the wrappers, switch on and switch off (audit W4)", () => {
+  test("switch on: a registered request reaches the core, the send runs, and the answer is 200", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await makeRouteHandlers(true).request(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(200)
+    expect(sent).toEqual(["owner@example.com"])
+  })
+  test("switch on: a valid link reaches the core and is accepted (200)", async () => {
+    const { deps } = linkDeps({ useLink: async () => ({ ok: true, address: "owner@example.com" }) })
+    const r = await makeRouteHandlers(true).use(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(200)
+  })
+  test("switch on with a non-boolean value (the string 'true') stays off: 404, nothing sent", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await makeRouteHandlers("true").request(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(404)
+    expect(sent).toEqual([])
+  })
+  test("the shipped handlers answer 404 for both routes", async () => {
+    const { deps, sent } = requestDeps()
+    expect((await handleSignInRequest(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
+    const { deps: useDeps, calls } = linkDeps()
+    expect((await handleSignInUse(useDeps, { ip: "1.2.3.4", body: { token: "t" } })).status).toBe(404)
+    expect(sent).toEqual([])
+    expect(calls).toEqual([])
+  })
+})
+
+// The on/off seam (makeRouteHandlers) is for tests only. No production file may use it (audit W5).
+describe("the switch seam stays out of production code (audit W5)", () => {
+  test("no non-test file under dpdp-app/src or dpdp-app/functions mentions makeRouteHandlers, except the route module", () => {
+    // Every production root: the app source, the Pages Functions, and the scripts (N2).
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions"), join(import.meta.dir, "..", "..", "scripts")]
+    const routeModule = join(import.meta.dir, "console-signin-route.ts") // the exact file, not a suffix match
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) {
+          walk(path)
+        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
+          if (readFileSync(path, "utf8").includes("makeRouteHandlers")) offenders.push(path)
+        }
+      }
+    }
+    for (const root of roots) walk(root)
+    expect(offenders).toEqual([])
+  })
+})
+
+// The wrapper with the switch ON still refuses a null or a bad body with 400 and sends nothing (audit V6, N9).
+describe("the wrapper with the switch on: null and bad bodies (audit V6 N9)", () => {
+  test("a null input and a null or non-object body are refused with 400, and nothing is sent", async () => {
+    const { deps, sent } = requestDeps()
+    const on = makeRouteHandlers(true)
+    expect((await on.request(deps, null as never)).status).toBe(400)
+    expect((await on.request(deps, { ip: "1.2.3.4", body: null })).status).toBe(400)
+    expect((await on.request(deps, { ip: "1.2.3.4", body: "text" })).status).toBe(400)
+    expect(sent).toEqual([])
+  })
+  test("use with the switch on: a null input and a null body are refused with 400", async () => {
+    const { deps, calls } = linkDeps()
+    const on = makeRouteHandlers(true)
+    expect((await on.use(deps, null as never)).status).toBe(400)
+    expect((await on.use(deps, { ip: "1.2.3.4", body: null })).status).toBe(400)
+    expect(calls).toEqual([])
+  })
+})
+
+// The cores are reached only through the switch wrappers (audit V7): no production file may import requestCore or
+// consumeLinkCore except the route module, which checks the switch first.
+describe("requestCore and consumeLinkCore have one user (audit V7, V8)", () => {
+  test("no production file references requestCore or consumeLinkCore except the route module and the core itself", () => {
+    // Every production root. Any form counts: named or namespace import, re-export, dynamic import(), a bare reference.
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions"), join(import.meta.dir, "..", "..", "scripts")]
+    const allowed = new Set([join(import.meta.dir, "console-signin-route.ts"), join(import.meta.dir, "console-signin-route-core.ts")])
+    const reference = /\b(requestCore|consumeLinkCore)\b/
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) {
+          walk(path)
+        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !allowed.has(path)) {
+          const code = readFileSync(path, "utf8")
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("//"))
+            .join("\n")
+          if (reference.test(code)) offenders.push(path)
+        }
+      }
+    }
+    for (const root of roots) walk(root)
+    expect(offenders).toEqual([])
   })
 })
