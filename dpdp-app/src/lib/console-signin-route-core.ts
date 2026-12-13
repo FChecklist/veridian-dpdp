@@ -101,7 +101,7 @@ export async function requestCore(d: RequestDeps, input: { ip: string; body: unk
   return NEUTRAL
 }
 
-export async function useCore(d: UseDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
+export async function consumeLinkCore(d: UseDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
   if (!isRealIp(input.ip)) return SAFE
   let useOutcome: GuardOutcome
   try {
