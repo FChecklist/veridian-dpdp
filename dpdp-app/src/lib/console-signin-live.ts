@@ -27,21 +27,29 @@ export type LiveInput = {
   send: (to: string, token: string) => Promise<void>
   registered: ReadonlySet<string>
   hash: (s: string) => Promise<string>
+  /** Throws unless the database role can see every row (bypasses row level security). Checked once before any claim. */
+  assertRole: () => Promise<void>
 }
 
 /** The route's dependencies on a store. The IP and the global counts are one atomic claim (no read-then-write gap). */
 export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
-  const { store, now, send, registered, hash } = i
+  const { store, now, send, registered, hash, assertRole } = i
   const svc = (): ServiceDeps => ({ store, now, hash, newToken: randomToken, newId: randomId, send })
+  // Fail closed: the role is checked once (success is remembered; a failure is retried on the next request).
+  let roleOk: Promise<void> | null = null
+  const ensureRole = (): Promise<void> => {
+    if (!roleOk) roleOk = assertRole().catch((e) => { roleOk = null; throw e })
+    return roleOk
+  }
   return {
     now,
     registered,
     claimGuard: async (ip, atMs) =>
-      store.claimGuardSlots(`ip:${await hash(ip)}`, "all", atMs, {
+      (await ensureRole(), store.claimGuardSlots(`ip:${await hash(ip)}`, "all", atMs, {
         ipLimit: IP_REQUEST_LIMIT,
         allLimit: GLOBAL_REQUEST_LIMIT,
         windowMs: GUARD_WINDOW_MS,
-      }),
+      })),
     requestLink: (address) => requestSignInLink(svc(), address),
     useLink: (token) => consumeSignInLink(svc(), token),
   }
@@ -78,6 +86,12 @@ export function liveRouteDepsFromEnv(input: LiveEnvInput): LiveRouteDeps | null 
     return null // not approved, or not configured: nothing is sent
   }
   const now = input.now ?? (() => Date.now())
-  const store = createSigninStore(sqlClientFromPg(pg), { requestLimit: LINK_REQUEST_LIMIT, requestWindowMs: LINK_REQUEST_WINDOW_MS, now })
-  return buildRouteDeps({ store, now, send, registered: input.registered, hash: (s) => hmacSha256Hex(secret, s) })
+  const sql = sqlClientFromPg(pg)
+  const store = createSigninStore(sql, { requestLimit: LINK_REQUEST_LIMIT, requestWindowMs: LINK_REQUEST_WINDOW_MS, now })
+  const assertRole = async (): Promise<void> => {
+    const rows = await sql.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user", [])
+    // Anything but a confirmed bypass role is refused: a role that is subject to RLS would read zero rows and the lock would silently do nothing.
+    if (!rows[0] || rows[0].rolbypassrls !== true) throw new Error("database role cannot see all rows (BYPASSRLS required)")
+  }
+  return buildRouteDeps({ store, now, send, registered: input.registered, hash: (s) => hmacSha256Hex(secret, s), assertRole })
 }
