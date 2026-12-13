@@ -39,10 +39,8 @@ import {
 // hosts are different, but the edition landings are public on both -- WO-012
 // §2 landed there first and this app must not quietly disagree with it.
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
-// S-B2 (0.2.5 follow-up): the Next.js-host import "../../../src/lib/dpdp-public-surface" was removed here, and so was the one
-// test that used it (the edition-landings check). That path does not exist in this public-safe copy, so the whole file failed
-// to load (TS2307). The same test lives in FChecklist/compliance-tracker (dpdp-app/src/lib/public-surface.test.ts, identical
-// file, 50 pass there), where the import resolves. No other test in this file was changed.
+// Restored (step 82 item 4, RESTORE option): the Next.js-host import and its edition-landings test are back, using the
+// veridian copy of the host allow list (dpdp-app/src/lib/dpdp-public-surface.ts, identical to compliance-tracker's).
 
 // Restored (step 82 item 4, RESTORE option): the Next.js-host allow list, copied from compliance-tracker dpdp-app/src/lib/dpdp-public-surface.ts (already public there).
 import { DPDP_PUBLIC_ALLOW } from "./dpdp-public-surface"
