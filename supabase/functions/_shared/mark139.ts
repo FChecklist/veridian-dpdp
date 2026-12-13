@@ -43,7 +43,8 @@ function hasMarkClass(attrText: string): boolean {
 
 // Index just after the matching close tag for an element named `name` whose open tag ends at `from`; -1 when none.
 function closeEnd(html: string, name: string, from: number): number {
-  const re = new RegExp(`<(\\/?)${name}\\b[^>]*>`, "gi")
+  // The tag shape matches OPEN_TAG_RE: quoted values are read whole, so a ">" or "</div>" inside a quoted value is not a tag.
+  const re = new RegExp(`<(\\/?)${name}((?:(?:\\s+|(?<=["']))[^\\s"'>\\/=]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?)*)\\s*\\/?>`, "gi")
   re.lastIndex = from
   let depth = 1
   for (let m = re.exec(html); m; m = re.exec(html)) {
@@ -67,8 +68,13 @@ function stripMarks(html: string): string {
     if (NEVER_REMOVE.has(name) || !hasMarkClass(m[2] ?? "")) continue
     const end = closeEnd(html, name, start + m[0].length)
     out += html.slice(pos, start)
-    // With no close tag, only the open tag goes; the text after it is kept.
-    pos = end < 0 ? start + m[0].length : end
+    // With no close tag, the mark is its open tag and its text: both go, up to the next tag (the text after that is kept).
+    if (end < 0) {
+      const next = html.indexOf("<", start + m[0].length)
+      pos = next < 0 ? html.length : next
+    } else {
+      pos = end
+    }
   }
   return out + html.slice(pos)
 }
@@ -81,7 +87,7 @@ function stripMarks(html: string): string {
 export function withMark139Html(html: string): string {
   if (!html) return html
   const stripped = stripMarks(html)
-  const open = /<body\b[^>]*>/i.exec(stripped) // the <body> tag, if the template has one
+  const open = /<body(?:(?:\s+|(?<=["']))[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/i.exec(stripped) // the <body> tag, if the template has one
   if (!open) return MARK_139_HTML + stripped // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length
   return stripped.slice(0, at) + MARK_139_HTML + stripped.slice(at)
