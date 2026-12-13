@@ -1,9 +1,11 @@
 // Console sign-in SQL CLIENT over postgres.js (P07 live wiring). Project: P07 (DPDP). Version: unreleased (set at release).
 // Change ID: CHG-P07-20261213-SIGNINPG. Date: 2026-12-13.
-// Plain English: turns a postgres.js connection into the SqlClient the store needs. The store needs a real transaction
-// (for the lock and the count) and parameters, so the connection must be a SESSION-mode connection (port 5432), not the
-// transaction pooler. The driver instance is injected by the caller: this file imports nothing, so it adds no dependency.
-// The connection string is an env secret (DPDP_SIGNIN_DB_URL) read by name only; it is never logged here.
+// Plain English: turns a postgres.js connection into the SqlClient the store needs. The store uses a real transaction with
+// advisory locks and parameters. The driver instance is injected by the caller, so this file adds no dependency.
+// Connection mode: the advisory transaction locks work in transaction mode too. The connection is still chosen in SESSION
+// mode (port 5432) because the store's SQL statements are plain statements with a dedicated transaction per call; a
+// transaction-mode pooler is only acceptable once the store is tested against it. The URL is an env secret
+// (DPDP_SIGNIN_DB_URL), read by name and never logged here.
 import type { SqlClient, SqlRow } from "./console-signin-store"
 
 /** The part of a postgres.js instance this adapter uses: raw parameterised SQL, and a transaction on one connection. */
