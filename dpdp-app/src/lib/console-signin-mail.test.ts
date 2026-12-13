@@ -1,8 +1,15 @@
-// Sign-in link mail sender (P07 live wiring). Tests first. The network is a fake fetch.
+// Sign-in link mail sender tests (P07 live wiring). The network is a fake fetch; the wording is passed in for tests only.
 import { describe, expect, test } from "bun:test"
-import { makeSigninSender } from "./console-signin-mail"
+import { _buildSigninSenderForTest, makeSigninSender } from "./console-signin-mail"
+import { SIGNIN_MAIL_WORDING } from "./console-signin-wording"
 
-const good = { DPDP_SIGNIN_MAIL_KEY: "k-test", DPDP_SIGNIN_MAIL_FROM: "sender@example.com", DPDP_SIGNIN_LINK_BASE: "https://dpdp.example.com", DPDP_SIGNIN_WORDING_APPROVED: "1" }
+const good = {
+  DPDP_SIGNIN_MAIL_KEY: "k-test",
+  DPDP_SIGNIN_MAIL_FROM: "sender@example.com",
+  DPDP_SIGNIN_LINK_BASE: "https://dpdp.example.com",
+  DPDP_SIGNIN_WORDING_APPROVED: "1",
+}
+const approvedTestWording = { approved: true, subject: "test subject", body: "test body" }
 
 function fakeFetch(status = 200) {
   const calls: { url: string; init: RequestInit }[] = []
@@ -14,41 +21,59 @@ function fakeFetch(status = 200) {
 }
 
 describe("refusals before any send", () => {
-  test("no wording approval: the sender is not built", () => {
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_WORDING_APPROVED: undefined }, "s", "b")).toThrow("wording not approved")
+  test("the real wording is not approved in code today: the public sender is not built, whatever the env says", () => {
+    expect(SIGNIN_MAIL_WORDING.approved).toBe(false)
+    expect(() => makeSigninSender(fakeFetch().f, good)).toThrow("wording not approved in code")
   })
-  test("the approval must be exactly \"1\"", () => {
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_WORDING_APPROVED: "yes" }, "s", "b")).toThrow("wording not approved")
+  test("the env switch alone is not enough (the approval is a code change)", () => {
+    expect(() => _buildSigninSenderForTest({ ...approvedTestWording, approved: false }, fakeFetch().f, good)).toThrow("wording not approved in code")
+    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_WORDING_APPROVED: undefined })).toThrow("not enabled")
   })
   test("a missing key, sender or base is refused", () => {
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_KEY: "" }, "s", "b")).toThrow("not configured")
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_FROM: undefined }, "s", "b")).toThrow("not configured")
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_LINK_BASE: undefined }, "s", "b")).toThrow("not configured")
+    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_KEY: "" })).toThrow("not configured")
+    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_MAIL_FROM: undefined })).toThrow("not configured")
   })
   test("a link base that is not https is refused", () => {
-    expect(() => makeSigninSender(fakeFetch().f, { ...good, DPDP_SIGNIN_LINK_BASE: "http://x" }, "s", "b")).toThrow("https")
+    expect(() => _buildSigninSenderForTest(approvedTestWording, fakeFetch().f, { ...good, DPDP_SIGNIN_LINK_BASE: "http://x" })).toThrow("https")
   })
 })
 
-describe("sending", () => {
-  test("one POST to the mail API with the bearer key, the exact address, and the token only in the link", async () => {
-    const { f, calls } = fakeFetch(200)
-    const send = makeSigninSender(f, good, "Subject", "Body")
-    await send("owner@example.com", "TOK-123")
-    expect(calls.length).toBe(1)
-    expect(calls[0]!.url).toBe("https://api.resend.com/emails")
-    const payload = JSON.parse(String(calls[0]!.init.body))
-    expect(payload.to).toEqual(["owner@example.com"])
-    expect(payload.text).toContain("https://dpdp.example.com/console/signin?token=TOK-123")
-    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer k-test")
+describe("sending (approved test wording, fake network)", () => {
+  test("the link carries the token in the FRAGMENT, never in the query string", async () => {
+    const { f, calls } = fakeFetch()
+    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    await send("reader@example.com", "tok+/=abc")
+    const payload = JSON.parse(String(calls[0].init.body)) as { text: string }
+    expect(payload.text).toContain("https://dpdp.example.com/console/signin#token=tok%2B%2F%3Dabc")
+    expect(payload.text).not.toContain("?token=")
+    expect(calls[0].url).toBe("https://api.resend.com/emails")
   })
-  test("a refused send throws a constant message with no address and no token", async () => {
+
+  test("the request uses the bearer key, the configured sender and the given subject and body", async () => {
+    const { f, calls } = fakeFetch()
+    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    await send("reader@example.com", "t")
+    const init = calls[0].init
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer k-test")
+    const payload = JSON.parse(String(init.body)) as { from: string; to: string[]; subject: string; text: string }
+    expect(payload.from).toBe("sender@example.com")
+    expect(payload.to).toEqual(["reader@example.com"])
+    expect(payload.subject).toBe("test subject")
+    expect(payload.text.startsWith("test body")).toBe(true)
+    expect(init.signal).toBeDefined()
+  })
+
+  test("a refused send throws a message with no address and no token", async () => {
     const { f } = fakeFetch(500)
-    const send = makeSigninSender(f, good, "Subject", "Body")
-    let msg = ""
-    try { await send("owner@example.com", "TOK-123") } catch (e) { msg = String(e) }
-    expect(msg).toContain("status 500")
-    expect(msg).not.toContain("owner@example.com")
-    expect(msg).not.toContain("TOK-123")
+    const send = _buildSigninSenderForTest(approvedTestWording, f, good)
+    let message = ""
+    try {
+      await send("reader@example.com", "secret-token-value")
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toBe("sign-in mail refused (status 500)")
+    expect(message).not.toContain("reader@example.com")
+    expect(message).not.toContain("secret-token-value")
   })
 })
