@@ -87,9 +87,9 @@ export const SIGNIN_LOCK_MS = 15 * 60 * 1000
 const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
 // Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
-// Keep every failure in the last 30 minutes, including failures that arrive while locked (older ones cannot matter).
-// Pruning (engineering rule, 13 Dec 2026): failure rows older than 1 day may be deleted. This lock looks only at the last
-// 30 minutes (a 15-minute window before a trip, and a 15-minute lock), so a 1-day-old failure cannot change any decision.
+// Keep every failure in the last 30 minutes, including failures that arrive while locked (older ones matter only in the flood case described below).
+// Pruning (engineering rule, 13 Dec 2026): failure rows older than 1 day may be deleted. The lock reads EVERY retained row, so a
+// deletion can change a decision only when failures run continuously across the 1-day boundary (a token holder flooding for more than a day). Normal traffic is unaffected. KNOWN_ISSUES item 3.
 // Do NOT keep only the last N failures
 // (a count cap), and do NOT clear the history after a successful sign-in while locked: each of these
 // can look like a new burst and end a real lock early. Failures that arrive while locked are ignored here, so storing them

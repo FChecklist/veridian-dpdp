@@ -17,12 +17,12 @@ Applied by the coordinator on the owner's instruction, after a zero-table pre-ch
 
 | Table | Holds | Age column | Kept for | Basis |
 |---|---|---|---|---|
-| console_signin_requests | one row per link request (rate limit). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store deletes a key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot): that covers the hashed IP keys and the service rows (send:all, use:all, unreg:all, audit:refusals). The address-keyed link requests (claimRequestSlot) have NO in-path delete; they are removed only by the 1-day prune, which is not applied yet. |
-| console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads only the last 30 minutes (KNOWN_ISSUES item 3) |
+| console_signin_requests | one row per link request (rate limit), keyed by the PLAIN e-mail address in address_key (rateLimitKey: lower-cased, plus-tag removed). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store deletes a key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot): that covers the hashed IP keys and the service rows (send:all, use:all, unreg:all, audit:refusals). The address-keyed link requests (claimRequestSlot) have NO in-path delete; they are removed only by the 1-day prune, which is not applied yet. |
+| console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads every retained row; a failure older than 1 day can change a decision only in a flood that runs across the 1-day boundary (KNOWN_ISSUES item 3). Holds the PLAIN e-mail address in address_key (rateLimitKey). |
 | console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 | console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 
-Why a failure older than 1 day cannot change a lock: the lock looks only at failures inside a 15-minute window before each trip and a 15-minute lock, so anything older than the last 30 minutes has no effect on today's decision.
+Why 1 day: the lock window and the lock are 15 minutes, so for normal traffic a failure older than 1 day does not matter. The exception is a token holder flooding across the 1-day boundary, recorded in KNOWN_ISSUES item 3.
 
 Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule, used by tests and manual runs). SQL: `db/console/0003_console_signin_prune.sql` (`public.dpdp_signin_prune()`).
 
@@ -40,11 +40,11 @@ Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule
 7. To stop it: `select cron.unschedule('dpdp-signin-prune');`
 
 ## 2. Real-Postgres check (owner runs it; never on a hosted project)
-Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any URL that is not on the allow-list (localhost, 127.0.0.1 or [::1] only, no query, no second @), and it checks that the server answers on loopback before any DDL. It REFUSES if the sign-in tables, the function public.dpdp_signin_prune() or any object it would create already exists in public. It then creates, in public, the tables (0001 and 0002) and the prune function (0003, unchanged, with its revoke lines; the anon and authenticated roles are created only if missing). At the end it drops exactly what it created, and the database is left as it was found. It creates no private schema: the prune pins its search_path to public, so the check must run in public to catch an unpinned path.
+Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any URL that is not on the allow-list (localhost, 127.0.0.1 or [::1] only, no query, no second @), and it checks that the server answers on loopback before any DDL. It REFUSES if the sign-in tables, the function public.dpdp_signin_prune() already exists in public (the check looks at pg_tables and pg_proc: the five sign-in tables and the function). It then creates, in public, the tables (0001 and 0002) and the prune function (0003, unchanged, with its revoke lines; the anon and authenticated roles are created only if missing). At the end it drops exactly what it created, and the database is left as it was found. It creates no private schema: the prune pins its search_path to public, so the check must run in public to catch an unpinned path.
 1. 30 parallel claims on one key, limit 20: exactly 20 succeed.
 2. The connecting role has BYPASSRLS (the code's rule; table ownership is not accepted).
 3. The 1-day window, through the SQL function `public.dpdp_signin_prune()` (the same statement pg_cron will run): request and failure rows 2 days old are deleted; rows 1 hour old are kept.
-4. The 180-day window, through the same SQL function: link and audit rows 200 days old are deleted; rows 100 days old are kept. The check applies 0003 to the throwaway database only (its revoke lines are skipped, since a local database may lack the anon and authenticated roles).
+4. The 180-day window, through the same SQL function: link and audit rows 200 days old are deleted; rows 100 days old are kept. The check applies 0003 to the throwaway database only (the check creates the anon and authenticated roles if they are missing, and runs the revoke lines unchanged).
 
 Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or a refusal, stops the switch-on. Method: a native local Postgres on the machine (a local install on 127.0.0.1 or ::1). The loopback check fails closed behind a Docker bridge, by design; do not relax it for Docker.
 

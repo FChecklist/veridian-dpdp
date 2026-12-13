@@ -1,5 +1,5 @@
 // Sign-in REAL-POSTGRES CHECK (P07). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
-// Change ID: CHG-P07-20261213-SIGNINPGCHECK. Date: 2026-12-14.
+// Change ID: CHG-P07-20261213-SIGNINPGCHECK. Date: 2026-12-13.
 // Plain English: proves on a REAL Postgres what the fake-based tests cannot: the per-key lock and count, the role rule, and
 // the SQL prune function public.dpdp_signin_prune() with its two retention windows. It runs ONLY against a local throwaway
 // database. It never touches a hosted project.
@@ -53,7 +53,7 @@ try {
 
   // N3: refuse if anything this check would create already exists.
   const existing = await conn.unsafe(
-    `select table_name as name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])
+    `select tablename as name from pg_tables where schemaname = 'public' and tablename = any($1::text[])
      union all select proname from pg_proc join pg_namespace n on n.oid = pronamespace where nspname = 'public' and proname = 'dpdp_signin_prune'`,
     [OWNED_TABLES] as never,
   )

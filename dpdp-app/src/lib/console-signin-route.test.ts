@@ -154,7 +154,7 @@ describe("request rules", () => {
     expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
     expect(sent).toEqual([])
   })
-  test("a refused ADDRESS limit never uses a service-wide slot (per-address check comes first)", async () => {
+  test("a refused ADDRESS limit answers neutrally and sends nothing (the ordering itself is tested in the real service, console-signin-service.test.ts)", async () => {
     // The service refuses on the address limit before it asks for the ceiling: the ceiling must not be claimed.
     const { deps, sent, claimed } = requestDeps({
       requestLink: async () => {
@@ -527,5 +527,27 @@ describe("the wrapper with the switch on: null and bad bodies (audit V6 N9)", ()
     expect((await on.use(deps, null as never)).status).toBe(400)
     expect((await on.use(deps, { ip: "1.2.3.4", body: null })).status).toBe(400)
     expect(calls).toEqual([])
+  })
+})
+
+// The cores are reached only through the switch wrappers (audit V7): no production file may import requestCore or
+// consumeLinkCore except the route module, which checks the switch first.
+describe("requestCore and consumeLinkCore have one importer (audit V7)", () => {
+  test("only console-signin-route.ts imports requestCore or consumeLinkCore", () => {
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions"), join(import.meta.dir, "..", "..", "scripts")]
+    const routeModule = join(import.meta.dir, "console-signin-route.ts")
+    const importsCore = /import\s[^;]*?\b(requestCore|consumeLinkCore)\b[^;]*?from\s/
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) walk(path)
+        else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
+          if (importsCore.test(readFileSync(path, "utf8"))) offenders.push(path)
+        }
+      }
+    }
+    for (const root of roots) walk(root)
+    expect(offenders).toEqual([])
   })
 })

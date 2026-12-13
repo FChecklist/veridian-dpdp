@@ -352,3 +352,17 @@ describe("the service: per-address limit first, then the service-wide ceiling", 
     expect(order).toEqual(["ceiling", "send"])
   })
 })
+
+// A locked address never asks the service-wide ceiling (audit V7): the lock is checked before the address claim, and the
+// ceiling comes after that, so a locked address cannot use a global slot.
+describe("a locked address never asks the ceiling (audit V7)", () => {
+  test("a locked address is refused before the ceiling is asked, and nothing is sent", async () => {
+    const s = memoryStore()
+    for (const t of [0, 1000, 2000, 3000, 4000]) await s.recordFailure("a@example.com", t)
+    const asked: string[] = []
+    const d: ServiceDeps = { ...deps(s, () => 5000), allowSend: async () => { asked.push("ceiling"); return true } }
+    expect(await requestSignInLink(d, "a@example.com")).toEqual({ ok: false, reason: "locked" })
+    expect(asked).toEqual([])
+    expect(s.sent.length).toBe(0)
+  })
+})
