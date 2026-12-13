@@ -131,6 +131,11 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     expect(out).toContain("<p>Hi</p>")
     expect(out).toContain("</body>")
   })
+  test("a </div> inside a quoted attribute of another tag does not close the mark early", () => {
+    const out = withMark139Html(`<html><body><div class="mark139" lang="hi">${MARK_139_TEXT}<span title="</div>">x</span></div><p>Hi</p></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out).toContain("<p>Hi</p>")
+  })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
     expect(withMark139Html(once)).toBe(once)
