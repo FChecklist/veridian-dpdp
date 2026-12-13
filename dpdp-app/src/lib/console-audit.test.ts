@@ -14,7 +14,7 @@ describe("audit line", () => {
       expect(() => auditLine({ kind: k, actorRaw: "a", atMs: T, hash })).toThrow()
     }
   })
-  test("the raw address and any token never appear in the line", () => {
+  test("the raw address never appears in the line (the line holds only kind, hashed actor and time)", () => {
     const line = JSON.stringify(auditLine({ kind: "signin_link_sent", actorRaw: "owner@example.com", atMs: T, hash }))
     expect(line).not.toContain("owner@example.com")
   })
