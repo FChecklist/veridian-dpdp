@@ -136,6 +136,18 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
     expect(out).toContain("<p>Hi</p>")
   })
+  test("a self-closing mark tag is removed alone: no close tag is searched for, and the text after it is kept", () => {
+    const out = withMark139Html(`<html><body><div class="mark139"/><p>Hi</p></body></html>`)
+    expect(out).not.toContain('<div class="mark139"/>')
+    expect(out).toContain("<p>Hi</p>")
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark inside an HTML comment is inert: left alone, and not counted as a mark", () => {
+    const comment = `<!-- <div class="mark139" lang="hi">${MARK_139_TEXT}</div> -->`
+    const out = withMark139Html(`<html><body>${comment}<p>Hi</p></body></html>`)
+    expect(out).toContain(comment)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(2) // the top mark, plus the one inside the comment, which is left as it was
+  })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
     expect(withMark139Html(once)).toBe(once)
