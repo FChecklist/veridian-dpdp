@@ -9,7 +9,8 @@ export type UseView = { tone: "info" | "error"; message: string; accepted: boole
 const GENERIC_LOCKED = "We could not send a link right now. Please try again in 15 minutes."
 const TOO_MANY = "Too many requests. Please try again later."
 const SAFE_DEFAULT = "We could not send a link right now. Please try again later."
-const LINK_NOT_USABLE = "This link cannot be used. Ask for a new one."
+export const LINK_NOT_USABLE_MESSAGE = "This link cannot be used. Ask for a new one."
+const LINK_NOT_USABLE = LINK_NOT_USABLE_MESSAGE
 // Shown when a valid link is used. No console session is created in this release, so this must NOT claim that the user is signed in.
 const LINK_ACCEPTED = "This link is valid. Console sign-in is not switched on yet."
 
