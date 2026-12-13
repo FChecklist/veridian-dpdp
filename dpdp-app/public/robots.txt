@@ -22,7 +22,6 @@ Disallow: /unsubscribe/
 Disallow: /p/
 Disallow: /copy/
 Disallow: /ai/
-Disallow: /console/
 Disallow: /api/
 
 # Everything else: the same public paths, the same private prefixes.
@@ -34,7 +33,6 @@ Disallow: /unsubscribe/
 Disallow: /p/
 Disallow: /copy/
 Disallow: /ai/
-Disallow: /console/
 Disallow: /api/
 
 Sitemap: https://dpdp.veridian-aios.com/sitemap.xml

@@ -209,8 +209,6 @@ export const PRIVATE_PAGES = [
   // Edge Function by functions/ai/[token].ts so it is served with a real
   // text/html content-type from this host.
   { prefix: "/ai/", source: null },
-  // P07 console (sign-in page). Private: never indexed. The page file that will serve the prefix is the source; it is not mounted yet.
-  { prefix: "/console/", source: "src/components/SignInPage.tsx" },
   // 2026-10-02: the first-party monitoring endpoint (functions/api/telemetry.ts). A write-only beacon target for the public pages' own
   // /rum.js; a GET without the report key is a 404. It is never linked, never indexed, never cached.
   { prefix: "/api/", source: null },
