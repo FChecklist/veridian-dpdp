@@ -11,7 +11,11 @@ const base = { [LIVE_DB_ENV]: "postgres://user:pw@host:5432/db", [LIVE_HASH_SECR
 function recordingPg(seen: Array<{ text: string; params: unknown[] }>): PgLike {
   const make = (): PgLike => ({
     // count queries answer zero rows in the window, so the claim and the link-request reads see room under the limits
-    unsafe: async (text, params) => { seen.push({ text, params: params ?? [] }); return text.includes("count(*)") ? [{ n: 0 }] : [] },
+    unsafe: async (text, params) => {
+      seen.push({ text, params: params ?? [] })
+      if (text.includes("pg_roles")) return [{ rolbypassrls: true }]
+      return text.includes("count(*)") ? [{ n: 0 }] : []
+    },
     begin: async (fn) => fn(make()),
   })
   return make()
@@ -85,5 +89,29 @@ describe("when everything is supplied", () => {
   test("the registered set passed in is the one the route uses", () => {
     const deps = liveRouteDepsFromEnv({ env: base, pgFactory: () => recordingPg([]), subject: SUBJECT, body: BODY, registered })!
     expect(deps.registered).toBe(registered)
+  })
+})
+
+describe("database role (fail closed without RLS bypass)", () => {
+  test("a role that is subject to row level security is refused: the claim throws and nothing is recorded", async () => {
+    const seen: Array<{ text: string; params: unknown[] }> = []
+    const pg: PgLike = {
+      unsafe: async (text, params) => {
+        seen.push({ text, params: params ?? [] })
+        if (text.includes("pg_roles")) return [{ rolbypassrls: false }]
+        return []
+      },
+      begin: async (fn) => fn(pg),
+    }
+    const deps = liveRouteDepsFromEnv({ env: base, pgFactory: () => pg, subject: SUBJECT, body: BODY, registered, now: () => 10_000_000 })!
+    await expect(deps.claimGuard("1.2.3.4", 10_000_000)).rejects.toThrow("BYPASSRLS")
+    expect(seen.some((s) => s.text.startsWith("INSERT"))).toBe(false)
+  })
+  test("the role check runs once and a bypass role passes", async () => {
+    const seen: Array<{ text: string; params: unknown[] }> = []
+    const deps = liveRouteDepsFromEnv({ env: base, pgFactory: () => recordingPg(seen), subject: SUBJECT, body: BODY, registered, now: () => 10_000_000 })!
+    await deps.claimGuard("1.2.3.4", 10_000_000)
+    await deps.claimGuard("5.6.7.8", 10_000_000)
+    expect(seen.filter((s) => s.text.includes("pg_roles")).length).toBe(1)
   })
 })
