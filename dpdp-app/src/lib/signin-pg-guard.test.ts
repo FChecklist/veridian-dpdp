@@ -53,3 +53,35 @@ describe("the server address after connecting (F1)", () => {
     expect(isLoopbackServerAddr("2400:cb00::1")).toBe(false)
   })
 })
+
+describe("the guard: the cases audit V3 asked for", () => {
+  const refused = (u: string) => expect(() => assertLocalDatabaseUrl(u)).toThrow("refused")
+  test("a CR or LF inside the string is refused", () => {
+    refused("postgres://u:p@localhost/db\n")
+    refused("postgres://u:p@localhost\r/db")
+    refused("postgres://u:p@local\nhost/db")
+  })
+  test("a unicode host (a look-alike letter) is refused, and unicode in the password is refused", () => {
+    refused("postgres://u:p@lоcalhost/db") // Cyrillic o in the host
+    refused("postgres://uü:p@localhost/db") // non-ASCII user
+  })
+  test("localhost.evil.com is refused (a prefix of a local name is not a local name)", () => {
+    refused("postgres://u:p@localhost.evil.com/db")
+  })
+  test("an IPv4-mapped IPv6 host is refused (only [::1] is allowed)", () => {
+    refused("postgres://u:p@[::ffff:127.0.0.1]/db")
+  })
+  test("a non-digit port is refused", () => {
+    refused("postgres://u:p@localhost:abc/db")
+    refused("postgres://u:p@localhost:5432x/db")
+  })
+  test("an uppercase POSTGRES:// scheme is refused (the allow-list is lowercase only)", () => {
+    refused("POSTGRES://u:p@localhost/db")
+  })
+  test("port 99999 is refused, port 0 is refused, and port 65535 is accepted", () => {
+    refused("postgres://u:p@localhost:99999/db")
+    refused("postgres://u:p@localhost:0/db")
+    expect(() => assertLocalDatabaseUrl("postgres://u:p@localhost:65535/db")).not.toThrow()
+    expect(() => assertLocalDatabaseUrl("postgres://u:p@localhost:1/db")).not.toThrow()
+  })
+})

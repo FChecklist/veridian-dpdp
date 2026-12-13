@@ -63,6 +63,7 @@ const isRealIp = (ip: unknown): ip is string => typeof ip === "string" && ip.tri
 const TOO_MANY: RouteResult = { status: 429, body: { message: signInRequestView({ ok: false, reason: "ip_rate_limited" }).message } }
 const SAFE: RouteResult = { status: 503, body: { message: SAFE_DEFAULT_MESSAGE } }
 const NEUTRAL: RouteResult = { status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } }
+const BAD_INPUT: RouteResult = { status: 400, body: {} }
 
 /** Turns a ceiling claim into a yes/no; any store error counts as no (nothing is sent). */
 async function ceilingAllows(claim: () => Promise<GuardOutcome>): Promise<boolean> {
@@ -74,7 +75,11 @@ async function ceilingAllows(claim: () => Promise<GuardOutcome>): Promise<boolea
   }
 }
 
+// ONLY the wrapper handleSignInRequest in console-signin-route.ts may call this. It does NOT check the switch: the wrapper does.
+// Nothing else may import it, or the switch is bypassed.
 export async function requestCore(d: RequestDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
+  // A missing request object is a bad request: refused with 400 before anything is read or counted.
+  if (input === null || input === undefined) return BAD_INPUT
   const address = (input.body as { address?: unknown } | null | undefined)?.address
   if (!isPlausibleAddress(address)) {
     return { status: 400, body: { message: signInRequestView({ ok: false, reason: "invalid_address" }).message } }
@@ -116,7 +121,10 @@ export async function requestCore(d: RequestDeps, input: { ip: string; body: unk
   return NEUTRAL
 }
 
+// ONLY the wrapper handleSignInUse in console-signin-route.ts may call this. It does NOT check the switch: the wrapper does.
+// Nothing else may import it, or the switch is bypassed.
 export async function consumeLinkCore(d: UseDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
+  if (input === null || input === undefined) return BAD_INPUT
   if (!isRealIp(input.ip)) return SAFE
   let useOutcome: GuardOutcome
   try {

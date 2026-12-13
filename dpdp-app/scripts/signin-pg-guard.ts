@@ -1,17 +1,23 @@
 // Sign-in REAL-POSTGRES CHECK, the GUARD (P07). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
-// Change ID: CHG-P07-20261213-SIGNINPGGUARD. Date: 2026-12-13.
+// Change ID: CHG-P07-20261213-SIGNINPGGUARD. Date: 2026-12-14.
 // Plain English: the check script creates schemas and deletes rows, so it must never reach a hosted database. Different URL
 // parsers disagree about where the host is (WHATWG ends the authority at "#"; the Postgres driver ends it only at "/" or "?"
 // and takes the host after the LAST "@"). So the guard is a strict ALLOW-LIST regex on the whole string, not a parser. Anything
-// that does not match exactly is refused before any connection. The password, if any, must be a plain string with none of
+// that does not match exactly is refused before any connection. The password, if any, must be plain ASCII with none of
 // @ # / \ ? % or spaces (write a local test password without them).
-const LOCAL_URL = /^postgres(ql)?:\/\/(?:[^@#/\\?%\s]+@)?(localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?\/[A-Za-z0-9_]+$/
+// The regex groups: 1 = scheme, 2 = host, 3 = port (optional). The port must be 1 to 65535 (checked below the regex).
+const LOCAL_URL = /^postgres(ql)?:\/\/(?:[^@#/\\?%\s\u0000-\u001f\u007f-￿]+@)?(localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?\/[A-Za-z0-9_]+$/
 
-/** Throws unless the whole URL matches the allow-list (a local host, an optional plain port, a plain database name). Pure. */
+/** Throws unless the whole URL matches the allow-list (a local host, an optional port from 1 to 65535, a plain database name). Pure. */
 export function assertLocalDatabaseUrl(raw: string | undefined): void {
   if (!raw) throw new Error("set DPDP_SIGNIN_TEST_DB_URL to a LOCAL throwaway database")
-  if (!LOCAL_URL.test(raw)) {
+  const m = LOCAL_URL.exec(raw)
+  if (!m) {
     throw new Error("refused: DPDP_SIGNIN_TEST_DB_URL must be postgres://[user[:password]@]localhost|127.0.0.1|[::1][:port]/dbname with no other characters")
+  }
+  if (m[3] !== undefined) {
+    const port = Number(m[3])
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("refused: the port must be a number from 1 to 65535")
   }
 }
 

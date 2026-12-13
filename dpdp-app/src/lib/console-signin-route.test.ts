@@ -275,3 +275,107 @@ describe("route checks restored after audit V", () => {
     }
   })
 })
+
+// Main's tests that had no equivalent at head (audit V3, item 1). Each one is restored here under the same behaviour.
+describe("main route tests restored (audit V3)", () => {
+  // Captures console.error for one call, so the logging rules can be checked without noise in the test output.
+  async function captureErrors(run: () => Promise<unknown>): Promise<string[]> {
+    const logged: string[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "))
+    }
+    try {
+      await run()
+    } finally {
+      console.error = original
+    }
+    return logged
+  }
+
+  test("a null input is refused with 400, never thrown (request)", async () => {
+    const { deps, sent, claimed } = requestDeps()
+    const r = await requestCore(deps, null as never)
+    expect(r.status).toBe(400)
+    expect(sent).toEqual([])
+    expect(claimed).toEqual([])
+  })
+
+  test("a null input is refused with 400, never thrown (use)", async () => {
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, undefined as never)
+    expect(r.status).toBe(400)
+    expect(calls).toEqual([])
+  })
+
+  test("a bad body is refused with 400 and nothing is sent", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: null })
+    expect(r.status).toBe(400)
+    const r2 = await requestCore(deps, { ip: "1.2.3.4", body: "not an object" })
+    expect(r2.status).toBe(400)
+    expect(sent).toEqual([])
+  })
+
+  test("the 503 body is the constant and carries no error text", async () => {
+    const { deps } = requestDeps({
+      claimIp: async () => {
+        throw new Error("db password is hunter2")
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r).toEqual({ status: 503, body: { message: SAFE_DEFAULT_MESSAGE } })
+    expect(JSON.stringify(r)).not.toContain("hunter2")
+  })
+
+  test("a use whose lookup returns nothing gets a 400 neutral message", async () => {
+    const { deps } = linkDeps({ useLink: async () => undefined as never })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r).toEqual({ status: 400, body: { message: "This link cannot be used. Ask for a new one." } })
+  })
+
+  test("a rejected send call is logged with constant text, without the address, and the answer stays a neutral 200", async () => {
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        throw new Error("network down for owner@example.com")
+      },
+    })
+    let r: { status: number } | undefined
+    const logged = await captureErrors(async () => {
+      r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    })
+    expect(r?.status).toBe(200)
+    expect(logged.length).toBe(1)
+    expect(logged[0]).toContain("errored before a send was confirmed")
+    expect(logged.join(" ")).not.toContain("owner@example.com")
+  })
+
+  test("a store or database error before the send logs its own text, never the send-failed text", async () => {
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        throw new Error("db down")
+      },
+    })
+    const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+    expect(logged.join(" ")).toContain("errored before a send was confirmed")
+    expect(logged.join(" ")).not.toContain("send failed")
+  })
+
+  test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
+    const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "rate_limited" }) })
+    const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+    expect(logged).toEqual([])
+  })
+
+  test("with a background hook, a rejected send still resolves the handed task (no unhandled rejection)", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: async () => {
+        throw new Error("db down")
+      },
+    })
+    await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+    await expect(Promise.all(pending)).resolves.toBeDefined()
+  })
+})
