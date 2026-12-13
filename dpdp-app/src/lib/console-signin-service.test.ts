@@ -279,7 +279,9 @@ describe("audit lines (no tokens, no raw e-mail)", () => {
   })
 })
 
-describe("concurrency: the per-key claim holds under parallel requests", () => {
+// LIMIT: this describe runs against the in-memory store, whose claim has no awaits and no database lock, so it proves the
+// service logic under parallel calls, NOT the SQL lock. The SQL lock is tested with fake SQL in console-signin-store.test.ts and on a real Postgres by the check script.
+describe("concurrency (in-memory store only: the SQL lock is NOT exercised here)", () => {
   test("30 parallel requests on one key with a limit of 20 give exactly 20 accepted", async () => {
     const store = memoryStore()
     const results = await Promise.all(Array.from({ length: 30 }, () => store.claimKeySlot("ip:x", 1000, 20, LINK_REQUEST_WINDOW_MS)))
