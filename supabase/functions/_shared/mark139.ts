@@ -28,7 +28,7 @@ const MARK_139_HTML =
 // A mark is any element whose class list has the token mark139 (quoted, unquoted, any attribute order or spacing).
 // The element is removed whole, up to its matching close tag (nested same-name tags are counted). Attribute values
 // are read whole, so a ">" inside a quoted value does not end the tag. html, head and body are never removed.
-const OPEN_TAG_RE = /<([a-zA-Z][\w-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
+const OPEN_TAG_RE = /<([a-zA-Z][\w-]*)((?:\s*[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
 const ATTR_RE = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 const NEVER_REMOVE = new Set(["html", "head", "body"])
 
