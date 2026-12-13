@@ -1,6 +1,6 @@
 # veridian-dpdp
 
-Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge Functions, inbound-mail worker, CI workflows). Private repository.
+Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge Functions, inbound-mail worker, CI workflows). Public repository since 13 Dec 2026 (owner decision; a full-history scan found no real secrets).
 
 **This is a COPY made on 3 Nov 2026 from FChecklist/compliance-tracker commit `7ff2f835d78e097314f5539ee1d554cac1b71b7b` (code only, no history). The live deploy still comes from compliance-tracker until the owner approves the switch-over.** Nothing in this repo deploys by itself: the deploy, smoke and site-health workflows are manual-only (`workflow_dispatch`) and marked DISABLED-IN-COPY.
 
