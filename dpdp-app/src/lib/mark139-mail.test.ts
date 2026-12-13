@@ -148,6 +148,13 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     expect(out).toContain(comment)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(2) // the top mark, plus the one inside the comment, which is left as it was
   })
+  test("a commented-out <body> is not the body: the mark goes in the real body, and retries do not stack", () => {
+    const html = `<html><!-- <body> --><body><p>x</p></body></html>`
+    const once = withMark139Html(html)
+    expect(once.indexOf('<body><div class="mark139')).toBeGreaterThanOrEqual(0)
+    expect(withMark139Html(withMark139Html(once))).toBe(once)
+    expect(once.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
     expect(withMark139Html(once)).toBe(once)
