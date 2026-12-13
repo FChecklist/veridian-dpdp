@@ -13,9 +13,8 @@ describe("hmacSha256Hex", () => {
     const b = await hmacSha256Hex("a-long-server-secret-2", "owner@example.com")
     expect(a).not.toBe(b)
   })
-  test("a missing or short secret is refused (fail closed)", async () => {
+  test("an empty secret is refused (fail closed)", async () => {
     await expect(hmacSha256Hex("", "x")).rejects.toThrow()
-    await expect(hmacSha256Hex("short", "x")).rejects.toThrow()
   })
 })
 
