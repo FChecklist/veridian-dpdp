@@ -2,11 +2,14 @@
 // Change ID: CHG-P07-20261213-SIGNINROUTE. Date: 2026-12-13.
 // Plain English: the rules for the two sign-in requests, with NO on/off switch in this file. The on/off switch lives only in
 // console-signin-route.ts, which is the one place the mounting code calls. Tests call these functions directly.
-// Request rules, in order: address format; the network address must be a real one (no "unknown" shared bucket); a per-network
-// limit that counts EVERY well-formed request, registered or not; then the recipient check. Only a REGISTERED address reaches the
-// service-wide send ceiling and a mail, so unknown addresses cannot use the ceiling up and cannot cause mail.
+// Request rules, in order: address format; a real network address (no "unknown" shared bucket); a per-network limit that counts
+// EVERY well-formed request, registered or not; then the recipient check. Both kinds of recipient get the SAME answer straight
+// away, and the rest of the work (the per-address check, the service-wide ceilings, the mail) runs in the background, so the
+// timing does not reveal who is registered.
+// A registered address: the per-address limit is checked FIRST; the service-wide send ceiling is claimed only after that passes,
+// so refused requests never use a global slot.
+// An unregistered address: it is counted against its own global ceiling, so unknown traffic has a bound too, and nothing is mailed.
 // Use rules, in order: a real network address; a per-network use limit; a token; then the service.
-// Every answer after the recipient check is the same neutral body, so the response never says who is registered.
 // Responses never contain a token, a raw address or a reason string.
 import { isAuthorisedRecipient } from "./console-guards"
 import { isPlausibleAddress } from "./console-signin-service"
@@ -25,13 +28,18 @@ export type RequestDeps = {
   registered: ReadonlySet<string>
   /** Per-network limit for EVERY well-formed request. Checked and recorded in one atomic step. */
   claimIp: (ip: string, atMs: number) => Promise<GuardOutcome>
-  /** Service-wide ceiling, counted for REGISTERED sends only. Checked and recorded in one atomic step. */
+  /** Service-wide ceiling for REGISTERED sends. Claimed only after the per-address check has passed. */
   claimSend: (atMs: number) => Promise<GuardOutcome>
-  /** Sends the link through the service (requestSignInLink). Only called for registered recipients. */
-  requestLink: (address: string) => Promise<{ ok: true } | { ok: false; reason: string }>
+  /** Service-wide ceiling for UNREGISTERED requests, so unknown traffic is bounded too. Its result is never shown. */
+  claimUnregistered: (atMs: number) => Promise<GuardOutcome>
+  /**
+   * Sends the link through the service (requestSignInLink). It runs the per-address check first, then calls allowSend
+   * (the service-wide ceiling), and only then sends. Only called for registered recipients.
+   */
+  requestLink: (address: string, allowSend: () => Promise<boolean>) => Promise<{ ok: true } | { ok: false; reason: string }>
   /**
    * Keeps a background task alive after the answer is sent (on Workers: ctx.waitUntil). The mounting code MUST pass it.
-   * If it is ever absent, the send is awaited: slower, but no send is dropped.
+   * If it is ever absent, the work is awaited: slower, but nothing is dropped.
    */
   background?: (task: Promise<unknown>) => void
 }
@@ -54,6 +62,16 @@ const TOO_MANY: RouteResult = { status: 429, body: { message: signInRequestView(
 const SAFE: RouteResult = { status: 503, body: { message: SAFE_DEFAULT_MESSAGE } }
 const NEUTRAL: RouteResult = { status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } }
 
+/** Turns a ceiling claim into a yes/no; any store error counts as no (nothing is sent). */
+async function ceilingAllows(claim: () => Promise<GuardOutcome>): Promise<boolean> {
+  try {
+    return (await claim()).ok === true
+  } catch {
+    console.error("console-signin: a service-wide ceiling check errored; nothing was sent")
+    return false
+  }
+}
+
 export async function requestCore(d: RequestDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
   const address = (input.body as { address?: unknown } | null | undefined)?.address
   if (!isPlausibleAddress(address)) {
@@ -70,32 +88,27 @@ export async function requestCore(d: RequestDeps, input: { ip: string; body: unk
   }
   if (!ipOutcome.ok) return TOO_MANY
 
-  // Unregistered: the same neutral answer, and nothing is counted against the send ceiling or mailed.
-  if (!isAuthorisedRecipient(address, d.registered)) return NEUTRAL
-
-  // Registered: the service-wide ceiling applies to sends only. A refusal or a store error here gives the SAME neutral answer
-  // and sends nothing, so the response cannot reveal the ceiling or the registration.
-  let sendOutcome: GuardOutcome
-  try {
-    sendOutcome = await d.claimSend(now)
-  } catch {
-    console.error("console-signin: send ceiling check errored before a send was confirmed")
-    return NEUTRAL
-  }
-  if (!sendOutcome.ok) return NEUTRAL
-
-  // The answer must not wait for mail, or the timing would reveal who is registered. The send goes to the host's
-  // background hook and is never left running unowned. Sync throws are caught by the Promise.resolve wrapper.
-  const task = Promise.resolve()
-    .then(() => d.requestLink(address))
-    .then(
-      (r) => {
-        // The service has already written the audit line. Here we log only a constant text: never an address or a token.
-        if (!r.ok && r.reason === "send_failed") console.error("console-signin: sign-in link send failed (see audit log)")
-      },
-      // A rejection here is NOT a refused send. It is a store or database error raised before the send was confirmed.
-      () => console.error("console-signin: sign-in link request errored before a send was confirmed"),
-    )
+  // The answer must not wait for the recipient-specific work, or the timing would reveal who is registered. Both kinds of
+  // recipient start their background work at the same point and answer the same way.
+  const registered = isAuthorisedRecipient(address, d.registered)
+  const task: Promise<unknown> = registered
+    ? Promise.resolve()
+        // Per-address check first (inside the service); the service-wide ceiling is claimed only after it passes.
+        .then(() => d.requestLink(address, () => ceilingAllows(() => d.claimSend(now))))
+        .then(
+          (r) => {
+            // The service has already written the audit line. Here we log only a constant text: never an address or a token.
+            if (!r.ok && r.reason === "send_failed") console.error("console-signin: sign-in link send failed (see audit log)")
+          },
+          // A rejection here is NOT a refused send: it is a store or database error raised before the send was confirmed.
+          () => console.error("console-signin: sign-in link request errored before a send was confirmed"),
+        )
+    : Promise.resolve()
+        .then(() => d.claimUnregistered(now))
+        .then(
+          () => undefined,
+          () => console.error("console-signin: unregistered-traffic ceiling errored"),
+        )
   if (d.background) d.background(task)
   else await task
   return NEUTRAL
