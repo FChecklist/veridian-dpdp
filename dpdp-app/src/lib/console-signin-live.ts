@@ -69,7 +69,8 @@ export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
     newToken: randomToken,
     newId: randomId,
     send,
-    allowRefusalAudit: async () => (await store.claimKeySlot(REFUSAL_AUDIT_KEY, now(), REFUSAL_AUDIT_DAILY_LIMIT, DAY_MS)).ok === true,
+    // ensureRole() first, as every store call does (audit W5): the role check cannot be skipped on this path.
+    allowRefusalAudit: async () => (await ensureRole(), await store.claimKeySlot(REFUSAL_AUDIT_KEY, now(), REFUSAL_AUDIT_DAILY_LIMIT, DAY_MS)).ok === true,
   })
   // Fail closed: the role is checked once (success is remembered; a failure is retried on the next request).
   let roleOk: Promise<void> | null = null
@@ -103,7 +104,11 @@ export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
       return store.claimKeySlot(UNREGISTERED_CEILING_KEY, atMs, UNREGISTERED_GLOBAL_LIMIT, GUARD_WINDOW_MS)
     },
     // allowSend is the service-wide send ceiling; the service asks it only after this address's own limit has passed.
-    requestLink: (address, allowSend) => requestSignInLink({ ...svc(), allowSend }, address),
+    // ensureRole() first, as every store call does (audit W5).
+    requestLink: async (address, allowSend) => {
+      await ensureRole()
+      return requestSignInLink({ ...svc(), allowSend }, address)
+    },
     useLink: async (token) => {
       await ensureRole()
       return consumeSignInLink(svc(), token)

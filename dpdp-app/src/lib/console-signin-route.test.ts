@@ -1,4 +1,6 @@
 // Sign-in route tests (P07 live wiring). Project: P07 (DPDP). Tests first; fake dependencies only.
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse, makeRouteHandlers, switchIsOn } from "./console-signin-route"
 import { consumeLinkCore, NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
@@ -205,6 +207,7 @@ describe("use rules", () => {
     const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(200)
     expect(r.body.message).toBe(LINK_VALID)
+    expect(Object.keys(r.body)).toEqual(["message"]) // the success body carries the message only (main test, restored)
     expect(JSON.stringify(r.body)).not.toContain("owner@example.com")
     expect(r.body.message).not.toContain("signed in")
   })
@@ -318,6 +321,8 @@ describe("main route tests restored (audit V3)", () => {
     expect(r.status).toBe(400)
     const r2 = await requestCore(deps, { ip: "1.2.3.4", body: "not an object" })
     expect(r2.status).toBe(400)
+    const r3 = await requestCore(deps, { ip: "1.2.3.4", body: { address: 42 } })
+    expect(r3.status).toBe(400)
     expect(sent).toEqual([])
   })
 
@@ -370,11 +375,12 @@ describe("main route tests restored (audit V3)", () => {
   })
 
   test("normal refusals (locked, rate limited) are NOT logged as send failures", async () => {
-    const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "rate_limited" }) })
-    const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
-    expect(logged).toEqual([])
+    for (const reason of ["rate_limited", "locked"]) {
+      const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason }) })
+      const logged = await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
+      expect(logged).toEqual([])
+    }
   })
-
   test("with a background hook, a rejected send still resolves the handed task (no unhandled rejection)", async () => {
     const pending: Promise<unknown>[] = []
     const { deps } = requestDeps({
@@ -479,5 +485,25 @@ describe("the wrappers, switch on and switch off (audit W4)", () => {
     expect((await handleSignInUse(useDeps, { ip: "1.2.3.4", body: { token: "t" } })).status).toBe(404)
     expect(sent).toEqual([])
     expect(calls).toEqual([])
+  })
+})
+
+// The on/off seam (makeRouteHandlers) is for tests only. No production file may use it (audit W5).
+describe("the switch seam stays out of production code (audit W5)", () => {
+  test("no non-test file under dpdp-app/src or dpdp-app/functions mentions makeRouteHandlers, except the route module", () => {
+    const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions")]
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) {
+          walk(path)
+        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !path.endsWith("console-signin-route.ts")) {
+          if (readFileSync(path, "utf8").includes("makeRouteHandlers")) offenders.push(path)
+        }
+      }
+    }
+    for (const root of roots) walk(root)
+    expect(offenders).toEqual([])
   })
 })

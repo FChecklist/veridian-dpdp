@@ -10,7 +10,6 @@
 create or replace function public.dpdp_signin_prune() returns void
 language plpgsql
 security invoker
-set search_path = public
 as $$
 declare
   now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000)::bigint;

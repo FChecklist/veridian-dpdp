@@ -17,7 +17,7 @@ Applied by the coordinator on the owner's instruction, after a zero-table pre-ch
 
 | Table | Holds | Age column | Kept for | Basis |
 |---|---|---|---|---|
-| console_signin_requests | one row per link request (rate limit). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store also deletes this key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot), so the table does not grow per key. |
+| console_signin_requests | one row per link request (rate limit). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store deletes a key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot): that covers the hashed IP keys and the service rows (send:all, use:all, unreg:all, audit:refusals). The address-keyed link requests (claimRequestSlot) have NO in-path delete; they are removed only by the 1-day prune, which is not applied yet. |
 | console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads only the last 30 minutes (KNOWN_ISSUES item 3) |
 | console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 | console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
@@ -43,10 +43,12 @@ Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule
 Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any host other than localhost, 127.0.0.1 or ::1. It creates a random schema, sets `search_path` on every pooled connection, applies `0001` and `0002` inside it, and runs four checks:
 1. 30 parallel claims on one key, limit 20: exactly 20 succeed.
 2. The connecting role has BYPASSRLS (the code's rule; table ownership is not accepted).
-3. The 1-day window: request and failure rows 2 days old are deleted; rows 1 hour old are kept.
-4. The 180-day window: link and audit rows 200 days old are deleted; rows 100 days old are kept.
+3. The 1-day window, through the SQL function `public.dpdp_signin_prune()` (the same statement pg_cron will run): request and failure rows 2 days old are deleted; rows 1 hour old are kept.
+4. The 180-day window, through the same SQL function: link and audit rows 200 days old are deleted; rows 100 days old are kept. The check applies 0003 to the throwaway database only (its revoke lines are skipped, since a local database may lack the anon and authenticated roles).
 
 Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or a host refusal, stops the switch-on. The script then drops its schema.
+
+**Status: NOT RUN.** No local database has been used for this check yet. The owner runs it on a local throwaway Postgres, and it must pass before 0003 is applied to verdian-ai (precondition P-PG). Until then the prune SQL is tested only by reading it.
 
 Owner checklist:
 1. Start a LOCAL throwaway Postgres on your own machine (for example a Docker container). Never use the Supabase project URL.

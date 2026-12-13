@@ -13,7 +13,6 @@ import postgres from "postgres"
 import { readFileSync } from "node:fs"
 import { createSigninStore } from "../src/lib/console-signin-store"
 import { sqlClientFromPg } from "../src/lib/console-signin-pg"
-import { pruneSigninTables } from "../src/lib/console-signin-prune"
 import { assertLocalDatabaseUrl, isLoopbackServerAddr } from "./signin-pg-guard"
 
 // F1: the whole URL is checked against the allow-list first, before any connection is made (see signin-pg-guard.ts).
@@ -44,8 +43,11 @@ if (!isLoopbackServerAddr(addr[0]?.a ?? null)) {
 try {
   await admin.unsafe(`create schema ${schema}`)
   const migrate = withPath(1)
-  for (const f of ["../../db/console/0001_console_roles.sql", "../../db/console/0002_console_signin_tables.sql"]) {
-    await migrate.unsafe(readFileSync(new URL(f, import.meta.url), "utf8"))
+  // 0003 (the prune) is applied here ONLY inside this throwaway database, so its SQL function can be run and counted.
+  // Its revoke lines are skipped: a local database may not have the anon and authenticated roles. The function is public.dpdp_signin_prune().
+  for (const f of ["../../db/console/0001_console_roles.sql", "../../db/console/0002_console_signin_tables.sql", "../../db/console/0003_console_signin_prune.sql"]) {
+    const text = readFileSync(new URL(f, import.meta.url), "utf8").split("\n").filter((line) => !/^\s*revoke\b/i.test(line)).join("\n")
+    await migrate.unsafe(text)
   }
   await migrate.end()
 
@@ -68,17 +70,19 @@ try {
   await sql.unsafe(`insert into console_signin_links (id, address_key, exact_address, token_hash, issued_at_ms, used) values ('link-old', 'k', 'a@example.com', 'h-old', ${NOW - 200 * DAY}, false), ('link-new', 'k', 'a@example.com', 'h-new', ${NOW - 100 * DAY}, false)`)
   await sql.unsafe(`insert into console_audit_events (kind, actor, at_ms) values ('x', 'a', ${NOW - 200 * DAY}), ('y', 'a', ${NOW - 100 * DAY})`)
 
-  await pruneSigninTables(pg, NOW)
+  // The SQL function itself is what the gate runs (the same statement pg_cron will run).
+  await sql.unsafe("select public.dpdp_signin_prune()")
 
   const left = async (table: string, col: string) => (await sql!.unsafe(`select ${col} as v from ${table}`)).map((r) => String(r.v))
   const reqs = await left("console_signin_requests", "address_key")
   const fails = await left("console_signin_failures", "address_key")
-  check("1-day window: rows 2 days old are deleted and rows 1 hour old are kept", !reqs.includes("req-old") && reqs.includes("req-new") && !fails.includes("fail-old") && fails.includes("fail-new"))
+  check("dpdp_signin_prune, 1-day window: rows 2 days old are deleted and rows 1 hour old are kept", !reqs.includes("req-old") && reqs.includes("req-new") && !fails.includes("fail-old") && fails.includes("fail-new"))
   const links = await left("console_signin_links", "id")
   const audit = await left("console_audit_events", "kind")
-  check("180-day window: rows 200 days old are deleted and rows 100 days old are kept", !links.includes("link-old") && links.includes("link-new") && !audit.includes("x") && audit.includes("y"))
+  check("dpdp_signin_prune, 180-day window: rows 200 days old are deleted and rows 100 days old are kept", !links.includes("link-old") && links.includes("link-new") && !audit.includes("x") && audit.includes("y"))
 } finally {
   if (sql) await sql.end()
+  await admin.unsafe("drop function if exists public.dpdp_signin_prune()").catch(() => undefined)
   await admin.unsafe(`drop schema if exists ${schema} cascade`).catch(() => undefined)
   await admin.end()
 }
