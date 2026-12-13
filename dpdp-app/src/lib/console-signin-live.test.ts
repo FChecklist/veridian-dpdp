@@ -34,15 +34,6 @@ function recordingPg(seen: Seen, bypass = true): PgLike {
   return make()
 }
 
-function fakeFetch() {
-  const calls: string[] = []
-  const f = (async (url: string) => {
-    calls.push(url)
-    return new Response("", { status: 200 })
-  }) as unknown as typeof fetch
-  return { f, calls }
-}
-
 async function plainSha256Hex(s: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("")
