@@ -1,5 +1,5 @@
 -- APPLIED to verdian-ai (pcrjmlpuqsbocqfwoxod) on 13 Dec 2026 by the coordinator, after a zero-table pre-check (DEC-P07-011). This header is the record of what was applied.
--- DEC-P07-004: the row-level-security line below is accepted as part of this table definition (safe by default).
+-- Creates the roles table. Applied as recorded in line 1; this is the record, not a draft.
 -- DPDP console: roles table (P07 module 1, DEC-P07-003).
 -- Plain English: this file ONLY creates the table that holds each person's role.
 -- Applied to verdian-ai on 13 Dec 2026 (DEC-P07-011). Further changes to this table need an owner-approved migration.
