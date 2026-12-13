@@ -77,6 +77,11 @@ export interface ServiceDeps {
   newId: () => string
   /** Sends the link to the exact address. The token goes only into this call, never to a log. */
   send: (to: string, token: string) => Promise<void>
+  /**
+   * The service-wide send ceiling, asked AFTER this address's own limit has passed and BEFORE anything is stored or sent.
+   * A refusal sends nothing. Optional: absent in the in-memory tests.
+   */
+  allowSend?: () => Promise<boolean>
 }
 
 export type RequestResult = { ok: true } | { ok: false; reason: string }
@@ -106,6 +111,12 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
   if (!slot) {
     await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
     return { ok: false, reason: "rate_limited" }
+  }
+  // The service-wide ceiling is asked only now, after this address's own limit has passed, so a refused address never
+  // uses a global slot. A refusal here sends nothing (the caller answers neutrally).
+  if (d.allowSend && !(await d.allowSend())) {
+    await d.store.audit_event({ kind: "signin_link_refused", actor, at: now })
+    return { ok: false, reason: "global_rate_limited" }
   }
 
   const token = d.newToken()
