@@ -99,6 +99,19 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return rows[0] ? toLink(rows[0]) : null
     },
 
+    async listRequestTimes(key: string, sinceMs: number): Promise<number[]> {
+      // Request history for the IP and global counts: only the times inside the window the caller asks for.
+      const rows = await db.query(
+        "SELECT at_ms FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2 ORDER BY at_ms",
+        [key, sinceMs],
+      )
+      return rows.map((r) => num(r.at_ms))
+    },
+
+    async insertRequestTime(key: string, at: number): Promise<void> {
+      await db.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, at])
+    },
+
     async audit_event(e: AuditEvent): Promise<void> {
       // Kind, hashed actor and time only. No token, no raw address.
       await db.query("INSERT INTO console_audit_events (kind, actor, at_ms) VALUES ($1, $2, $3)", [e.kind, e.actor, e.at])
