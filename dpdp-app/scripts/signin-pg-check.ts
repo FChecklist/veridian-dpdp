@@ -111,13 +111,24 @@ try {
     await sql.end()
   }
 } finally {
-  // Clean up only what this run created (the precheck refused anything that already existed).
-  if (created) {
-    await conn.unsafe("drop function if exists public.dpdp_signin_prune()").catch(() => undefined)
-    for (const t of OWNED_TABLES) await conn.unsafe(`drop table if exists public.${t} cascade`).catch(() => undefined)
+  // Clean up only what this run created (the precheck refused anything that already existed). A failed drop is REPORTED and
+  // makes the run fail; it is never swallowed, because a leftover function or role would change the next run.
+  const cleanupErrors: string[] = []
+  const drop = async (statement: string): Promise<void> => {
+    try {
+      await conn.unsafe(statement)
+    } catch (e) {
+      cleanupErrors.push(`${statement}: ${(e as Error).message}`)
+    }
   }
-  for (const role of createdRoles) await conn.unsafe(`drop role if exists ${role}`).catch(() => undefined)
+  if (created) {
+    await drop("drop function if exists public.dpdp_signin_prune()")
+    for (const t of OWNED_TABLES) await drop(`drop table if exists public.${t} cascade`)
+  }
+  for (const role of createdRoles) await drop(`drop role if exists ${role}`)
   await conn.end()
+  for (const line of cleanupErrors) console.log(`FAIL cleanup: ${line}`)
+  if (cleanupErrors.length > 0) failed++
 }
 console.log(failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`)
 process.exit(failed === 0 ? 0 : 1)

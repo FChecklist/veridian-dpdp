@@ -1,5 +1,5 @@
 // Sign-in REAL-POSTGRES CHECK, the GUARD (P07). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
-// Change ID: CHG-P07-20261213-SIGNINPGGUARD. Date: 2026-12-14.
+// Change ID: CHG-P07-20261213-SIGNINPGGUARD. Date: 2026-12-13.
 // Plain English: the check script creates schemas and deletes rows, so it must never reach a hosted database. Different URL
 // parsers disagree about where the host is (WHATWG ends the authority at "#"; the Postgres driver ends it only at "/" or "?"
 // and takes the host after the LAST "@"). So the guard is a strict ALLOW-LIST on the whole string, not a parser. First every

@@ -18,11 +18,11 @@ Applied by the coordinator on the owner's instruction, after a zero-table pre-ch
 | Table | Holds | Age column | Kept for | Basis |
 |---|---|---|---|---|
 | console_signin_requests | one row per link request (rate limit), keyed by the PLAIN e-mail address in address_key (rateLimitKey: lower-cased, plus-tag removed). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store deletes a key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot): that covers the hashed IP keys and the service rows (send:all, use:all, unreg:all, audit:refusals). The address-keyed link requests (claimRequestSlot) have NO in-path delete; they are removed only by the 1-day prune, which is not applied yet. |
-| console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads every retained row; a failure older than 1 day can change a decision only in a flood that runs across the 1-day boundary (KNOWN_ISSUES item 3). Holds the PLAIN e-mail address in address_key (rateLimitKey). |
+| console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: a failure older than 1 day can change a decision only if failures have had no gap longer than 15 minutes from before the 1-day boundary up to the decision time (KNOWN_ISSUES item 3). Holds the PLAIN e-mail address in address_key (rateLimitKey). |
 | console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 | console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 
-Why 1 day: the lock window and the lock are 15 minutes, so for normal traffic a failure older than 1 day does not matter. The exception is a token holder flooding across the 1-day boundary, recorded in KNOWN_ISSUES item 3.
+Why 1 day: a gap of more than 15 minutes between two consecutive failure rows cuts the chain (a window keeps only failures within 15 minutes, and a lock ends 15 minutes after its trip). Rows older than 1 day can therefore matter only inside an unbroken flood that spans the 1-day boundary and runs up to the decision time. That is the known limit, KNOWN_ISSUES item 3, and it applies to any finite retention period, not only to 1 day.
 
 Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule, used by tests and manual runs). SQL: `db/console/0003_console_signin_prune.sql` (`public.dpdp_signin_prune()`).
 

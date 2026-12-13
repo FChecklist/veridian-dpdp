@@ -154,19 +154,6 @@ describe("request rules", () => {
     expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
     expect(sent).toEqual([])
   })
-  test("a refused ADDRESS limit answers neutrally and sends nothing (the ordering itself is tested in the real service, console-signin-service.test.ts)", async () => {
-    // The service refuses on the address limit before it asks for the ceiling: the ceiling must not be claimed.
-    const { deps, sent, claimed } = requestDeps({
-      requestLink: async () => {
-        claimed.push("address")
-        return { ok: false, reason: "rate_limited" }
-      },
-    })
-    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
-    expect(claimed).not.toContain("send")
-    expect(sent).toEqual([])
-  })
   test("a failed send does not change the answer", async () => {
     const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
     const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
@@ -532,18 +519,24 @@ describe("the wrapper with the switch on: null and bad bodies (audit V6 N9)", ()
 
 // The cores are reached only through the switch wrappers (audit V7): no production file may import requestCore or
 // consumeLinkCore except the route module, which checks the switch first.
-describe("requestCore and consumeLinkCore have one importer (audit V7)", () => {
-  test("only console-signin-route.ts imports requestCore or consumeLinkCore", () => {
+describe("requestCore and consumeLinkCore have one user (audit V7, V8)", () => {
+  test("no production file references requestCore or consumeLinkCore except the route module and the core itself", () => {
+    // Every production root. Any form counts: named or namespace import, re-export, dynamic import(), a bare reference.
     const roots = [join(import.meta.dir, ".."), join(import.meta.dir, "..", "..", "functions"), join(import.meta.dir, "..", "..", "scripts")]
-    const routeModule = join(import.meta.dir, "console-signin-route.ts")
-    const importsCore = /import\s[^;]*?\b(requestCore|consumeLinkCore)\b[^;]*?from\s/
+    const allowed = new Set([join(import.meta.dir, "console-signin-route.ts"), join(import.meta.dir, "console-signin-route-core.ts")])
+    const reference = /\b(requestCore|consumeLinkCore)\b/
     const offenders: string[] = []
     const walk = (dir: string): void => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name)
-        if (statSync(path).isDirectory()) walk(path)
-        else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
-          if (importsCore.test(readFileSync(path, "utf8"))) offenders.push(path)
+        if (statSync(path).isDirectory()) {
+          walk(path)
+        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !allowed.has(path)) {
+          const code = readFileSync(path, "utf8")
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("//"))
+            .join("\n")
+          if (reference.test(code)) offenders.push(path)
         }
       }
     }

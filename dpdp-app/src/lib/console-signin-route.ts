@@ -1,5 +1,5 @@
 // Console sign-in ROUTE switch (P07). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
-// Change ID: CHG-P07-20261213-SIGNINROUTE. Date: 2026-12-14.
+// Change ID: CHG-P07-20261213-SIGNINROUTE. Date: 2026-12-13.
 // Plain English: the ONE on/off switch for the sign-in routes. It is false in the shipped code, so both handlers answer 404 and
 // read nothing. The rules themselves are in console-signin-route-core.ts. The Pages Functions under
 // dpdp-app/functions/api/console/signin mount these (see _signin-wiring.ts).
