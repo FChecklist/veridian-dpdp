@@ -50,8 +50,15 @@ function memoryStore(): MemStore {
       return { ...l }
     },
     async audit_event(e) { audit.push(e) },
-    async listRequestTimes(k, since) { return (requests.get(k) ?? []).filter((t) => t >= since) },
-    async insertRequestTime(k, at) { requests.set(k, [...(requests.get(k) ?? []), at]) },
+    // Atomic: no await inside, so two calls can never both see room under the limit (one JS turn each).
+    async claimGuardSlots(ipKey, allKey, atMs, lim) {
+      const inWin = (k) => (requests.get(k) ?? []).filter((t) => t >= atMs - lim.windowMs)
+      if (inWin(ipKey).length >= lim.ipLimit) return { ok: false, reason: "ip_rate_limited" }
+      if (inWin(allKey).length >= lim.allLimit) return { ok: false, reason: "global_rate_limited" }
+      requests.set(ipKey, [...(requests.get(ipKey) ?? []), atMs])
+      requests.set(allKey, [...(requests.get(allKey) ?? []), atMs])
+      return { ok: true }
+    },
   }
 }
 
