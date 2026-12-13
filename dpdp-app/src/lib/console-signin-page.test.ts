@@ -33,16 +33,17 @@ describe("sign-in page when enabled", () => {
     expect(m.message).toContain("try again in 15 minutes")
     expect(m.tone).toBe("error")
   })
-  test("the use phase shows signed-in only on a real success", () => {
+  test("the use phase shows the link-accepted message only on a real success (no session is claimed)", () => {
     const ok = signInPageModel({ enabled: true, phase: "use", result: { ok: true, address: "a@example.com" } })
-    expect(ok.message).toBe("You are signed in.")
+    expect(ok.message).toBe("This link is valid. Console sign-in is not switched on yet.")
+    expect(ok.message).not.toContain("You are signed in")
     const bad = signInPageModel({ enabled: true, phase: "use", result: { ok: false, reason: "expired" } })
     expect(bad.message).toBe("This link cannot be used. Ask for a new one.")
     expect(bad.message).not.toContain("signed in")
   })
   test("a malformed result never shows signed in", () => {
     const m = signInPageModel({ enabled: true, phase: "use", result: { ok: "true" } as never })
-    expect(m.message).not.toBe("You are signed in.")
+    expect(m.message).not.toBe("This link is valid. Console sign-in is not switched on yet.")
   })
 })
 
