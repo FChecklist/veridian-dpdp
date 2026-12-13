@@ -10,7 +10,9 @@ export const onRequestPost = async (ctx: Ctx): Promise<Response> => {
   const deps = liveDeps(ctx.env)
   if (deps === null) return unconfigured()
   const body = await readJson(ctx.request)
-  const result = await handleSignInUse(deps, { body })
+  // The IP is the edge-supplied client address. It is used only as a rate-limit key (keyed hash), never stored raw.
+  const ip = ctx.request.headers.get("cf-connecting-ip") ?? "unknown"
+  const result = await handleSignInUse(deps, { ip, body })
   return new Response(JSON.stringify(result.body), {
     status: result.status,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
