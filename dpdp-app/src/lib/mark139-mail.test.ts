@@ -119,7 +119,8 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
   test("a mark that nests a same-name tag is removed whole (no stray close tag)", () => {
     const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><div>${MARK_139_TEXT}</div></div></body></html>`)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
-    expect(out.split("</div>").length - 1).toBe(0)
+    // The one correct mark at the top carries its own </div>; the removed mark must not leave another.
+    expect(out.split("</div>").length - 1).toBe(1)
   })
   test("a mark with no close tag keeps the text after it (only its open tag goes)", () => {
     const out = withMark139Html(`<html><body><span class="mark139">${MARK_139_TEXT}Body text</body></html>`)
