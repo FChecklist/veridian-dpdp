@@ -49,10 +49,8 @@ export type AuditEvent = { kind: string; actor: string; at: number }
 
 export interface SigninStore {
   listFailureTimes(key: string): Promise<number[]>
-  /** Request times for a key at or after sinceMs (the IP and global request counts use this). Read only. */
-  listRequestTimes(key: string, sinceMs: number): Promise<number[]>
-  /** Records one request time for a key (the IP and global request counts). Plain insert, no limit check. */
-  insertRequestTime(key: string, at: number): Promise<void>
+  /** ATOMIC: checks the per-network and the service-wide request limits and records the request only when both pass. */
+  claimGuardSlots(ipKey: string, allKey: string, atMs: number, limits: { ipLimit: number; allLimit: number; windowMs: number }): Promise<{ ok: true } | { ok: false; reason: string }>
   recordFailure(key: string, at: number): Promise<void>
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
