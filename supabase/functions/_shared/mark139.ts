@@ -41,14 +41,34 @@ function hasMarkClass(attrText: string): boolean {
   return false
 }
 
+type Range = [number, number]
+
+// The spans of HTML comments. An unclosed comment runs to the end of the document.
+function commentRanges(html: string): Range[] {
+  const ranges: Range[] = []
+  let i = html.indexOf("<!--")
+  while (i >= 0) {
+    const close = html.indexOf("-->", i + 4)
+    const end = close < 0 ? html.length : close + 3
+    ranges.push([i, end])
+    i = html.indexOf("<!--", end)
+  }
+  return ranges
+}
+
+function inRanges(index: number, ranges: Range[]): boolean {
+  return ranges.some(([s, e]) => index >= s && index < e)
+}
+
 // Index just after the matching close tag for an element named `name` whose open tag ends at `from`; -1 when none.
 // Every tag is read with the quote-aware shape of OPEN_TAG_RE, so a "</div>" or ">" inside a quoted attribute of any
 // other tag is not a tag. Only tags with the same name move the depth count.
-function closeEnd(html: string, name: string, from: number): number {
+function closeEnd(html: string, name: string, from: number, comments: Range[]): number {
   const re = /<(\/?)([a-zA-Z][\w-]*)((?:(?:\s+|(?<=["']))[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
   re.lastIndex = from
   let depth = 1
   for (let m = re.exec(html); m; m = re.exec(html)) {
+    if (inRanges(m.index, comments)) continue
     if ((m[2] ?? "").toLowerCase() !== name) continue
     if (m[1] === "/") {
       depth--
@@ -62,14 +82,22 @@ function closeEnd(html: string, name: string, from: number): number {
 
 
 function stripMarks(html: string): string {
+  const comments = commentRanges(html)
   let out = ""
   let pos = 0
   for (const m of html.matchAll(OPEN_TAG_RE)) {
     const start = m.index ?? 0
     if (start < pos) continue // inside an element already removed
+    if (inRanges(start, comments)) continue // a mark inside an HTML comment is inert: it is not rendered, so it is left alone
     const name = (m[1] ?? "").toLowerCase()
     if (NEVER_REMOVE.has(name) || !hasMarkClass(m[2] ?? "")) continue
-    const end = closeEnd(html, name, start + m[0].length)
+    // A self-closing mark tag (<div class="mark139"/>) has no content and no close tag: only the tag goes.
+    if (/\/\s*>$/.test(m[0])) {
+      out += html.slice(pos, start)
+      pos = start + m[0].length
+      continue
+    }
+    const end = closeEnd(html, name, start + m[0].length, comments)
     out += html.slice(pos, start)
     // With no close tag, the mark is its open tag and its text: both go, up to the next tag (the text after that is kept).
     if (end < 0) {
