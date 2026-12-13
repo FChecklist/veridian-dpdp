@@ -36,7 +36,7 @@ describe("request a link: what the screen says", () => {
 })
 
 describe("use a link: what the screen says", () => {
-  test("a good link signs the person in", () => {
+  test("a valid link is accepted (no session is created in this release, so the screen does not say signed in)", () => {
     const v = signInUseView({ ok: true, address: "owner@example.com" })
     expect(v.tone).toBe("info")
     expect(v.accepted).toBe(true)

@@ -17,7 +17,7 @@ Applied by the coordinator on the owner's instruction, after a zero-table pre-ch
 
 | Table | Holds | Age column | Kept for | Basis |
 |---|---|---|---|---|
-| console_signin_requests | one row per link request (rate limit) | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes |
+| console_signin_requests | one row per link request (rate limit) | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store also deletes this key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot), so the table does not grow per key. |
 | console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads only the last 30 minutes (KNOWN_ISSUES item 3) |
 | console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 | console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |

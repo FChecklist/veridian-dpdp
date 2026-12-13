@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { consumeFromFragment, tokenFromFragment } from "./console-signin-consume"
 
-const TOKEN = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123"
+const TOKEN = "abcDEF123_-abcDEF123_-abcDEF123_-abcDEF123A" // 43 characters, the same shape as a server token
 
 describe("reading the token", () => {
   test("a well-formed fragment gives the token", () => {

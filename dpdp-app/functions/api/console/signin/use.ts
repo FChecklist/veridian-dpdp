@@ -2,11 +2,13 @@
 // Plain English: uses a sign-in link once. Answers 404 while the flag is off. The answer never echoes the address.
 import { handleSignInUse } from "../../../../src/lib/console-signin-route"
 
-import { liveDeps, preBodyGate, readJson, signinFlagOn, unconfigured, type WiringEnv } from "../_signin-wiring"
+import { liveDeps, notFound, preBodyGate, readJson, signinFlagOn, unconfigured, type WiringEnv } from "../_signin-wiring"
 
 type Ctx = { request: Request; env: WiringEnv }
 
 export const onRequestPost = async (ctx: Ctx): Promise<Response> => {
+  // The flag is checked first. The live wiring is read only when the flag is on, so a flag-off request touches nothing.
+  if (!signinFlagOn) return notFound()
   const deps = liveDeps(ctx.env)
   // Order (audit W): flag off = 404, no wiring = 503, not JSON = 415; only then is the body read.
   const gate = preBodyGate(signinFlagOn, deps, ctx.request.headers.get("content-type"))

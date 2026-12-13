@@ -20,7 +20,8 @@ export const LIVE_DB_ENV = "DPDP_SIGNIN_DB_URL"
 export const LIVE_HASH_SECRET_ENV = "DPDP_SIGNIN_HASH_SECRET"
 // One shared key for the service-wide send ceiling. It cannot collide with an address key (addresses contain "@").
 const SEND_CEILING_KEY = "send:all"
-// Unregistered traffic has its own service-wide ceiling (so unknown traffic is bounded), set well above the send ceiling.
+// Unregistered traffic has its own service-wide ceiling, a separate bucket, so unknown traffic cannot use up the send ceiling.
+// It is set to the same 300 per 15 minutes as the send ceiling: the two buckets are separate, the value is a design choice.
 const UNREGISTERED_CEILING_KEY = "unreg:all"
 export const UNREGISTERED_GLOBAL_LIMIT = 300
 // Every use request has a service-wide ceiling too, so rotating addresses cannot drive unbounded writes on the use route.

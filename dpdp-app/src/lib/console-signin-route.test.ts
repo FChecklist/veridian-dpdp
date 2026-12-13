@@ -1,6 +1,6 @@
 // Sign-in route tests (P07 live wiring). Project: P07 (DPDP). Tests first; fake dependencies only.
 import { describe, expect, test } from "bun:test"
-import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse } from "./console-signin-route"
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse, switchIsOn } from "./console-signin-route"
 import { consumeLinkCore, NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
 
 const NOW = 10_000_000
@@ -377,5 +377,21 @@ describe("main route tests restored (audit V3)", () => {
     })
     await captureErrors(() => requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }))
     await expect(Promise.all(pending)).resolves.toBeDefined()
+  })
+})
+
+// Restored (audit W3, B1): only a boolean true switches the routes on. The wrappers use switchIsOn, so this rule is tested
+// directly without a second flag seam.
+describe("only a boolean true enables the route", () => {
+  test("a boolean true is on; every other value is off", () => {
+    expect(switchIsOn(true)).toBe(true)
+    expect(switchIsOn("true")).toBe(false)
+    expect(switchIsOn(1)).toBe(false)
+    expect(switchIsOn("1")).toBe(false)
+    expect(switchIsOn({})).toBe(false)
+    expect(switchIsOn(undefined)).toBe(false)
+  })
+  test("the shipped constant is off through the same helper", () => {
+    expect(switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED)).toBe(false)
   })
 })

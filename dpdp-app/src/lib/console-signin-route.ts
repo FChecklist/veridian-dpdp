@@ -8,6 +8,11 @@ import { consumeLinkCore, requestCore, type RequestDeps, type RouteDeps, type Ro
 // Typed as boolean on purpose: the shipped value is false, and a literal type would make the checks below look unreachable.
 export const CONSOLE_SIGNIN_ROUTE_ENABLED: boolean = false
 
+/** Only a boolean true switches the routes on. Any other value (a truthy string, a number, an object) leaves them off. */
+export function switchIsOn(value: unknown): boolean {
+  return value === true
+}
+
 export { SAFE_DEFAULT_MESSAGE, NEUTRAL_REQUEST_MESSAGE, USE_IP_LIMIT } from "./console-signin-route-core"
 export type { RouteDeps, RouteResult, GuardOutcome } from "./console-signin-route-core"
 
@@ -15,11 +20,11 @@ const NOT_FOUND: RouteResult = { status: 404, body: {} }
 
 export async function handleSignInRequest(d: RequestDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
   // While the switch is off, nothing is read and nothing is sent.
-  if (CONSOLE_SIGNIN_ROUTE_ENABLED !== true) return NOT_FOUND
+  if (!switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED)) return NOT_FOUND
   return requestCore(d, input)
 }
 
 export async function handleSignInUse(d: Pick<RouteDeps, "now" | "claimUse" | "claimUseAll" | "useLink">, input: { ip: string; body: unknown }): Promise<RouteResult> {
-  if (CONSOLE_SIGNIN_ROUTE_ENABLED !== true) return NOT_FOUND
+  if (!switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED)) return NOT_FOUND
   return consumeLinkCore(d as UseDeps, input)
 }
