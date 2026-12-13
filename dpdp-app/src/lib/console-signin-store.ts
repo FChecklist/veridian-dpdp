@@ -29,7 +29,6 @@ export type StoreLimits = {
 
 const num = (v: unknown) => Number(v)
 
-export type GuardLimits = { ipLimit: number; allLimit: number; windowMs: number }
 export type ClaimOutcome = { ok: true } | { ok: false; reason: string }
 
 // Counts the rows for one key at or after `since`. Anything but a finite count fails closed (throws).
@@ -110,21 +109,16 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return rows[0] ? toLink(rows[0]) : null
     },
 
-    async claimGuardSlots(ipKey: string, allKey: string, atMs: number, limits: GuardLimits): Promise<ClaimOutcome> {
-      // ONE transaction for the IP count and the service-wide count. Both keys are locked (in a fixed order, so two
-      // requests cannot deadlock), both are counted, and the two rows are inserted only when both limits still have room.
-      // Two parallel requests therefore cannot both read "under the limit" before either records itself.
+    async claimKeySlot(key: string, atMs: number, limit: number, windowMs: number): Promise<ClaimOutcome> {
+      // ONE key, ONE transaction: lock the key, drop this key's rows that are older than the window (the rows only
+      // count inside the window, so this is safe), count, and insert only when there is room. A failed count throws.
       return db.tx(async (q) => {
         await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
-        for (const k of [ipKey, allKey].sort()) {
-          await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [k])
-        }
-        const since = atMs - limits.windowMs
-        const ipN = await countSince(q, ipKey, since)
-        if (ipN >= limits.ipLimit) return { ok: false, reason: "ip_rate_limited" }
-        const allN = await countSince(q, allKey, since)
-        if (allN >= limits.allLimit) return { ok: false, reason: "global_rate_limited" }
-        await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2), ($3, $4)", [ipKey, atMs, allKey, atMs])
+        await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [key])
+        await q.query("DELETE FROM console_signin_requests WHERE address_key = $1 AND at_ms < $2", [key, atMs - windowMs])
+        const n = await countSince(q, key, atMs - windowMs)
+        if (n >= limit) return { ok: false, reason: "rate_limited" }
+        await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, atMs])
         return { ok: true }
       })
     },
