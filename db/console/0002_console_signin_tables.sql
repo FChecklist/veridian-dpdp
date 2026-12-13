@@ -1,5 +1,5 @@
 -- APPLIED to verdian-ai (pcrjmlpuqsbocqfwoxod) on 13 Dec 2026 by the coordinator, after a zero-table pre-check (DEC-P07-011). This header is the record of what was applied.
--- Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses. Applied as recorded in line 1; this is the record, not a draft.
+-- Creates the tables the sign-in store adapter (dpdp-app/src/lib/console-signin-store.ts) uses. This was a DRAFT until the application recorded in line 1; that line is the record.
 -- Plain English: the sign-in TOKEN is stored as a hash only; email ADDRESSES are stored as plain text (address_key and exact_address); requests and failures are kept per address for the rate limit and
 -- the lock; audit lines hold a kind, a hashed actor and a time. Nothing here holds a token or a raw address
 -- in an audit line.
