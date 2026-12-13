@@ -280,7 +280,7 @@ describe("audit lines (no tokens, no raw e-mail)", () => {
 })
 
 // LIMIT: this describe runs against the in-memory store, whose claim has no awaits and no database lock, so it proves the
-// service logic under parallel calls, NOT the SQL lock. The SQL lock is tested with fake SQL in console-signin-store.test.ts and on a real Postgres by the check script.
+// service logic under parallel calls, NOT the SQL lock. The SQL lock is tested with fake SQL in console-signin-store.test.ts and and will be tested on a real Postgres when P-PG is run (the check has not been run yet).
 describe("concurrency (in-memory store only: the SQL lock is NOT exercised here)", () => {
   test("30 parallel requests on one key with a limit of 20 give exactly 20 accepted", async () => {
     const store = memoryStore()
@@ -366,5 +366,21 @@ describe("a locked address never asks the ceiling (audit V7)", () => {
     expect(await requestSignInLink(d, "a@example.com")).toEqual({ ok: false, reason: "locked" })
     expect(asked).toEqual([])
     expect(s.sent.length).toBe(0)
+  })
+})
+
+// The lock check runs before the rate-limit claim (audit W10): a locked address must consume no rate-limit slot.
+describe("the lock check runs before the rate-limit claim (audit W10)", () => {
+  test("a locked address consumes no rate-limit slot", async () => {
+    const s = memoryStore()
+    for (const t of [0, 1000, 2000, 3000, 4000]) await s.recordFailure("a@example.com", t)
+    let claims = 0
+    const original = s.claimRequestSlot.bind(s)
+    s.claimRequestSlot = async (key: string, at: number) => {
+      claims++
+      return original(key, at)
+    }
+    expect(await requestSignInLink(deps(s, () => 5000), "a@example.com")).toEqual({ ok: false, reason: "locked" })
+    expect(claims).toBe(0)
   })
 })

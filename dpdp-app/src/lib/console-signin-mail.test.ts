@@ -1,5 +1,5 @@
 // Sign-in link mail sender tests (P07 live wiring). The network is a fake fetch; the wording is passed in for tests only.
-import { readdirSync, readFileSync } from "node:fs"
+import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 import { buildSigninSender } from "./console-signin-mail-core"
@@ -83,11 +83,19 @@ describe("sending (approved test wording, fake network)", () => {
 
 // The test-only builder (buildSigninSender) is reached in production only through the production entry (audit V6 N8). The
 // live module uses makeSigninSender from console-signin-mail.ts, which always passes the code wording.
-describe("buildSigninSender has one production importer (audit V6 N8)", () => {
-  test("in non-test code only console-signin-mail.ts imports console-signin-mail-core", () => {
-    const importers = readdirSync(import.meta.dir)
-      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "console-signin-mail-core.ts")
-      .filter((f) => readFileSync(join(import.meta.dir, f), "utf8").includes("console-signin-mail-core"))
-    expect(importers).toEqual(["console-signin-mail.ts"])
+describe("buildSigninSender has one production importer (audit V6 N8, W10)", () => {
+  test("in non-test code under all of src, only console-signin-mail.ts imports console-signin-mail-core", () => {
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name)
+        if (statSync(path).isDirectory()) walk(path)
+        else if (/\.(ts|mts|tsx|mjs)$/.test(name) && !/\.test\.(ts|mts|tsx)$/.test(name) && name !== "console-signin-mail-core.ts" && name !== "console-signin-mail.ts") {
+          if (readFileSync(path, "utf8").includes("console-signin-mail-core")) offenders.push(path)
+        }
+      }
+    }
+    walk(join(import.meta.dir, ".."))
+    expect(offenders).toEqual([])
   })
 })

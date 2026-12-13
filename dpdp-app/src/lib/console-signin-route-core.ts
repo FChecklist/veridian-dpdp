@@ -9,7 +9,7 @@
 // A registered address: the per-address limit is checked FIRST; the service-wide send ceiling is claimed only after that passes,
 // so refused requests never use a global slot.
 // An unregistered address: it is counted against its own global ceiling, so unknown traffic has a bound too, and nothing is mailed.
-// Use rules, in order: a real network address; a per-network use limit; a token; then the service.
+// Use rules, in order: a real network address; a per-network use limit; the service-wide use ceiling (use:all); a token; then the service.
 // Responses never contain a token, a raw address or a reason string.
 import { isAuthorisedRecipient } from "./console-guards"
 import { isPlausibleAddress } from "./console-signin-service"
