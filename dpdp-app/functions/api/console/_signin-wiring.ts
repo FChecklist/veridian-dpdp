@@ -6,6 +6,7 @@
 // - The live wiring (database client, mail sender, registered list) is a LATER, owner-approved change. It is
 //   deliberately NOT here. Database state: 0001 and 0002 applied 13 Dec 2026 (DEC-P07-011); 0003 (prune) not applied.
 import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, type RouteDeps } from "../../../src/lib/console-signin-route"
+import { isJsonContentType } from "../../../src/lib/console-signin-request-guard"
 
 export type WiringEnv = Record<string, unknown>
 
@@ -75,4 +76,14 @@ export function unsupportedMediaType(): Response {
     status: 415,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
   })
+}
+
+// The gate both sign-in Functions run BEFORE reading any body, in this fixed order (audit W): flag off = 404 (nothing is read);
+// no live wiring = 503; a body that is not application/json = 415. Returns null when the request may go on to read the body.
+// Kept as one pure function so the order is tested without a Pages runtime.
+export function preBodyGate(flagOn: boolean, deps: unknown | null, contentType: string | null): Response | null {
+  if (!flagOn) return notFound()
+  if (deps === null) return unconfigured()
+  if (!isJsonContentType(contentType)) return unsupportedMediaType()
+  return null
 }

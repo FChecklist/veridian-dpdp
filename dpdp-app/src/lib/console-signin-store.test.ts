@@ -121,13 +121,12 @@ describe("failures and audit", () => {
   })
 })
 
-describe("the draft migration", () => {
+describe("the 0002 migration record", () => {
   const path = join(import.meta.dir, "..", "..", "..", "db", "console", "0002_console_signin_tables.sql")
   test("the header records the application to verdian-ai (DEC-P07-011), and the file creates only the sign-in tables", () => {
     const sql = readFileSync(path, "utf8")
     expect(sql.split("\n")[0]).toContain("APPLIED to verdian-ai")
     expect(sql.split("\n")[0]).toContain("DEC-P07-011")
-    expect(sql).toContain("DRAFT")
     expect(sql).toContain("create table if not exists console_signin_links")
     expect(sql).toContain("create table if not exists console_signin_requests")
     expect(sql).toContain("create table if not exists console_signin_failures")
