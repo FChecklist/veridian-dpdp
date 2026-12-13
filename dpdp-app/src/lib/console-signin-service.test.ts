@@ -51,12 +51,10 @@ function memoryStore(): MemStore {
     },
     async audit_event(e) { audit.push(e) },
     // Atomic: no await inside, so two calls can never both see room under the limit (one JS turn each).
-    async claimGuardSlots(ipKey, allKey, atMs, lim) {
-      const inWin = (k: string) => (requests.get(k) ?? []).filter((t) => t >= atMs - lim.windowMs)
-      if (inWin(ipKey).length >= lim.ipLimit) return { ok: false, reason: "ip_rate_limited" }
-      if (inWin(allKey).length >= lim.allLimit) return { ok: false, reason: "global_rate_limited" }
-      requests.set(ipKey, [...(requests.get(ipKey) ?? []), atMs])
-      requests.set(allKey, [...(requests.get(allKey) ?? []), atMs])
+    async claimKeySlot(key, atMs, limit, windowMs) {
+      const inWin = (requests.get(key) ?? []).filter((x) => x >= atMs - windowMs)
+      if (inWin.length >= limit) return { ok: false, reason: "rate_limited" }
+      requests.set(key, [...inWin, atMs])
       return { ok: true }
     },
   }
@@ -281,19 +279,16 @@ describe("audit lines (no tokens, no raw e-mail)", () => {
   })
 })
 
-describe("concurrency: the request limits hold under parallel requests (the atomic claim)", () => {
-  test("30 parallel requests from one IP with a limit of 20 give exactly 20 accepted", async () => {
+describe("concurrency: the per-key claim holds under parallel requests", () => {
+  test("30 parallel requests on one key with a limit of 20 give exactly 20 accepted", async () => {
     const store = memoryStore()
-    const lim = { ipLimit: 20, allLimit: 300, windowMs: LINK_REQUEST_WINDOW_MS }
-    const results = await Promise.all(Array.from({ length: 30 }, () => store.claimGuardSlots("ip:x", "all", 1000, lim)))
+    const results = await Promise.all(Array.from({ length: 30 }, () => store.claimKeySlot("ip:x", 1000, 20, LINK_REQUEST_WINDOW_MS)))
     expect(results.filter((r) => r.ok).length).toBe(20)
-    expect(results.filter((r) => !r.ok && r.reason === "ip_rate_limited").length).toBe(10)
   })
-  test("parallel requests from many IPs share the global limit: exactly the global limit is accepted", async () => {
+  test("the keys are independent: a full IP key does not block another IP", async () => {
     const store = memoryStore()
-    const lim = { ipLimit: 20, allLimit: 5, windowMs: LINK_REQUEST_WINDOW_MS }
-    const results = await Promise.all(Array.from({ length: 12 }, (_, i) => store.claimGuardSlots(`ip:${i}`, "all", 1000, lim)))
-    expect(results.filter((r) => r.ok).length).toBe(5)
-    expect(results.filter((r) => !r.ok && r.reason === "global_rate_limited").length).toBe(7)
+    for (let i = 0; i < 20; i++) await store.claimKeySlot("ip:a", 1000, 20, LINK_REQUEST_WINDOW_MS)
+    expect((await store.claimKeySlot("ip:a", 1000, 20, LINK_REQUEST_WINDOW_MS)).ok).toBe(false)
+    expect((await store.claimKeySlot("ip:b", 1000, 20, LINK_REQUEST_WINDOW_MS)).ok).toBe(true)
   })
 })
