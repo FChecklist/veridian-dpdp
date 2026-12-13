@@ -85,3 +85,21 @@ describe("the guard: the cases audit V3 asked for", () => {
     expect(() => assertLocalDatabaseUrl("postgres://u:p@localhost:1/db")).not.toThrow()
   })
 })
+
+describe("the guard: the last cases from audit W4", () => {
+  const refused = (u: string) => expect(() => assertLocalDatabaseUrl(u)).toThrow("refused")
+  test("a space anywhere in the URL is refused", () => {
+    refused("postgres://u:p@local host/db")
+    refused("postgres://u:p @localhost/db")
+  })
+  test("a percent sign in the userinfo is refused (an encoded credential is not allowed)", () => {
+    refused("postgres://u%41:p@localhost/db")
+    refused("postgres://u:p%40x@localhost/db")
+  })
+  test("an uppercase host is refused (the allow-list is lowercase only)", () => {
+    refused("postgres://u:p@LOCALHOST/db")
+  })
+  test("an empty port (a colon with no number) is refused", () => {
+    refused("postgres://u:p@localhost:/db")
+  })
+})

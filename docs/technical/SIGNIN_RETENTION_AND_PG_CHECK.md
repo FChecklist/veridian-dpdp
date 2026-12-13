@@ -17,7 +17,7 @@ Applied by the coordinator on the owner's instruction, after a zero-table pre-ch
 
 | Table | Holds | Age column | Kept for | Basis |
 |---|---|---|---|---|
-| console_signin_requests | one row per link request (rate limit) | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store also deletes this key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot), so the table does not grow per key. |
+| console_signin_requests | one row per link request (rate limit). It also holds the hashed IP-address keys (req-ip, use-ip) and the service-wide ceiling rows (send:all, use:all, unreg:all, audit:refusals). | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes. The store also deletes this key's request rows older than the window on every claim (console-signin-store.ts claimKeySlot), so the table does not grow per key. |
 | console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads only the last 30 minutes (KNOWN_ISSUES item 3) |
 | console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 | console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
@@ -72,6 +72,8 @@ Owner checklist:
 - **P-CONSUMER:** the sign-in page is mounted to read `#token=` and call `consumeFromFragment` (`dpdp-app/src/lib/console-signin-consume.ts`). Written and tested; the mount is a later change, behind the route switch.
 - **P-HEADERS:** the `/console/*` headers (Referrer-Policy no-referrer, no-store, noindex) go live on the next Pages deploy regardless of the route switch. The `/console/` prefix is also NOT yet in PRIVATE_PAGES or robots.txt (open item, P-PINS and KNOWN_ISSUES item 12). This is benign (they only restrict); the coordinator verifies them on the live site after that deploy.
 - **P-PINS (open item, KNOWN_ISSUES item 12):** `/console/` is added to the private-page list in `dpdp-app/src/lib/public-surface.mjs` and to `public/robots.txt` in a separate change that also updates the seven-prefix pin, the pwa, sw, rum and visit checks, and VP-9. Must be done before the sign-in flag is turned on.
+- **P-USECEIL (KNOWN_ISSUES 13):** owner decision on the global use ceiling (use:all, 5000 per 15 minutes) before the flag goes on: accept, lower, or move the check.
+- **P-AUDITCAP (KNOWN_ISSUES 14):** owner decision on the refusal audit cap (500 per day) before the flag goes on: a higher cap, a cap per kind, or accept.
 - **P-RATE (owner step, both endpoints):** the edge (Cloudflare) rate-limit rule must cover `/api/console/signin/request` and `/api/console/signin/use`, per client address, before switch-on. In code, each request writes one rate-limit row per network address and use requests and refusal audit rows have service-wide daily or 15-minute ceilings (500 refusal audit rows per day; 5000 use requests per 15 minutes). The per-address write has no global cap in code; the edge rule is the bound, or the owner accepts it.
 - **P-SESSION (owner decision):** a valid link is consumed on use and shows "not switched on yet". Session creation is not built.
 - **P-SW7 (load test):** a load test on the chosen driver, before switch-on. The rate limits use global advisory locks, so concurrent requests serialise; the test must show the p95 latency of the request route under the expected peak, with the lock held. Not run.

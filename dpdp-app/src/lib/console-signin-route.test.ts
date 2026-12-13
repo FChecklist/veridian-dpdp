@@ -1,6 +1,6 @@
 // Sign-in route tests (P07 live wiring). Project: P07 (DPDP). Tests first; fake dependencies only.
 import { describe, expect, test } from "bun:test"
-import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse, switchIsOn } from "./console-signin-route"
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse, makeRouteHandlers, switchIsOn } from "./console-signin-route"
 import { consumeLinkCore, NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
 
 const NOW = 10_000_000
@@ -393,5 +393,83 @@ describe("only a boolean true enables the route", () => {
   })
   test("the shipped constant is off through the same helper", () => {
     expect(switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED)).toBe(false)
+  })
+})
+
+// Restored from main (audit W4 blocker): the timing oracle. A send that never resolves must not hold the answer, for a
+// registered address AND for an unregistered one. Raced against a timer, so a waiting answer fails the test.
+describe("the answer does not wait for the mail (timing, audit W4)", () => {
+  const notYet = () => new Promise<"not answered">((resolve) => setTimeout(() => resolve("not answered"), 200))
+
+  test("a registered send that never resolves does not hold the response", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: () => new Promise(() => {}),
+    })
+    const winner = await Promise.race([requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } }).then(() => "answered"), notYet()])
+    expect(winner).toBe("answered")
+  })
+
+  test("an unregistered request whose background work never resolves does not hold the response", async () => {
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      claimUnregistered: () => new Promise(() => {}),
+    })
+    const winner = await Promise.race([requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } }).then(() => "answered"), notYet()])
+    expect(winner).toBe("answered")
+  })
+})
+
+// Restored from main (audit W4 blocker): with a background hook, the answer comes back BEFORE the send has finished, and the
+// send still runs afterwards.
+describe("the send runs after the answer (background hand-off, audit W4)", () => {
+  test("with background passed, the send is handed over and still runs after the answer", async () => {
+    let done = false
+    const pending: Promise<unknown>[] = []
+    const { deps } = requestDeps({
+      background: (t) => void pending.push(t),
+      requestLink: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        done = true
+        return { ok: true }
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(200)
+    expect(done).toBe(false)
+    await Promise.all(pending)
+    expect(done).toBe(true)
+  })
+})
+
+// The wrappers with the switch forced on (audit W4): makeRouteHandlers(true) is the on-path wiring; the shipped handlers are
+// built from the shipped constant, which is false. Nothing here changes the shipped value.
+describe("the wrappers, switch on and switch off (audit W4)", () => {
+  test("switch on: a registered request reaches the core, the send runs, and the answer is 200", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await makeRouteHandlers(true).request(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(200)
+    expect(sent).toEqual(["owner@example.com"])
+  })
+  test("switch on: a valid link reaches the core and is accepted (200)", async () => {
+    const { deps } = linkDeps({ useLink: async () => ({ ok: true, address: "owner@example.com" }) })
+    const r = await makeRouteHandlers(true).use(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(200)
+  })
+  test("switch on with a non-boolean value (the string 'true') stays off: 404, nothing sent", async () => {
+    const { deps, sent } = requestDeps()
+    const r = await makeRouteHandlers("true").request(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.status).toBe(404)
+    expect(sent).toEqual([])
+  })
+  test("the shipped handlers answer 404 for both routes", async () => {
+    const { deps, sent } = requestDeps()
+    expect((await handleSignInRequest(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })).status).toBe(404)
+    const { deps: useDeps, calls } = linkDeps()
+    expect((await handleSignInUse(useDeps, { ip: "1.2.3.4", body: { token: "t" } })).status).toBe(404)
+    expect(sent).toEqual([])
+    expect(calls).toEqual([])
   })
 })

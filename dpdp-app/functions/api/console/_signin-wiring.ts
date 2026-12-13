@@ -5,13 +5,13 @@
 // - While it is ON but the live wiring is not configured, they answer 503 with the neutral message (fail closed).
 // - The live wiring (database client, mail sender, registered list) is a LATER, owner-approved change. It is
 //   deliberately NOT here. Database state: 0001 and 0002 applied 13 Dec 2026 (DEC-P07-011); 0003 (prune) not applied.
-import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, type RouteDeps } from "../../../src/lib/console-signin-route"
+import { CONSOLE_SIGNIN_ROUTE_ENABLED, SAFE_DEFAULT_MESSAGE, switchIsOn, type RouteDeps } from "../../../src/lib/console-signin-route"
 import { isJsonContentType } from "../../../src/lib/console-signin-request-guard"
 
 export type WiringEnv = Record<string, unknown>
 
 // Typed as boolean on purpose: the shipped value is false, and a literal type would make the checks below look unreachable to the compiler.
-export const signinFlagOn: boolean = CONSOLE_SIGNIN_ROUTE_ENABLED
+export const signinFlagOn: boolean = switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED) // the Functions gate on the same switch function the routes use (V4)
 
 export function notFound(): Response {
   return new Response(null, { status: 404, headers: { "cache-control": "no-store" } })
