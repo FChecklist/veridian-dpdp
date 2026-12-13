@@ -24,21 +24,63 @@ const MARK_139_HTML =
   `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;` +
   `text-align:center;opacity:.55">${MARK_139_TEXT}</div>`
 
-// Plain-English: any element that carries the mark139 class and holds the mark text (the mark is always one div in our markup).
-// Every such mark is taken out before the one correct mark is put at the top, so a misplaced mark is moved, never left in place.
-const ANY_MARK_RE = /<([a-zA-Z][\w-]*)\b[^>]*?(?<=[\s"'])class=(?:"(?:[^"]*\s)?mark139(?:\s[^"]*)?"|'(?:[^']*\s)?mark139(?:\s[^']*)?'|mark139(?=[\s>\/]))[^>]*>[\s\S]*?<\/\1>/g
+// Plain-English: strip every mark already in the HTML, wherever it sits, so one correct mark can go at the top.
+// A mark is any element whose class list has the token mark139 (quoted, unquoted, any attribute order or spacing).
+// The element is removed whole, up to its matching close tag (nested same-name tags are counted). Attribute values
+// are read whole, so a ">" inside a quoted value does not end the tag. html, head and body are never removed.
+const OPEN_TAG_RE = /<([a-zA-Z][\w-]*)((?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
+const ATTR_RE = /([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
+const NEVER_REMOVE = new Set(["html", "head", "body"])
+
+function hasMarkClass(attrText: string): boolean {
+  for (const a of attrText.matchAll(ATTR_RE)) {
+    if ((a[1] ?? "").toLowerCase() !== "class") continue
+    const value = a[2] ?? a[3] ?? a[4] ?? ""
+    if (value.split(/\s+/).includes("mark139")) return true
+  }
+  return false
+}
+
+// Index just after the matching close tag for an element named `name` whose open tag ends at `from`; -1 when none.
+function closeEnd(html: string, name: string, from: number): number {
+  const re = new RegExp(`<(\\/?)${name}\\b[^>]*>`, "gi")
+  re.lastIndex = from
+  let depth = 1
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    if (m[1] === "/") {
+      depth--
+      if (depth === 0) return m.index + m[0].length
+    } else if (!/\/\s*>$/.test(m[0])) {
+      depth++
+    }
+  }
+  return -1
+}
+
+function stripMarks(html: string): string {
+  let out = ""
+  let pos = 0
+  for (const m of html.matchAll(OPEN_TAG_RE)) {
+    const start = m.index ?? 0
+    if (start < pos) continue // inside an element already removed
+    const name = (m[1] ?? "").toLowerCase()
+    if (NEVER_REMOVE.has(name) || !hasMarkClass(m[2] ?? "")) continue
+    const end = closeEnd(html, name, start + m[0].length)
+    out += html.slice(pos, start)
+    // With no close tag, only the open tag goes; the text after it is kept.
+    pos = end < 0 ? start + m[0].length : end
+  }
+  return out + html.slice(pos)
+}
 
 /**
  * The HTML body with exactly one mark, as its first child, so it sits at the top of the mail.
- * Every mark already present is taken out first (wherever it sits), then one correct mark is put in. So a retry is unchanged
- * and a misplaced mark is moved, never doubled. Limit: only a mark whose content is plain text (one div) is recognised.
- * An empty body stays empty (nothing to mark).
+ * Every mark already present is taken out first (wherever it sits, whatever its markup), then one correct mark is put in.
+ * So a retry is unchanged and a misplaced mark is moved, never doubled. An empty body stays empty (nothing to mark).
  */
 export function withMark139Html(html: string): string {
   if (!html) return html
-  // Take out every mark already present, wherever it sits, then put exactly one at the top.
-  // A retry on a marked body is unchanged; a misplaced mark is moved to the top, not doubled.
-  const stripped = html.replace(ANY_MARK_RE, "")
+  const stripped = stripMarks(html)
   const open = /<body\b[^>]*>/i.exec(stripped) // the <body> tag, if the template has one
   if (!open) return MARK_139_HTML + stripped // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length
