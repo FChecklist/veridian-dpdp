@@ -25,10 +25,14 @@ export function makeSigninSender(fetchImpl: typeof fetch, env: SigninMailEnv, su
   if (!/^https:\/\//.test(base)) throw new Error("the link base must be https")
   return async (to: string, token: string): Promise<void> => {
     const link = `${base.replace(/\/$/, "")}/console/signin?token=${encodeURIComponent(token)}`
+    // A hung mail API must not hold the request: the call is cut off after 10 seconds and answered as a refused send.
+    // The link is in the query string; the sign-in page must strip it from the address bar and send Referrer-Policy: no-referrer
+    // (an owner or builder step for the sign-in page, listed in the owner items).
     const res = await fetchImpl("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({ from, to: [to], subject, text: `${body}\n\n${link}` }),
+      signal: AbortSignal.timeout(10_000),
     })
     // Never echo the response body: it may repeat the address.
     if (!res.ok) throw new Error(`sign-in mail refused (status ${res.status})`)
