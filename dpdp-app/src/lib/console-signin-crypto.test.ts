@@ -1,22 +1,29 @@
 // Sign-in hashing and randomness (P07). Tests first.
 import { describe, expect, test } from "bun:test"
-import { randomId, randomToken, sha256Hex } from "./console-signin-crypto"
+import { hmacSha256Hex, randomId, randomToken } from "./console-signin-crypto"
 
-describe("sha256Hex", () => {
-  test("the standard test vector for \"abc\"", async () => {
-    expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+describe("hmacSha256Hex", () => {
+  test("the standard HMAC-SHA-256 test vector (key \"key\", the quick brown fox)", async () => {
+    expect(await hmacSha256Hex("key", "The quick brown fox jumps over the lazy dog")).toBe(
+      "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8",
+    )
   })
-  test("the empty string", async () => {
-    expect(await sha256Hex("")).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+  test("a different secret gives a different hash for the same input", async () => {
+    const a = await hmacSha256Hex("a-long-server-secret-1", "owner@example.com")
+    const b = await hmacSha256Hex("a-long-server-secret-2", "owner@example.com")
+    expect(a).not.toBe(b)
+  })
+  test("a missing or short secret is refused (fail closed)", async () => {
+    await expect(hmacSha256Hex("", "x")).rejects.toThrow()
+    await expect(hmacSha256Hex("short", "x")).rejects.toThrow()
   })
 })
 
 describe("randomness", () => {
   test("a token is 43 url-safe characters and differs each time", () => {
     const a = randomToken()
-    const b = randomToken()
     expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/)
-    expect(a).not.toBe(b)
+    expect(a).not.toBe(randomToken())
   })
   test("an id is a UUID and differs each time", () => {
     const a = randomId()
