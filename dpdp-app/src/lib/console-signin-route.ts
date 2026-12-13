@@ -3,7 +3,7 @@
 // Plain English: the ONE on/off switch for the sign-in routes. It is false in the shipped code, so both handlers answer 404 and
 // read nothing. The rules themselves are in console-signin-route-core.ts. The Pages Functions under
 // dpdp-app/functions/api/console/signin mount these (see _signin-wiring.ts).
-import { requestCore, useCore, type RequestDeps, type RouteDeps, type RouteResult, type UseDeps } from "./console-signin-route-core"
+import { consumeLinkCore, requestCore, type RequestDeps, type RouteDeps, type RouteResult, type UseDeps } from "./console-signin-route-core"
 
 // Typed as boolean on purpose: the shipped value is false, and a literal type would make the checks below look unreachable.
 export const CONSOLE_SIGNIN_ROUTE_ENABLED: boolean = false
@@ -21,5 +21,5 @@ export async function handleSignInRequest(d: RequestDeps, input: { ip: string; b
 
 export async function handleSignInUse(d: Pick<RouteDeps, "now" | "claimUse" | "useLink">, input: { ip: string; body: unknown }): Promise<RouteResult> {
   if (CONSOLE_SIGNIN_ROUTE_ENABLED !== true) return NOT_FOUND
-  return useCore(d as UseDeps, input)
+  return consumeLinkCore(d as UseDeps, input)
 }
