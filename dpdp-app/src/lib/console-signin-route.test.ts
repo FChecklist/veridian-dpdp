@@ -24,7 +24,14 @@ function requestDeps(over: Partial<RequestDeps> = {}) {
       claimed.push("send")
       return { ok: true }
     },
-    requestLink: async (address) => {
+    claimUnregistered: async () => {
+      claimed.push("unreg")
+      return { ok: true }
+    },
+    // Like the service: the per-address check runs first, then the global ceiling is asked, then the send.
+    requestLink: async (address, allowSend) => {
+      claimed.push("address")
+      if (!(await allowSend())) return { ok: false, reason: "global_rate_limited" }
       sent.push(address)
       return { ok: true }
     },
@@ -106,14 +113,14 @@ describe("request rules", () => {
     const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
     expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
     expect(sent).toEqual([])
-    expect(claimed).toEqual(["ip:1.2.3.4"])
+    expect(claimed).toEqual(["ip:1.2.3.4", "unreg"])
   })
   test("a registered address is counted against the ceiling and mailed once, with the same neutral answer", async () => {
     const { deps, sent, claimed } = requestDeps()
     const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "Owner@Example.com" } })
     expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
     expect(sent).toEqual(["Owner@Example.com"])
-    expect(claimed).toEqual(["ip:1.2.3.4", "send"])
+    expect(claimed).toEqual(["ip:1.2.3.4", "address", "send"])
   })
   test("a refused send ceiling gives the SAME neutral answer and sends nothing (no oracle)", async () => {
     const { deps, sent } = requestDeps({ claimSend: async () => ({ ok: false, reason: "global_rate_limited" }) })
@@ -130,6 +137,19 @@ describe("request rules", () => {
     })
     const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
     expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
+    expect(sent).toEqual([])
+  })
+  test("a refused ADDRESS limit never uses a service-wide slot (per-address check comes first)", async () => {
+    // The service refuses on the address limit before it asks for the ceiling: the ceiling must not be claimed.
+    const { deps, sent, claimed } = requestDeps({
+      requestLink: async () => {
+        claimed.push("address")
+        return { ok: false, reason: "rate_limited" }
+      },
+    })
+    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(r.body.message).toBe(NEUTRAL_REQUEST_MESSAGE)
+    expect(claimed).not.toContain("send")
     expect(sent).toEqual([])
   })
   test("a failed send does not change the answer", async () => {
