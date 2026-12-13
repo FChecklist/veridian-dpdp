@@ -5,7 +5,7 @@
 // and takes the host after the LAST "@"). So the guard is a strict ALLOW-LIST regex on the whole string, not a parser. Anything
 // that does not match exactly is refused before any connection. The password, if any, must be a plain string with none of
 // @ # / \ ? % or spaces (write a local test password without them).
-const LOCAL_URL = /^postgres(ql)?:\/\/(?:[^@#\/\\?%\s]+@)?(localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?\/[A-Za-z0-9_]+$/
+const LOCAL_URL = /^postgres(ql)?:\/\/(?:[^@#/\\?%\s]+@)?(localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?\/[A-Za-z0-9_]+$/
 
 /** Throws unless the whole URL matches the allow-list (a local host, an optional plain port, a plain database name). Pure. */
 export function assertLocalDatabaseUrl(raw: string | undefined): void {
