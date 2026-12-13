@@ -4,8 +4,8 @@
 //  - the rate limit is one transaction: take a per-address lock, count, insert only under the limit;
 //  - single use is one conditional UPDATE that returns the row only to the caller that changed it;
 //  - the token itself is never stored: only its hash.
-// The migration that creates these tables is a DRAFT (db/console/0002_console_signin_tables.sql). It is never
-// applied by any code here. Applying it is an owner step (live database write).
+// The tables it uses are created by db/console/0001 and 0002, APPLIED to verdian-ai on 13 Dec 2026 (DEC-P07-011). The
+// retention prune (db/console/0003) is NOT applied. No code here applies a migration (applying one is an owner step).
 import type { AuditEvent, LinkRecord, SigninStore } from "./console-signin-service"
 
 export type SqlRow = Record<string, unknown>

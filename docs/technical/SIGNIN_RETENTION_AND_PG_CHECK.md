@@ -36,6 +36,7 @@ Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule
    select cron.schedule('dpdp-signin-prune', '17 3 * * *', $$select public.dpdp_signin_prune()$$);
    ```
 6. Verify: `select jobname, schedule, active from cron.job where jobname = 'dpdp-signin-prune';` and after the first run: `select status, return_message from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'dpdp-signin-prune') order by start_time desc limit 1;`
+   **Row-count gate (N-b):** 0003 is `security invoker` with row level security on. A role without BYPASSRLS would delete ZERO rows and report no error. Before scheduling, confirm `select rolbypassrls from pg_roles where rolname = current_user;` returns `true` for the role the job runs as. After the first run, confirm old rows are gone: `select count(*) from console_signin_requests where at_ms < extract(epoch from now() - interval '1 day') * 1000;` must return 0 (use the same check for the other tables with their own age column).
 7. To stop it: `select cron.unschedule('dpdp-signin-prune');`
 
 ## 2. Real-Postgres check (owner runs it; never on a hosted project)
@@ -74,8 +75,20 @@ Owner checklist:
 - **P-SESSION (owner decision):** a valid link is consumed on use and shows "not switched on yet". Session creation is not built.
 - **P-SW7 (load test):** a load test on the chosen driver, before switch-on. The rate limits use global advisory locks, so concurrent requests serialise; the test must show the p95 latency of the request route under the expected peak, with the lock held. Not run.
 - **P-SW6 (fragment and mail-security rewriters):** the token sits in the link fragment. Mail-security link rewriters or scanners that fetch links may log the full URL, including the fragment, and a browser extension or proxy may read it. Owner accepts this risk or changes the link (for example a one-time code page), recorded before switch-on. The page clears the fragment with `history.replaceState` (console-signin-consume.ts), never `location.hash`.
-- **P-OWNER-DECISIONS (SW-4, SW-9):** recorded for the owner as open decisions; text to be supplied by the coordinator from audit L before switch-on.
+- **SW-4 (owner acceptance):** Anyone who knows one registered address can use up its 5 sign-in requests per 15 minutes, so that person may get no mail for up to 15 minutes. A few known addresses could fill the service-wide ceiling of 300 sends per 15 minutes (about 28,800 mails a day) and delay sign-in mail for everyone. The Resend plan quota is NOT verified. Options: accept, or add an edge rate limit. Owner decision required before switch-on.
+- **SW-9 (product decision):** A valid sign-in link is consumed on use, but no session is created in this release, and the page says console sign-in is not switched on yet. Before any real sign-in: decide how the session is created and for how long it lasts. Owner decision required before switch-on.
 
+## 3b. Modules and environment names (names only; no values in the repo)
+
+**Modules (sign-in, P07):** `console-signin-route.ts` (the one switch), `console-signin-route-core.ts` (request and use rules), `console-signin-service.ts` (link service), `console-signin-store.ts` (database store adapter), `console-signin-live.ts` (live dependencies, fails closed), `console-signin-pg.ts` (driver adapter), `console-signin-crypto.ts` (keyed hash and tokens), `console-signin-mail.ts` and `console-signin-mail-core.ts` (mail sender), `console-signin-wording.ts` (code wording, not approved), `console-signin-prune.ts` (retention), `console-signin-consume.ts` (fragment consumer, not mounted), `console-signin-request-guard.ts` (JSON-only guard), `dpdp-app/scripts/signin-pg-check.ts` and `signin-pg-guard.ts` (local check).
+
+**Environment names (set in the Pages dashboard only; never in a repo file):**
+- `DPDP_SIGNIN_DB_URL`: the database connection string (secret).
+- `DPDP_SIGNIN_HASH_SECRET`: the keyed-hash secret, at least 16 characters (secret).
+- `DPDP_SIGNIN_MAIL_KEY`: the mail provider key (secret).
+- `DPDP_SIGNIN_MAIL_FROM`: the verified sender address.
+- `DPDP_SIGNIN_LINK_BASE`: the https origin the link is built from.
+- `DPDP_SIGNIN_WORDING_APPROVED`: must be `1` only after the owner approves the wording (also needs `SIGNIN_MAIL_WORDING.approved` in code).
 ## 4. Owner-accepted trade-off (recorded, not changed)
 Knowing a registered address lets anyone use that address's 5 sign-in slots per 15 minutes, so the owner's own sign-in can be delayed. This is an availability trade-off the owner accepted: the neutral answer keeps the address private, and the slots reset within 15 minutes. Nothing in the code changes for it.
 

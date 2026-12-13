@@ -1,7 +1,7 @@
 // Console sign-in STORE ADAPTER (P07 PR 3). Tests first.
 // The adapter implements SigninStore on top of an injected SQL client. Tests use a fake client that records
 // the SQL and the parameters, so we can check the statements are the atomic ones the service relies on.
-// Nothing here touches a real database. The migration is a DRAFT and is never applied (owner step).
+// Nothing here touches a real database. The tables are APPLIED (DEC-P07-011); the prune migration 0003 is NOT applied.
 import { describe, expect, test } from "bun:test"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"

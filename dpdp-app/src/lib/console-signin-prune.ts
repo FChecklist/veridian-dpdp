@@ -2,7 +2,7 @@
 // Change ID: CHG-P07-20261213-SIGNINPRUNE. Date: 2026-12-13.
 // Plain English: deletes old sign-in records. Rate-limit rows (requests and failures) are kept 1 day, because their limits
 // work in minutes. Links (which hold plain e-mail addresses) and audit lines are kept 180 days (owner decision, 13 Dec 2026).
-// The same rule is written as SQL in db/console/0003_console_signin_prune.sql, which pg_cron runs (the repo's existing
+// The same rule is written as SQL in db/console/0003_console_signin_prune.sql. The owner schedules it with pg_cron (the scheduler is owner-confirmed; code search did not find one, see the runbook).
 // scheduler for the DPDP jobs). This TypeScript function is for a test and for a manual run; it is not a new schedule.
 // Rules: (1) the cutoff comes from the injected clock, never the system clock; (2) every delete is by age only;
 // (3) a non-finite clock throws and deletes nothing; (4) the four deletes run in one transaction.
