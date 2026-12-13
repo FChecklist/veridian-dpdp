@@ -96,9 +96,64 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
-  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
+  test("a mark with a child element is stripped whole: an outbound mail never ships two marks", () => {
     const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a second mark with an unquoted class is stripped (no double mark)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><span class=mark139>${MARK_139_TEXT}</span></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark with no space before its class attribute is stripped", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><span id="x"class="mark139">${MARK_139_TEXT}</span></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a class that only contains a similar word (x-mark139) is not a mark and is left alone", () => {
+    const out = withMark139Html(`<html><body><p class="x-mark139">Hi</p></body></html>`)
+    expect(out).toContain('<p class="x-mark139">Hi</p>')
+  })
+  test("a > inside a quoted attribute value does not hide a second mark", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><a title="a>b" class="mark139">${MARK_139_TEXT}</a></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark that nests a same-name tag is removed whole (no stray close tag)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><div>${MARK_139_TEXT}</div></div></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    // The one correct mark at the top carries its own </div>; the removed mark must not leave another.
+    expect(out.split("</div>").length - 1).toBe(1)
+  })
+  test("a mark with no close tag is removed with its text: exactly one mark is left (the correct one)", () => {
+    const out = withMark139Html(`<html><body><span class="mark139">${MARK_139_TEXT}</body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("the body, html and head are never removed, even if they carry the class", () => {
+    const out = withMark139Html(`<html><body class="mark139"><p>Hi</p></body></html>`)
+    expect(out).toContain("<p>Hi</p>")
+    expect(out).toContain("</body>")
+  })
+  test("a </div> inside a quoted attribute of another tag does not close the mark early", () => {
+    const out = withMark139Html(`<html><body><div class="mark139" lang="hi">${MARK_139_TEXT}<span title="</div>">x</span></div><p>Hi</p></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+    expect(out).toContain("<p>Hi</p>")
+  })
+  test("a self-closing mark tag is removed alone: no close tag is searched for, and the text after it is kept", () => {
+    const out = withMark139Html(`<html><body><div class="mark139"/><p>Hi</p></body></html>`)
+    expect(out).not.toContain('<div class="mark139"/>')
+    expect(out).toContain("<p>Hi</p>")
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark inside an HTML comment is inert: left alone, and not counted as a mark", () => {
+    const comment = `<!-- <div class="mark139" lang="hi">${MARK_139_TEXT}</div> -->`
+    const out = withMark139Html(`<html><body>${comment}<p>Hi</p></body></html>`)
+    expect(out).toContain(comment)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(2) // the top mark, plus the one inside the comment, which is left as it was
+  })
+  test("a commented-out <body> is not the body: the mark goes in the real body, and retries do not stack", () => {
+    const html = `<html><!-- <body> --><body><p>x</p></body></html>`
+    const once = withMark139Html(html)
+    expect(once.indexOf('<body><div class="mark139')).toBeGreaterThanOrEqual(0)
+    expect(withMark139Html(withMark139Html(once))).toBe(once)
+    expect(once.split(MARK_139_TEXT).length - 1).toBe(1)
   })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
