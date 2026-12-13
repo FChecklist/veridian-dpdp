@@ -65,3 +65,13 @@ describe("the order of checks inside the two Functions (audit W3, N6 and N7)", (
     })
   }
 })
+
+// The background hand-off on the request Function (audit V5, item 4). With the flag off the Function answers before this line
+// can run, so a flag-on request cannot be exercised here; the source check pins the wiring instead, and the gap is recorded in
+// KNOWN_ISSUES.
+describe("the request Function hands the send to waitUntil (source check, audit V5)", () => {
+  test("request.ts passes its background task to ctx.waitUntil", () => {
+    const src = source("../../functions/api/console/signin/request.ts")
+    expect(src).toContain("background: (task) => ctx.waitUntil(task)")
+  })
+})

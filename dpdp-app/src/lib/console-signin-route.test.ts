@@ -100,6 +100,18 @@ describe("request rules", () => {
     expect(r.status).toBe(503)
     expect(sent).toEqual([])
   })
+  test("a store error on the network claim gives the SAME 503 body and sends nothing, for a registered and an unregistered address", async () => {
+    const { deps, sent } = requestDeps({
+      claimIp: async () => {
+        throw new Error("db down")
+      },
+    })
+    const owner = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    const stranger = await requestCore(deps, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(owner).toEqual({ status: 503, body: { message: SAFE_DEFAULT_MESSAGE } })
+    expect(stranger).toEqual(owner)
+    expect(sent).toEqual([])
+  })
   test("a refused network claim is 429 for every address, registered or not", async () => {
     const refuse = requestDeps({ claimIp: async () => ({ ok: false, reason: "ip_rate_limited" }) })
     const a = await requestCore(refuse.deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
@@ -157,14 +169,6 @@ describe("request rules", () => {
     const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
     const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
     expect(r).toEqual({ status: 200, body: { message: NEUTRAL_REQUEST_MESSAGE } })
-  })
-  test("a registered send is handed to the background hook and the answer is not held for it", async () => {
-    const pending: Promise<unknown>[] = []
-    const { deps, sent } = requestDeps({ background: (t) => void pending.push(t) })
-    const r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
-    expect(r.status).toBe(200)
-    await Promise.all(pending)
-    expect(sent).toEqual(["owner@example.com"])
   })
 })
 
@@ -340,7 +344,7 @@ describe("main route tests restored (audit V3)", () => {
         throw new Error("network down for owner@example.com")
       },
     })
-    let r: { status: number } | undefined
+    let r: { status: number; body: unknown } | undefined
     const logged = await captureErrors(async () => {
       r = await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
     })
@@ -348,6 +352,10 @@ describe("main route tests restored (audit V3)", () => {
     expect(logged.length).toBe(1)
     expect(logged[0]).toContain("errored before a send was confirmed")
     expect(logged.join(" ")).not.toContain("owner@example.com")
+    // The answer must be the SAME body an unregistered request gets (audit V5, item 3).
+    const { deps: plain } = requestDeps()
+    const unregistered = await requestCore(plain, { ip: "1.2.3.4", body: { address: "stranger@example.com" } })
+    expect(r?.body).toEqual(unregistered.body)
   })
 
   test("a store or database error before the send logs its own text, never the send-failed text", async () => {

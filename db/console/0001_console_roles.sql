@@ -4,7 +4,7 @@
 -- Plain English: this file ONLY creates the table that holds each person's role.
 -- Applied to verdian-ai on 13 Dec 2026 (DEC-P07-011). Further changes to this table need an owner-approved migration.
 -- Roles: admin (manage users and settings), officer (run the DPDP work), viewer (read only).
--- Server-side only: the backend checks this table on every write (see dpdp-app/src/lib/console-auth.ts).
+-- Intended: a server-side check reads this table before any write (the role rules are in dpdp-app/src/lib/console-auth.ts). NOT YET: no code reads this table at head, and the database does not enforce the roles.
 
 create table if not exists dpdp_console_roles (
   user_id     uuid primary key,
