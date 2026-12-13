@@ -49,8 +49,8 @@ export type AuditEvent = { kind: string; actor: string; at: number }
 
 export interface SigninStore {
   listFailureTimes(key: string): Promise<number[]>
-  /** ATOMIC: checks the per-network and the service-wide request limits and records the request only when both pass. */
-  claimGuardSlots(ipKey: string, allKey: string, atMs: number, limits: { ipLimit: number; allLimit: number; windowMs: number }): Promise<{ ok: true } | { ok: false; reason: string }>
+  /** ATOMIC per-key claim: counts the key's requests in the window and records one only when there is room. */
+  claimKeySlot(key: string, atMs: number, limit: number, windowMs: number): Promise<{ ok: true } | { ok: false; reason: string }>
   recordFailure(key: string, at: number): Promise<void>
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
@@ -70,7 +70,7 @@ export interface SigninStore {
 export interface ServiceDeps {
   store: SigninStore
   now: () => number
-  /** One-way hash (SHA-256 in production). Used for stored token hashes and for audit actors. */
+  /** One-way KEYED hash (HMAC-SHA-256 under the server secret in production; a plain hash is never used). Used for stored token hashes and for audit actors. */
   hash: (s: string) => string | Promise<string>
   /** A fresh, unguessable token (CSPRNG in production). */
   newToken: () => string
