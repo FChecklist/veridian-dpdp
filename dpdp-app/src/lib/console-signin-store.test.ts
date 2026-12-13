@@ -141,17 +141,30 @@ describe("the draft migration", () => {
   })
 })
 
-describe("request-time history for the IP and global limits", () => {
-  test("listRequestTimes reads only the times at or after the window start, for one key, in order", async () => {
-    const { q, calls } = fakeSql([[{ at_ms: "5000" }, { at_ms: "6000" }]])
-    expect(await store(q).listRequestTimes("ip:abc", 4000)).toEqual([5000, 6000])
-    expect(calls[0].sql).toContain("address_key = $1 AND at_ms >= $2")
-    expect(calls[0].params).toEqual(["ip:abc", 4000])
+describe("the atomic IP and global claim (concurrency)", () => {
+  const lim = { ipLimit: 20, allLimit: 300, windowMs: 900_000 }
+  test("runs in one transaction: both keys locked (fixed order), both counted, insert only after both pass", async () => {
+    const { q, calls, events } = fakeSql([[], [], [], [{ n: 0 }], [{ n: 0 }], []])
+    expect(await store(q).claimGuardSlots("ip:b", "all", NOW, lim)).toEqual({ ok: true })
+    expect(events).toEqual(["begin", "q", "q", "q", "q", "q", "q", "commit"])
+    expect(calls[0].sql).toBe("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+    // the locks come first, sorted: "all" before "ip:b"
+    expect(calls[1].params).toEqual(["all"])
+    expect(calls[2].params).toEqual(["ip:b"])
+    expect(calls[calls.length - 1].sql).toContain("INSERT INTO console_signin_requests")
   })
-  test("insertRequestTime is one plain insert with parameters (no limit check here)", async () => {
-    const { q, calls } = fakeSql([[]])
-    await store(q).insertRequestTime("all", 7000)
-    expect(calls[0].sql).toBe("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)")
-    expect(calls[0].params).toEqual(["all", 7000])
+  test("the IP limit refuses before any insert, and names the reason", async () => {
+    const { q, calls } = fakeSql([[], [], [], [{ n: 20 }]])
+    expect(await store(q).claimGuardSlots("ip:b", "all", NOW, lim)).toEqual({ ok: false, reason: "ip_rate_limited" })
+    expect(calls.some((c) => c.sql.startsWith("INSERT"))).toBe(false)
+  })
+  test("the global limit refuses before any insert", async () => {
+    const { q, calls } = fakeSql([[], [], [], [{ n: 0 }], [{ n: 300 }]])
+    expect(await store(q).claimGuardSlots("ip:b", "all", NOW, lim)).toEqual({ ok: false, reason: "global_rate_limited" })
+    expect(calls.some((c) => c.sql.startsWith("INSERT"))).toBe(false)
+  })
+  test("an unexpected count fails closed (throws)", async () => {
+    const { q } = fakeSql([[], [], [], []])
+    await expect(store(q).claimGuardSlots("ip:b", "all", NOW, lim)).rejects.toThrow()
   })
 })
