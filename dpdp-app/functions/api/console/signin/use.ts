@@ -2,7 +2,7 @@
 // Plain English: uses a sign-in link once. Answers 404 while the flag is off. The answer never echoes the address.
 import { handleSignInUse } from "../../../../src/lib/console-signin-route"
 
-import { liveDeps, preBodyGate, readJson, signinFlagOn, type WiringEnv } from "../_signin-wiring"
+import { liveDeps, preBodyGate, readJson, signinFlagOn, unconfigured, type WiringEnv } from "../_signin-wiring"
 
 type Ctx = { request: Request; env: WiringEnv }
 
@@ -11,7 +11,7 @@ export const onRequestPost = async (ctx: Ctx): Promise<Response> => {
   // Order (audit W): flag off = 404, no wiring = 503, not JSON = 415; only then is the body read.
   const gate = preBodyGate(signinFlagOn, deps, ctx.request.headers.get("content-type"))
   if (gate !== null) return gate
-  if (deps === null) return gate // unreachable: the gate already answered; this line narrows the type for the calls below
+  if (deps === null) return unconfigured() // unreachable: the gate already answered; this line narrows the type
   const body = await readJson(ctx.request)
   // The IP is the edge-supplied client address. It is used only as a rate-limit key (keyed hash), never stored raw.
   const ip = ctx.request.headers.get("cf-connecting-ip") ?? "unknown"
