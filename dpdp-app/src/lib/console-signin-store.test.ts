@@ -37,7 +37,7 @@ describe("audit A round on b71c027", () => {
     expect(calls[0].sql).toBe("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
     expect(calls[1].sql).toContain("pg_advisory_xact_lock")
   })
-  test("the failure read has no age cutoff (the 1-day prune owns old-row deletion, KNOWN_ISSUES item 3)", async () => {
+  test("the failure read has no age cutoff (request rows are deleted in-path by claimKeySlot; failure rows wait for the 1-day prune, not yet applied, KNOWN_ISSUES item 3)", async () => {
     const { q, calls } = fakeSql([[{ at_ms: "1000" }, { at_ms: "2000" }]])
     expect(await store(q).listFailureTimes("a@example.com")).toEqual([1000, 2000])
     expect(calls[0].params).toEqual(["a@example.com"])

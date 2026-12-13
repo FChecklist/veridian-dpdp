@@ -222,3 +222,56 @@ describe("use rules", () => {
     expect(r.body.message).toBe(LINK_NOT_USABLE)
   })
 })
+
+// Restored checks (audit V, N3): constant logging for a failed send, the awaited path without a background hook, and no
+// address, token or reason in any response.
+describe("route checks restored after audit V", () => {
+  test("a failed send is logged as one constant line with no address and no token", async () => {
+    const logged: string[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "))
+    }
+    try {
+      const { deps } = requestDeps({ requestLink: async () => ({ ok: false, reason: "send_failed" }) })
+      await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    } finally {
+      console.error = original
+    }
+    expect(logged.length).toBe(1)
+    expect(logged[0]).toContain("sign-in link send failed")
+    expect(logged.join(" ")).not.toContain("owner@example.com")
+  })
+
+  test("without a background hook the send is awaited before the answer comes back", async () => {
+    let sent = false
+    const { deps } = requestDeps({
+      requestLink: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        sent = true
+        return { ok: true }
+      },
+    })
+    await requestCore(deps, { ip: "1.2.3.4", body: { address: "owner@example.com" } })
+    expect(sent).toBe(true)
+  })
+
+  test("no response carries an address, a token or an internal reason", async () => {
+    const forbidden = ["owner@example.com", "token", "send_failed", "rate_limited", "global_rate_limited", "ip_rate_limited", "locked"]
+    const scenarios: Array<Partial<RequestDeps>> = [
+      {},
+      { claimIp: async () => ({ ok: false, reason: "ip_rate_limited" }) },
+      { claimSend: async () => ({ ok: false, reason: "global_rate_limited" }) },
+      { requestLink: async () => ({ ok: false, reason: "send_failed" }) },
+      { requestLink: async () => ({ ok: false, reason: "rate_limited" }) },
+    ]
+    for (const over of scenarios) {
+      for (const address of ["owner@example.com", "stranger@example.com", "not-an-address"]) {
+        const { deps } = requestDeps(over)
+        const r = await requestCore(deps, { ip: "1.2.3.4", body: { address } })
+        const text = JSON.stringify(r.body)
+        for (const word of forbidden) expect(text).not.toContain(word)
+      }
+    }
+  })
+})

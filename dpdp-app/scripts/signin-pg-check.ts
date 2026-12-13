@@ -16,7 +16,7 @@ import { sqlClientFromPg } from "../src/lib/console-signin-pg"
 import { pruneSigninTables } from "../src/lib/console-signin-prune"
 import { assertLocalDatabaseUrl, isLoopbackServerAddr } from "./signin-pg-guard"
 
-// F1: the URL is checked first (no query parameters, local host name only), before any connection is made.
+// F1: the whole URL is checked against the allow-list first, before any connection is made (see signin-pg-guard.ts).
 const url = process.env.DPDP_SIGNIN_TEST_DB_URL
 assertLocalDatabaseUrl(url)
 

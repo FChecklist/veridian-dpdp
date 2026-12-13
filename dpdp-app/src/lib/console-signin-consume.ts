@@ -1,13 +1,13 @@
 // Sign-in LINK CONSUMER (P07 live wiring). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
 // Change ID: CHG-P07-20261213-SIGNINCONSUME. Date: 2026-12-13.
-// Plain English: the sign-in page reads the one-time token from the link's FRAGMENT (#token=...), clears the fragment from the
+// Plain English: the sign-in page reads the one-time token from the link's FRAGMENT (#token=...), will clear the fragment from the
 // address bar at once, and sends the token to the use endpoint in a POST body. The fragment never reaches a server or a log.
 // This module is NOT mounted by any page yet: the sign-in page stays behind the route switch (CONSOLE_SIGNIN_ROUTE_ENABLED).
 import { LINK_NOT_USABLE_MESSAGE } from "./console-signin-view"
 
 export const USE_ENDPOINT = "/api/console/signin/use"
 const PREFIX = "#token="
-// A token is 43 URL-safe characters from the server. Anything else is refused before any request is made.
+// A token from the server is 43 URL-safe characters. The check accepts 20 to 128 so a future length change is not a breaking one; anything else is refused before any request is made.
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{20,128}$/
 
 /** Reads the token from a "#token=..." fragment, or returns null when there is none or it is malformed. */
