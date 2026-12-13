@@ -106,7 +106,7 @@ describe("the store-level dependencies", () => {
   test("a registered send goes through the injected send only, and is sent once", async () => {
     const seen: Seen = []
     const { deps, sent } = depsOn(seen)
-    expect(await deps.requestLink("owner@example.com")).toEqual({ ok: true })
+    expect(await deps.requestLink("owner@example.com", async () => true)).toEqual({ ok: true })
     expect(sent).toEqual(["owner@example.com"])
   })
 
