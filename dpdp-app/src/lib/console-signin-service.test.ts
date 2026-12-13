@@ -280,3 +280,20 @@ describe("audit lines (no tokens, no raw e-mail)", () => {
     expect(text).not.toContain("example.com")
   })
 })
+
+describe("concurrency: the request limits hold under parallel requests (the atomic claim)", () => {
+  test("30 parallel requests from one IP with a limit of 20 give exactly 20 accepted", async () => {
+    const store = memoryStore()
+    const lim = { ipLimit: 20, allLimit: 300, windowMs: LINK_REQUEST_WINDOW_MS }
+    const results = await Promise.all(Array.from({ length: 30 }, () => store.claimGuardSlots("ip:x", "all", 1000, lim)))
+    expect(results.filter((r) => r.ok).length).toBe(20)
+    expect(results.filter((r) => !r.ok && r.reason === "ip_rate_limited").length).toBe(10)
+  })
+  test("parallel requests from many IPs share the global limit: exactly the global limit is accepted", async () => {
+    const store = memoryStore()
+    const lim = { ipLimit: 20, allLimit: 5, windowMs: LINK_REQUEST_WINDOW_MS }
+    const results = await Promise.all(Array.from({ length: 12 }, (_, i) => store.claimGuardSlots(`ip:${i}`, "all", 1000, lim)))
+    expect(results.filter((r) => r.ok).length).toBe(5)
+    expect(results.filter((r) => !r.ok && r.reason === "global_rate_limited").length).toBe(7)
+  })
+})
