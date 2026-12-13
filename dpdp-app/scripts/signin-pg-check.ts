@@ -1,16 +1,19 @@
 // Sign-in REAL-POSTGRES CHECK (P07). Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
 // Change ID: CHG-P07-20261213-SIGNINPGCHECK. Date: 2026-12-13.
-// Plain English: proves the rate-limit lock, the count and the insert behave on a REAL Postgres, which the fake-based tests
-// cannot show. It runs ONLY against a local throwaway database. It never touches the live project.
-// What it does: (1) refuses any URL whose host is not localhost / 127.0.0.1 / ::1; (2) creates a private schema with a random
-// name; (3) applies db/console/0001 and 0002 inside that schema; (4) fires 30 parallel per-key claims and expects exactly
-// 20 to succeed; (5) checks the role-bypass query; (6) runs the 180-day prune on an old row; (7) drops its schema.
-// Run: bun run scripts/signin-pg-check.ts  (needs DPDP_SIGNIN_TEST_DB_URL and the postgres driver; see the checklist).
+// Plain English: proves on a REAL Postgres what the fake-based tests cannot: the per-key lock and count, the role rule, and the
+// two retention windows of the prune. It runs ONLY against a local throwaway database. It never touches a hosted project.
+// Checks (exactly four PASS lines when everything holds):
+//   1. 30 parallel claims on one key with a limit of 20: exactly 20 succeed (the advisory lock serialises the count and insert).
+//   2. The connecting role has BYPASSRLS (the same rule as the live code: rolbypassrls = true; table ownership is NOT accepted).
+//   3. Rate-limit window: request and failure rows older than 1 day are deleted; rows from 1 hour ago are kept.
+//   4. 180-day window: link and audit rows older than 180 days are deleted; rows from 100 days ago are kept.
+// Every table name is schema-qualified through the connection's search_path, which is set on EVERY pooled connection.
+// Run: from dpdp-app, with DPDP_SIGNIN_TEST_DB_URL set to a local URL. See docs/technical/SIGNIN_RETENTION_AND_PG_CHECK.md.
 import postgres from "postgres"
 import { readFileSync } from "node:fs"
 import { createSigninStore } from "../src/lib/console-signin-store"
 import { sqlClientFromPg } from "../src/lib/console-signin-pg"
-import { pruneSigninTables, SIGNIN_RETENTION_MS } from "../src/lib/console-signin-prune"
+import { pruneSigninTables } from "../src/lib/console-signin-prune"
 
 const url = process.env.DPDP_SIGNIN_TEST_DB_URL
 if (!url) throw new Error("set DPDP_SIGNIN_TEST_DB_URL to a LOCAL throwaway database")
@@ -20,8 +23,7 @@ if (!["localhost", "127.0.0.1", "[::1]", "::1"].includes(host)) {
 }
 
 const schema = `signin_check_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`
-const sql = postgres(url, { max: 40, onnotice: () => {} })
-const pg = sqlClientFromPg(sql as never)
+const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.now()
 let failed = 0
 const check = (name: string, ok: boolean) => {
@@ -29,30 +31,51 @@ const check = (name: string, ok: boolean) => {
   if (!ok) failed++
 }
 
+// The admin connection creates the schema; the working connections get search_path set on every pooled connection.
+const admin = postgres(url, { max: 1, onnotice: () => {} })
+const withPath = (max: number) => postgres(url, { max, onnotice: () => {}, connection: { search_path: schema } })
+let sql: ReturnType<typeof withPath> | null = null
+
 try {
-  await sql.unsafe(`create schema ${schema}`)
-  await sql.unsafe(`set search_path to ${schema}`)
+  await admin.unsafe(`create schema ${schema}`)
+  const migrate = withPath(1)
   for (const f of ["../../db/console/0001_console_roles.sql", "../../db/console/0002_console_signin_tables.sql"]) {
-    await sql.unsafe(readFileSync(new URL(f, import.meta.url), "utf8"))
+    await migrate.unsafe(readFileSync(new URL(f, import.meta.url), "utf8"))
   }
+  await migrate.end()
+
+  sql = withPath(40)
+  const pg = sqlClientFromPg(sql as never)
   const store = createSigninStore(pg, { requestLimit: 5, requestWindowMs: 900_000, now: () => NOW })
 
-  // 30 parallel claims on one key, limit 20: exactly 20 may succeed (the advisory lock makes the count and insert one step).
+  // 1. Parallel claims.
   const results = await Promise.all(Array.from({ length: 30 }, () => store.claimKeySlot("ip:parallel", NOW, 20, 900_000)))
   check("30 parallel claims: exactly 20 succeed", results.filter((r) => r.ok).length === 20)
 
-  // The role check: the connecting role should bypass RLS for the store to see rows (owner/service role).
-  const rows = await sql.unsafe("select rolbypassrls from pg_roles where rolname = current_user")
-  check("connecting role has BYPASSRLS (or is the table owner)", rows[0]?.rolbypassrls === true || (await sql.unsafe("select tableowner from pg_tables where tablename = 'console_signin_requests'"))[0]?.tableowner === (await sql.unsafe("select current_user"))[0].current_user)
+  // 2. Role rule (the code's rule: BYPASSRLS only).
+  const role = await sql.unsafe("select rolbypassrls from pg_roles where rolname = current_user")
+  check("connecting role has BYPASSRLS", role[0]?.rolbypassrls === true)
 
-  // Prune: an old request row goes, a fresh one stays.
-  await sql.unsafe(`insert into console_signin_requests (address_key, at_ms) values ('old', ${NOW - SIGNIN_RETENTION_MS - 1000}), ('fresh', ${NOW})`)
+  // 3. Rate-limit window (1 day).
+  await sql.unsafe(`insert into console_signin_requests (address_key, at_ms) values ('req-old', ${NOW - 2 * DAY}), ('req-new', ${NOW - 3600_000})`)
+  await sql.unsafe(`insert into console_signin_failures (address_key, at_ms) values ('fail-old', ${NOW - 2 * DAY}), ('fail-new', ${NOW - 3600_000})`)
+  // 4. Long window (180 days) for links and audit lines.
+  await sql.unsafe(`insert into console_signin_links (id, address_key, exact_address, token_hash, issued_at_ms, used) values ('link-old', 'k', 'a@example.com', 'h-old', ${NOW - 200 * DAY}, false), ('link-new', 'k', 'a@example.com', 'h-new', ${NOW - 100 * DAY}, false)`)
+  await sql.unsafe(`insert into console_audit_events (kind, actor, at_ms) values ('x', 'a', ${NOW - 200 * DAY}), ('y', 'a', ${NOW - 100 * DAY})`)
+
   await pruneSigninTables(pg, NOW)
-  const left = await sql.unsafe("select address_key from console_signin_requests where address_key in ('old','fresh')")
-  check("prune removes the 180-day-old row and keeps the fresh one", left.length === 1 && left[0].address_key === "fresh")
+
+  const left = async (table: string, col: string) => (await sql!.unsafe(`select ${col} as v from ${table}`)).map((r) => String(r.v))
+  const reqs = await left("console_signin_requests", "address_key")
+  const fails = await left("console_signin_failures", "address_key")
+  check("1-day window: rows 2 days old are deleted and rows 1 hour old are kept", !reqs.includes("req-old") && reqs.includes("req-new") && !fails.includes("fail-old") && fails.includes("fail-new"))
+  const links = await left("console_signin_links", "id")
+  const audit = await left("console_audit_events", "kind")
+  check("180-day window: rows 200 days old are deleted and rows 100 days old are kept", !links.includes("link-old") && links.includes("link-new") && !audit.includes("x") && audit.includes("y"))
 } finally {
-  await sql.unsafe(`drop schema if exists ${schema} cascade`).catch(() => undefined)
-  await sql.end()
+  if (sql) await sql.end()
+  await admin.unsafe(`drop schema if exists ${schema} cascade`).catch(() => undefined)
+  await admin.end()
 }
 console.log(failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`)
 process.exit(failed === 0 ? 0 : 1)

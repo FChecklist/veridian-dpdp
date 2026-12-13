@@ -68,8 +68,8 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
     },
 
     async listFailureTimes(key: string): Promise<number[]> {
-      // NO age cutoff: the lock note (console-auth.ts) forbids pruning by age. The full history for the address is
-      // returned. Pruning needs an owner decision (docs/KNOWN_ISSUES.md item 3).
+      // No age cutoff in this read: the lock uses only the last 30 minutes, and rows older than 1 day are deleted by the
+      // prune (db/console/0003, scheduled by the owner). See docs/KNOWN_ISSUES.md item 3.
       const rows = await db.query(
         "SELECT at_ms FROM console_signin_failures WHERE address_key = $1 ORDER BY at_ms",
         [key],

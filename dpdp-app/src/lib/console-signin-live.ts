@@ -23,6 +23,11 @@ const SEND_CEILING_KEY = "send:all"
 // Unregistered traffic has its own service-wide ceiling (so unknown traffic is bounded), set well above the send ceiling.
 const UNREGISTERED_CEILING_KEY = "unreg:all"
 export const UNREGISTERED_GLOBAL_LIMIT = 300
+// Every use request has a service-wide ceiling too, so rotating addresses cannot drive unbounded writes on the use route.
+const USE_CEILING_KEY = "use:all"
+export const USE_ALL_LIMIT = 5000
+// Verified database URLs in this isolate (see the role check cache in liveRouteDepsFromEnv).
+const roleVerified = new Set<string>()
 
 /** The route dependencies this module builds. The Pages Function adds `background` per request. */
 export type LiveRouteDeps = Omit<RouteDeps, "background">
@@ -75,6 +80,10 @@ export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
       await ensureRole()
       return store.claimKeySlot(`use-ip:${await hash(ip)}`, atMs, USE_IP_LIMIT, GUARD_WINDOW_MS)
     },
+    claimUseAll: async (atMs) => {
+      await ensureRole()
+      return store.claimKeySlot(USE_CEILING_KEY, atMs, USE_ALL_LIMIT, GUARD_WINDOW_MS)
+    },
     claimUnregistered: async (atMs) => {
       await ensureRole()
       return store.claimKeySlot(UNREGISTERED_CEILING_KEY, atMs, UNREGISTERED_GLOBAL_LIMIT, GUARD_WINDOW_MS)
@@ -118,12 +127,21 @@ export function liveRouteDepsFromEnv(input: LiveEnvInput): LiveRouteDeps | null 
   const now = input.now ?? (() => Date.now())
   const sql = sqlClientFromPg(pg)
   const store = createSigninStore(sql, { requestLimit: LINK_REQUEST_LIMIT, requestWindowMs: LINK_REQUEST_WINDOW_MS, now })
+  // Role check cache (per isolate): only a SUCCESS is remembered, for this database URL. A failure is never cached, so
+  // the next request checks again. Trade-off: if the role later loses BYPASSRLS, this isolate keeps accepting until it is
+  // recycled (Cloudflare recycles isolates often). Recorded in KNOWN_ISSUES.
+  const checkRole = makeAssertRole(sql)
+  const assertRole = async (): Promise<void> => {
+    if (roleVerified.has(url)) return
+    await checkRole()
+    roleVerified.add(url)
+  }
   return buildRouteDeps({
     store,
     now,
     send,
     registered: input.registered,
     hash: (s) => hmacSha256Hex(secret, s),
-    assertRole: makeAssertRole(sql),
+    assertRole,
   })
 }

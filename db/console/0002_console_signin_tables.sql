@@ -5,7 +5,7 @@
 -- in an audit line.
 -- No workflow runs this file: the coordinator applied it once by hand (DEC-P07-011). A test checks that no workflow reads db/console.
 -- ROLE REQUIREMENT (owner): row level security is enabled and NOT forced, and no policies are defined. The sign-in
--- store must connect as the table owner or a role with BYPASSRLS (for example the Supabase service role). Any other
+-- store must connect as a role with BYPASSRLS (for example the Supabase service role); the code checks rolbypassrls = true and refuses every other role, table owner included. Any other
 -- role sees zero rows on read and is refused when it tries to write, which would make the lock silently inert.
 -- No browser role may write these tables.
 

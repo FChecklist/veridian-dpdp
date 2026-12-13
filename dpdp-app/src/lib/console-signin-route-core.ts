@@ -48,6 +48,8 @@ export type UseDeps = {
   now: () => number
   /** Per-network limit for use requests. Checked and recorded in one atomic step. */
   claimUse: (ip: string, atMs: number) => Promise<GuardOutcome>
+  /** Service-wide ceiling on all use requests (see USE_ALL_LIMIT in console-signin-live.ts). */
+  claimUseAll: (atMs: number) => Promise<GuardOutcome>
   /** Uses a link through the service (consumeSignInLink). */
   useLink: (token: string) => Promise<{ ok: true; address: string } | { ok: false; reason: string }>
 }
@@ -123,6 +125,14 @@ export async function consumeLinkCore(d: UseDeps, input: { ip: string; body: unk
     return SAFE
   }
   if (!useOutcome.ok) return TOO_MANY
+  // A service-wide ceiling on use requests, so rotating addresses cannot drive unbounded database writes on this route.
+  let allOutcome: GuardOutcome
+  try {
+    allOutcome = await d.claimUseAll(d.now())
+  } catch {
+    return SAFE
+  }
+  if (!allOutcome.ok) return TOO_MANY
   const token = (input.body as { token?: unknown } | null | undefined)?.token
   if (typeof token !== "string" || token.length === 0) {
     return { status: 400, body: { message: signInUseView({ ok: false, reason: "unknown" }).message } }

@@ -37,7 +37,7 @@ describe("audit A round on b71c027", () => {
     expect(calls[0].sql).toBe("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
     expect(calls[1].sql).toContain("pg_advisory_xact_lock")
   })
-  test("the failure history is NOT pruned by age (the lock note forbids it): the read has no age cutoff", async () => {
+  test("the failure read has no age cutoff (the 1-day prune owns old-row deletion, KNOWN_ISSUES item 3)", async () => {
     const { q, calls } = fakeSql([[{ at_ms: "1000" }, { at_ms: "2000" }]])
     expect(await store(q).listFailureTimes("a@example.com")).toEqual([1000, 2000])
     expect(calls[0].params).toEqual(["a@example.com"])
@@ -126,6 +126,7 @@ describe("the draft migration", () => {
   test("the header records the application to verdian-ai (DEC-P07-011), and the file creates only the sign-in tables", () => {
     const sql = readFileSync(path, "utf8")
     expect(sql.split("\n")[0]).toContain("APPLIED to verdian-ai")
+    expect(sql.split("\n")[0]).toContain("DEC-P07-011")
     expect(sql).toContain("DRAFT")
     expect(sql).toContain("create table if not exists console_signin_links")
     expect(sql).toContain("create table if not exists console_signin_requests")

@@ -88,7 +88,9 @@ const SIGNIN_FAILURE_WINDOW_MS = 15 * 60 * 1000
 
 // Caller note (audit A, 12 Dec): the lock is recomputed from the failure history on every call.
 // Keep EVERY failure time since the last lock ended, including failures that arrive while locked.
-// Do NOT prune by age (for example "last 30 minutes"), do NOT keep only the last N failures
+// Pruning (engineering rule, 13 Dec 2026): failure rows older than 1 day may be deleted. This lock looks only at the last
+// 30 minutes (a 15-minute window before a trip, and a 15-minute lock), so a 1-day-old failure cannot change any decision.
+// Do NOT keep only the last N failures
 // (a count cap), and do NOT clear the history after a successful sign-in while locked: each of these
 // can look like a new burst and end a real lock early. Failures that arrive while locked are ignored here, so storing them
 // is harmless.

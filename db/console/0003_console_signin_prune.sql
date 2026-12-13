@@ -1,8 +1,8 @@
--- DRAFT, NOT APPLIED. Owner step: apply to verdian-ai only after the owner's approval and a backup. This file changes no database by itself.
+-- NOT APPLIED. DRAFT. Owner step: apply to verdian-ai only after the owner approves and a backup is taken. This file changes no database by itself. (0001 and 0002 are APPLIED, DEC-P07-011; 0003 is not.)
 -- Project: P07 (DPDP). Change ID: CHG-P07-20261213-SIGNINPRUNE. Date: 2026-12-13.
 -- Plain English: one function that deletes old sign-in records. Rate-limit rows (requests and failures) go after 1 day, because the
 -- limits work in minutes. Links (plain e-mail addresses) and audit lines go after 180 days (owner decision, 13 Dec 2026).
--- It is run by pg_cron, the scheduler the DPDP jobs already use. The schedule line is NOT in this file: the owner runs it once
+-- It is run by pg_cron. The owner confirms the pg_cron extension and the job name first. The schedule line is NOT in this file: the owner runs it once
 -- after this migration is applied (see SIGNIN_RETENTION_AND_PG_CHECK.md, section 1).
 -- Nothing here deletes anything until the function is called.
 

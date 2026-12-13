@@ -45,6 +45,7 @@ function linkDeps(over: Partial<UseDeps> = {}) {
   const deps: UseDeps = {
     now: () => NOW,
     claimUse: async (): Promise<Outcome> => ({ ok: true }),
+    claimUseAll: async (): Promise<Outcome> => ({ ok: true }),
     useLink: async (token) => {
       calls.push(token)
       return { ok: false, reason: "unknown" }
@@ -176,6 +177,12 @@ describe("use rules", () => {
   })
   test("a refused use claim is 429 and the link is not looked up", async () => {
     const { deps, calls } = linkDeps({ claimUse: async () => ({ ok: false, reason: "ip_rate_limited" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    expect(r.status).toBe(429)
+    expect(calls).toEqual([])
+  })
+  test("a refused service-wide use ceiling is 429 and the link is not looked up", async () => {
+    const { deps, calls } = linkDeps({ claimUseAll: async () => ({ ok: false, reason: "global_rate_limited" }) })
     const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(429)
     expect(calls).toEqual([])

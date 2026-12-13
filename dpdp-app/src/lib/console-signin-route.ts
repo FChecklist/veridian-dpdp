@@ -19,7 +19,7 @@ export async function handleSignInRequest(d: RequestDeps, input: { ip: string; b
   return requestCore(d, input)
 }
 
-export async function handleSignInUse(d: Pick<RouteDeps, "now" | "claimUse" | "useLink">, input: { ip: string; body: unknown }): Promise<RouteResult> {
+export async function handleSignInUse(d: Pick<RouteDeps, "now" | "claimUse" | "claimUseAll" | "useLink">, input: { ip: string; body: unknown }): Promise<RouteResult> {
   if (CONSOLE_SIGNIN_ROUTE_ENABLED !== true) return NOT_FOUND
   return consumeLinkCore(d as UseDeps, input)
 }

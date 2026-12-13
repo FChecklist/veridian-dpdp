@@ -1,64 +1,81 @@
-# P07 sign-in: retention, real-Postgres check, and the switch-on runbook
+# P07 sign-in: database state, retention, real-Postgres check, and the switch-on runbook
 
-Project: P07 (DPDP). Version: unreleased (set at release by the coordinator). Change IDs: CHG-P07-20261213-SIGNINPRUNE, CHG-P07-20261213-SIGNINPGCHECK.
-Date: 2026-12-13. Status: committed to the PR 44 branch with the one pass. Nothing is applied to any database and nothing is scheduled.
+Project: P07 (DPDP). Version: unreleased (set at release by the coordinator).
+Change IDs: CHG-P07-20261213-SIGNINPRUNE, CHG-P07-20261213-SIGNINPGCHECK. Date: 2026-12-13.
+Decision references: DEC-P07-011 (migrations 0001 and 0002 applied), DEC-P07-004 (row level security line accepted).
 
-## 1. Retention (owner decision, in chat, 13 Dec 2026)
+## 0. Database state (exact)
+| Migration | State | Record |
+|---|---|---|
+| db/console/0001_console_roles.sql | APPLIED to verdian-ai (project ref pcrjmlpuqsbocqfwoxod) on 13 Dec 2026 | DEC-P07-011 |
+| db/console/0002_console_signin_tables.sql | APPLIED to verdian-ai on 13 Dec 2026 | DEC-P07-011 |
+| db/console/0003_console_signin_prune.sql | NOT APPLIED. NOT scheduled. | owner step, section 1 |
 
-| Table | Holds | Age column | Kept for |
-|---|---|---|---|
-| console_signin_requests | one row per link request (rate limit) | at_ms | 1 day |
-| console_signin_failures | one row per failed use (lock) | at_ms | 1 day |
-| console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days |
-| console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days |
+Applied by the coordinator on the owner's instruction, after a zero-table pre-check. Five tables with row level security were verified: dpdp_console_roles, console_signin_links, console_signin_requests, console_signin_failures, console_audit_events.
 
-Why 1 day for the rate-limit rows: their limits work in 15-minute windows, so a day of history is more than enough, and it bounds the row count when IP addresses rotate.
+## 1. Retention (owner decisions and the engineering rule)
 
-- SQL: `db/console/0003_console_signin_prune.sql` defines `public.dpdp_signin_prune()`. It is DRAFT and NOT APPLIED.
-- TypeScript: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`), the same rule, used by tests and manual runs. Not a schedule.
-- Scheduling: the repo's existing scheduler for the DPDP jobs is **pg_cron** (the `dpdp-audit-lifecycle` and `dpdp-lifecycle-email` functions say so in their headers). The prune is called from pg_cron. No new infrastructure, and no edge function is deployed or changed.
+| Table | Holds | Age column | Kept for | Basis |
+|---|---|---|---|---|
+| console_signin_requests | one row per link request (rate limit) | at_ms | 1 day | engineering rule: the rate-limit window is 15 minutes |
+| console_signin_failures | one row per failed use (lock) | at_ms | 1 day | engineering rule: the lock reads only the last 30 minutes (KNOWN_ISSUES item 3) |
+| console_signin_links | single-use links, incl. plain e-mail addresses | issued_at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
+| console_audit_events | audit lines (kind, hashed actor, time) | at_ms | 180 days | owner decision in chat, 13 Dec 2026 |
 
-### Owner steps (in order; none is done by the builder)
-1. Back up the four sign-in tables (or confirm the backup policy covers them).
-2. Apply `db/console/0003_console_signin_prune.sql` to verdian-ai (project ref pcrjmlpuqsbocqfwoxod) in the SQL editor, after your approval.
-3. Check the job name is free: `select jobname from cron.job;`
-4. Schedule it once (daily at 03:17 UTC):
+Why a failure older than 1 day cannot change a lock: the lock looks only at failures inside a 15-minute window before each trip and a 15-minute lock, so anything older than the last 30 minutes has no effect on today's decision.
+
+Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule, used by tests and manual runs). SQL: `db/console/0003_console_signin_prune.sql` (`public.dpdp_signin_prune()`).
+
+### Owner steps (in order; the builder does none of them)
+1. Confirm the backup policy covers the four sign-in tables.
+2. Confirm the pg_cron extension is enabled on verdian-ai: `select extname from pg_extension where extname = 'pg_cron';` (the code search did not find the scheduler, so this is the owner's check).
+3. Confirm the job name is free: `select jobname from cron.job;` (the name used below must not appear).
+4. Apply `db/console/0003_console_signin_prune.sql` to verdian-ai, after your approval.
+5. Schedule it once (daily at 03:17 UTC):
    ```sql
    select cron.schedule('dpdp-signin-prune', '17 3 * * *', $$select public.dpdp_signin_prune()$$);
    ```
-5. Verify: `select jobname, schedule, active from cron.job where jobname = 'dpdp-signin-prune';` and after the first run, `select status, return_message from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'dpdp-signin-prune') order by start_time desc limit 1;`
-6. To stop it: `select cron.unschedule('dpdp-signin-prune');`
+6. Verify: `select jobname, schedule, active from cron.job where jobname = 'dpdp-signin-prune';` and after the first run: `select status, return_message from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'dpdp-signin-prune') order by start_time desc limit 1;`
+7. To stop it: `select cron.unschedule('dpdp-signin-prune');`
 
-## 2. Real-Postgres check (owner runs it; never on the live project)
-Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any host other than localhost / 127.0.0.1 / ::1, creates a random private schema, applies `db/console/0001` and `0002` inside it, runs 30 parallel per-key claims (expects exactly 20), checks the BYPASSRLS-or-owner condition, runs the prune on an old row, then drops its schema.
+## 2. Real-Postgres check (owner runs it; never on a hosted project)
+Script: `dpdp-app/scripts/signin-pg-check.ts`. It refuses any host other than localhost, 127.0.0.1 or ::1. It creates a random schema, sets `search_path` on every pooled connection, applies `0001` and `0002` inside it, and runs four checks:
+1. 30 parallel claims on one key, limit 20: exactly 20 succeed.
+2. The connecting role has BYPASSRLS (the code's rule; table ownership is not accepted).
+3. The 1-day window: request and failure rows 2 days old are deleted; rows 1 hour old are kept.
+4. The 180-day window: link and audit rows 200 days old are deleted; rows 100 days old are kept.
+
+Expected output: **four PASS lines** and then `ALL CHECKS PASSED`. Any FAIL, or a host refusal, stops the switch-on. The script then drops its schema.
 
 Owner checklist:
 1. Start a LOCAL throwaway Postgres on your own machine (for example a Docker container). Never use the Supabase project URL.
-2. Install the postgres driver locally only if it is not yet in `package.json` (it is an owner-approved lockfile change; do not commit it from this check).
+2. Install the postgres driver locally only if it is not yet in `package.json` (an owner-approved lockfile change; do not commit it from this check).
 3. Set `DPDP_SIGNIN_TEST_DB_URL` to the local URL in the terminal only (never in a repo file).
 4. From `dpdp-app`, run `bun run scripts/signin-pg-check.ts`.
-5. Expect five PASS lines and "ALL CHECKS PASSED". Any FAIL or a host refusal stops the switch-on.
-6. Record the output (without the URL) in `tests.csv` with the head SHA tested.
-7. Delete the local database.
+5. Record the four PASS lines (without the URL) in `tests.csv` with the head SHA tested.
+6. Delete the local database.
 
-## 3. Switch-on runbook: the four switches and the preconditions
-Nothing below is done by this change. Each step is a separate owner or coordinator decision.
+## 3. Switch-on runbook
 
-**The four switches** (all must be set, in this order, for a live sign-in):
-1. `CONSOLE_SIGNIN_ROUTE_ENABLED` in `dpdp-app/src/lib/console-signin-route.ts` (code, currently `false`). Turns on both routes.
-2. `SIGNIN_MAIL_WORDING.approved` in `dpdp-app/src/lib/console-signin-wording.ts` (code, currently `false`). Set only with the owner-approved subject and body committed with it.
-3. `DPDP_SIGNIN_WORDING_APPROVED` = `1` in the Pages dashboard (environment, currently unset). Both 2 and 3 are required.
-4. The live wiring: `liveDeps` in `dpdp-app/functions/api/console/_signin-wiring.ts` (code, currently returns `null`, so the routes answer 503). See N9 below.
+**The four switches** (all required, in this order, for a live sign-in; none is set by this change):
+1. `CONSOLE_SIGNIN_ROUTE_ENABLED` in `dpdp-app/src/lib/console-signin-route.ts` (code, currently `false`).
+2. `SIGNIN_MAIL_WORDING.approved` in `dpdp-app/src/lib/console-signin-wording.ts` (code, currently `false`). Set only together with the owner-approved subject and body.
+3. `DPDP_SIGNIN_WORDING_APPROVED` = `1` in the Pages dashboard (environment, currently unset; the owner has NOT approved the wording).
+4. The live wiring: `liveDeps` in `dpdp-app/functions/api/console/_signin-wiring.ts` (code, currently returns `null`, so the routes answer 503).
 
-**Preconditions (each must be done and recorded before switch-on):**
-- **P-DRIVER (N6): the Postgres driver is not in `package.json`.** The live code takes an injected driver. Owner decision: how Pages Functions reach Postgres. Options: (a) a Cloudflare Hyperdrive binding to the verdian-ai Postgres (recommended: pooling and no raw socket in our code); (b) the `postgres` package over a direct connection, needing `nodejs_compat` and an owner-approved lockfile change. Until decided, the live wiring stays `null`.
-- **P-RESEND (N9): Resend click tracking.** The link is in the mail body. If click tracking rewrites links, the token passes through Resend's tracker. Owner or coordinator confirms, in the Resend dashboard for the sender domain, that open and click tracking are OFF for that domain, and records the screenshot or setting in the registry. Not verified from code.
-- **P-PG: the real-Postgres check (section 2) passes** on the head that will be switched on.
-- **P-RETENTION: the prune (section 1) is applied and scheduled** by the owner.
-- **P-CONSUMER: the sign-in page is mounted** to read `#token=` and call `consumeFromFragment` (`dpdp-app/src/lib/console-signin-consume.ts`). The module exists and is tested; the mount into the page is a later change, behind the route switch.
-- **P-HEADERS: the `/console/*` headers are deployed** (Referrer-Policy no-referrer, no-store, noindex), verified on the live site after the next Pages deploy by the coordinator.
-- **P-SESSION (owner decision):** a valid link is consumed on use and currently shows "not switched on yet". Session creation is not built; deciding its design is a precondition for any real sign-in.
+**Preconditions (each done and recorded before switch-on):**
+- **P-DRIVER:** the Postgres driver is not in `package.json`. Owner decision on how Pages Functions reach Postgres: (a) a Cloudflare Hyperdrive binding to verdian-ai (recommended), or (b) the `postgres` package over a direct connection, which needs `nodejs_compat` and an owner-approved lockfile change.
+- **P-RESEND:** Resend click tracking. The link is in the mail body; if click tracking rewrites links, the token passes through Resend's tracker. Owner or coordinator confirms in the Resend dashboard, for the sender domain, that open and click tracking are OFF, and records the setting. Not verified from code.
+- **P-PG:** section 2 passes (four PASS lines) on the head that will be switched on.
+- **P-RETENTION:** section 1 is done: pg_cron confirmed, 0003 applied, job scheduled.
+- **P-CONSUMER:** the sign-in page is mounted to read `#token=` and call `consumeFromFragment` (`dpdp-app/src/lib/console-signin-consume.ts`). Written and tested; the mount is a later change, behind the route switch.
+- **P-HEADERS:** the `/console/*` headers (Referrer-Policy no-referrer, no-store, noindex) are verified on the live site after the next Pages deploy.
+- **P-RATE (DB writes):** each request writes one rate-limit row per network address and each use request is capped by a service-wide ceiling. Rows are pruned after 1 day. The per-address write is not capped globally; the owner sets an edge rate-limit rule on `/api/console/signin/*` (Cloudflare) before switch-on, or accepts this bound.
+- **P-SESSION (owner decision):** a valid link is consumed on use and shows "not switched on yet". Session creation is not built.
 
-## 4. Not done here
+## 4. Owner-accepted trade-off (recorded, not changed)
+Knowing a registered address lets anyone use that address's 5 sign-in slots per 15 minutes, so the owner's own sign-in can be delayed. This is an availability trade-off the owner accepted: the neutral answer keeps the address private, and the slots reset within 15 minutes. Nothing in the code changes for it.
+
+## 5. Not done here
 - `DPDP_SIGNIN_WORDING_APPROVED` stays unset; the wording is not approved.
 - No live database write, no deploy, no flag change, no mail, no schedule created.
