@@ -2,21 +2,24 @@
 // Change ID: CHG-P07-20261213-SIGNINLIVE. Date: 2026-12-13.
 // Plain English: assembles the route's dependencies from the store, the keyed hash, the mail sender and the recipient list.
 // It FAILS CLOSED (returns null, the route answers 503): without the database connection string (DPDP_SIGNIN_DB_URL), without
-// a hash secret (DPDP_SIGNIN_HASH_SECRET), without a driver instance, or without the approved mail sender (the sender refuses
-// until DPDP_SIGNIN_WORDING_APPROVED = "1", and needs a subject and body). The send is built HERE, never injected.
-// Nothing here is switched on by itself: the flag in console-signin-route.ts stays false until the coordinator gates the wiring.
+// a hash secret (DPDP_SIGNIN_HASH_SECRET, at least 16 characters), without a driver instance, or without the approved mail
+// sender (it refuses until the wording is approved IN CODE and DPDP_SIGNIN_WORDING_APPROVED = "1"). The send is built HERE from
+// the code wording, never injected with text from a caller. Nothing here is switched on by itself: the switch in
+// console-signin-route.ts stays false until the coordinator gates the wiring.
 // Secrets are read by name only and never logged. A driver factory error is replaced by null (the URL never reaches a log).
 import { GUARD_WINDOW_MS, GLOBAL_REQUEST_LIMIT, IP_REQUEST_LIMIT } from "./console-guards"
 import { LINK_REQUEST_LIMIT, LINK_REQUEST_WINDOW_MS } from "./console-auth"
-import type { RouteDeps } from "./console-signin-route"
+import { USE_IP_LIMIT, type RouteDeps } from "./console-signin-route-core"
 import { consumeSignInLink, requestSignInLink, type ServiceDeps, type SigninStore } from "./console-signin-service"
-import { createSigninStore } from "./console-signin-store"
+import { createSigninStore, type SqlClient } from "./console-signin-store"
 import { sqlClientFromPg, type PgLike } from "./console-signin-pg"
 import { hmacSha256Hex, randomId, randomToken } from "./console-signin-crypto"
 import { makeSigninSender, type SigninMailEnv } from "./console-signin-mail"
 
 export const LIVE_DB_ENV = "DPDP_SIGNIN_DB_URL"
 export const LIVE_HASH_SECRET_ENV = "DPDP_SIGNIN_HASH_SECRET"
+// One shared key for the service-wide send ceiling. It cannot collide with an address key (addresses contain "@").
+const SEND_CEILING_KEY = "send:all"
 
 /** The route dependencies this module builds. The Pages Function adds `background` per request. */
 export type LiveRouteDeps = Omit<RouteDeps, "background">
@@ -31,7 +34,18 @@ export type LiveInput = {
   assertRole: () => Promise<void>
 }
 
-/** The route's dependencies on a store. The IP and the global counts are one atomic claim (no read-then-write gap). */
+/**
+ * Checks that the database role bypasses row level security. Anything but a confirmed bypass role is refused: a role that is
+ * subject to RLS would read zero rows and the rate limits would silently do nothing.
+ */
+export function makeAssertRole(sql: SqlClient): () => Promise<void> {
+  return async (): Promise<void> => {
+    const rows = await sql.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user", [])
+    if (!rows[0] || rows[0].rolbypassrls !== true) throw new Error("database role cannot see all rows (BYPASSRLS required)")
+  }
+}
+
+/** The route's dependencies on a store. Every limit is one atomic claim (no read-then-write gap). */
 export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
   const { store, now, send, registered, hash, assertRole } = i
   const svc = (): ServiceDeps => ({ store, now, hash, newToken: randomToken, newId: randomId, send })
@@ -44,14 +58,25 @@ export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
   return {
     now,
     registered,
-    claimGuard: async (ip, atMs) =>
-      (await ensureRole(), store.claimGuardSlots(`ip:${await hash(ip)}`, "all", atMs, {
-        ipLimit: IP_REQUEST_LIMIT,
-        allLimit: GLOBAL_REQUEST_LIMIT,
-        windowMs: GUARD_WINDOW_MS,
-      })),
+    // Every well-formed request is counted against its network address (the key is a keyed hash, never the raw address).
+    claimIp: async (ip, atMs) => {
+      await ensureRole()
+      return store.claimKeySlot(`req-ip:${await hash(ip)}`, atMs, IP_REQUEST_LIMIT, GUARD_WINDOW_MS)
+    },
+    // The service-wide ceiling is counted for REGISTERED sends only (the route calls this after the recipient check).
+    claimSend: async (atMs) => {
+      await ensureRole()
+      return store.claimKeySlot(SEND_CEILING_KEY, atMs, GLOBAL_REQUEST_LIMIT, GUARD_WINDOW_MS)
+    },
+    claimUse: async (ip, atMs) => {
+      await ensureRole()
+      return store.claimKeySlot(`use-ip:${await hash(ip)}`, atMs, USE_IP_LIMIT, GUARD_WINDOW_MS)
+    },
     requestLink: (address) => requestSignInLink(svc(), address),
-    useLink: (token) => consumeSignInLink(svc(), token),
+    useLink: async (token) => {
+      await ensureRole()
+      return consumeSignInLink(svc(), token)
+    },
   }
 }
 
@@ -59,8 +84,6 @@ export type LiveEnvInput = {
   env: Record<string, unknown>
   pgFactory?: (url: string) => PgLike
   fetchImpl?: typeof fetch
-  subject?: string // owner-approved wording, passed in by the Pages wiring
-  body?: string // owner-approved wording, passed in by the Pages wiring
   registered: ReadonlySet<string>
   now?: () => number
 }
@@ -72,7 +95,6 @@ export function liveRouteDepsFromEnv(input: LiveEnvInput): LiveRouteDeps | null 
   const secret = input.env[LIVE_HASH_SECRET_ENV]
   if (typeof secret !== "string" || secret.length < 16) return null
   if (!input.pgFactory) return null
-  if (typeof input.subject !== "string" || input.subject.trim() === "" || typeof input.body !== "string" || input.body.trim() === "") return null
   let pg: PgLike
   try {
     pg = input.pgFactory(url)
@@ -81,17 +103,19 @@ export function liveRouteDepsFromEnv(input: LiveEnvInput): LiveRouteDeps | null 
   }
   let send: (to: string, token: string) => Promise<void>
   try {
-    send = makeSigninSender(input.fetchImpl ?? fetch, input.env as SigninMailEnv, input.subject, input.body)
+    send = makeSigninSender(input.fetchImpl ?? fetch, input.env as SigninMailEnv)
   } catch {
-    return null // not approved, or not configured: nothing is sent
+    return null // not approved in code or not switched on, or not configured: nothing is sent
   }
   const now = input.now ?? (() => Date.now())
   const sql = sqlClientFromPg(pg)
   const store = createSigninStore(sql, { requestLimit: LINK_REQUEST_LIMIT, requestWindowMs: LINK_REQUEST_WINDOW_MS, now })
-  const assertRole = async (): Promise<void> => {
-    const rows = await sql.query("SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user", [])
-    // Anything but a confirmed bypass role is refused: a role that is subject to RLS would read zero rows and the lock would silently do nothing.
-    if (!rows[0] || rows[0].rolbypassrls !== true) throw new Error("database role cannot see all rows (BYPASSRLS required)")
-  }
-  return buildRouteDeps({ store, now, send, registered: input.registered, hash: (s) => hmacSha256Hex(secret, s), assertRole })
+  return buildRouteDeps({
+    store,
+    now,
+    send,
+    registered: input.registered,
+    hash: (s) => hmacSha256Hex(secret, s),
+    assertRole: makeAssertRole(sql),
+  })
 }
