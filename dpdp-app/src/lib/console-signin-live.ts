@@ -20,6 +20,9 @@ export const LIVE_DB_ENV = "DPDP_SIGNIN_DB_URL"
 export const LIVE_HASH_SECRET_ENV = "DPDP_SIGNIN_HASH_SECRET"
 // One shared key for the service-wide send ceiling. It cannot collide with an address key (addresses contain "@").
 const SEND_CEILING_KEY = "send:all"
+// Unregistered traffic has its own service-wide ceiling (so unknown traffic is bounded), set well above the send ceiling.
+const UNREGISTERED_CEILING_KEY = "unreg:all"
+export const UNREGISTERED_GLOBAL_LIMIT = 300
 
 /** The route dependencies this module builds. The Pages Function adds `background` per request. */
 export type LiveRouteDeps = Omit<RouteDeps, "background">
@@ -72,7 +75,12 @@ export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
       await ensureRole()
       return store.claimKeySlot(`use-ip:${await hash(ip)}`, atMs, USE_IP_LIMIT, GUARD_WINDOW_MS)
     },
-    requestLink: (address) => requestSignInLink(svc(), address),
+    claimUnregistered: async (atMs) => {
+      await ensureRole()
+      return store.claimKeySlot(UNREGISTERED_CEILING_KEY, atMs, UNREGISTERED_GLOBAL_LIMIT, GUARD_WINDOW_MS)
+    },
+    // allowSend is the service-wide send ceiling; the service asks it only after this address's own limit has passed.
+    requestLink: (address, allowSend) => requestSignInLink({ ...svc(), allowSend }, address),
     useLink: async (token) => {
       await ensureRole()
       return consumeSignInLink(svc(), token)
