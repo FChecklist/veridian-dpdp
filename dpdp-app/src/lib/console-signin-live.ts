@@ -26,6 +26,10 @@ export const UNREGISTERED_GLOBAL_LIMIT = 300
 // Every use request has a service-wide ceiling too, so rotating addresses cannot drive unbounded writes on the use route.
 const USE_CEILING_KEY = "use:all"
 export const USE_ALL_LIMIT = 5000
+// Refusal audit rows (refused, unknown and locked links) are written at most this many per day (SW-2).
+const REFUSAL_AUDIT_KEY = "audit:refusals"
+export const REFUSAL_AUDIT_DAILY_LIMIT = 500
+const DAY_MS = 24 * 60 * 60 * 1000
 // Verified database URLs in this isolate (see the role check cache in liveRouteDepsFromEnv).
 const roleVerified = new Set<string>()
 
@@ -56,7 +60,16 @@ export function makeAssertRole(sql: SqlClient): () => Promise<void> {
 /** The route's dependencies on a store. Every limit is one atomic claim (no read-then-write gap). */
 export function buildRouteDeps(i: LiveInput): LiveRouteDeps {
   const { store, now, send, registered, hash, assertRole } = i
-  const svc = (): ServiceDeps => ({ store, now, hash, newToken: randomToken, newId: randomId, send })
+  // The refusal audit cap is one shared daily counter (SW-2); the service skips only the audit row when it is used up.
+  const svc = (): ServiceDeps => ({
+    store,
+    now,
+    hash,
+    newToken: randomToken,
+    newId: randomId,
+    send,
+    allowRefusalAudit: async () => (await store.claimKeySlot(REFUSAL_AUDIT_KEY, now(), REFUSAL_AUDIT_DAILY_LIMIT, DAY_MS)).ok === true,
+  })
   // Fail closed: the role is checked once (success is remembered; a failure is retried on the next request).
   let roleOk: Promise<void> | null = null
   const ensureRole = (): Promise<void> => {

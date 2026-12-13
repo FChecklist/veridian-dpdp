@@ -292,3 +292,20 @@ describe("concurrency: the per-key claim holds under parallel requests", () => {
     expect((await store.claimKeySlot("ip:b", 1000, 20, LINK_REQUEST_WINDOW_MS)).ok).toBe(true)
   })
 })
+
+// SW-2: refusal audit rows are capped by the host. When the cap is used up the refusal still happens, but no row is written.
+describe("refusal audit cap (SW-2)", () => {
+  test("with the cap used up, a refused link is still refused and writes no refusal row", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowRefusalAudit: async () => false }
+    const r = await consumeSignInLink(d, "no-such-token-value-1234567890")
+    expect(r).toEqual({ ok: false, reason: "unknown" })
+    expect(store.audit.some((e) => e.kind === "signin_unknown_link")).toBe(false)
+  })
+  test("with room under the cap, the refusal row is written", async () => {
+    const store = memoryStore()
+    const d: ServiceDeps = { ...deps(store, () => 1_000_000), allowRefusalAudit: async () => true }
+    await consumeSignInLink(d, "no-such-token-value-1234567890")
+    expect(store.audit.some((e) => e.kind === "signin_unknown_link")).toBe(true)
+  })
+})

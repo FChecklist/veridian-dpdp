@@ -50,3 +50,14 @@ export async function consumeFromFragment(
   const message = body?.message
   return { message: typeof message === "string" ? message : LINK_NOT_USABLE_MESSAGE, accepted: res.status === 200 }
 }
+
+/**
+ * Clears the fragment with history.replaceState (SW-6). It replaces the current entry with the same path and query and no
+ * fragment, so there is no new history entry and location.hash is never assigned.
+ */
+export function clearFragmentWithHistory(
+  loc: { pathname: string; search: string },
+  hist: { replaceState: (data: unknown, title: string, url: string) => void },
+): () => void {
+  return () => hist.replaceState(null, "", `${loc.pathname}${loc.search}`)
+}

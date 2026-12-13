@@ -2,7 +2,8 @@
 // Plain English: asks for a sign-in link. Answers 404 while the flag is off. Passes the send to ctx.waitUntil so the
 // mail finishes after the answer is sent (must-fix b). The route itself decides the neutral answer and the audit.
 import { handleSignInRequest } from "../../../../src/lib/console-signin-route"
-import { liveDeps, notFound, readJson, signinFlagOn, unconfigured, type WiringEnv } from "../_signin-wiring"
+import { isJsonContentType } from "../../../../src/lib/console-signin-request-guard"
+import { liveDeps, notFound, readJson, signinFlagOn, unconfigured, unsupportedMediaType, type WiringEnv } from "../_signin-wiring"
 
 type Ctx = { request: Request; env: WiringEnv; waitUntil: (p: Promise<unknown>) => void }
 
@@ -10,6 +11,8 @@ export const onRequestPost = async (ctx: Ctx): Promise<Response> => {
   if (!signinFlagOn) return notFound()
   const deps = liveDeps(ctx.env)
   if (deps === null) return unconfigured()
+  // Only a JSON body is read (SW-3): a form post from another site is refused before any body is read.
+  if (!isJsonContentType(ctx.request.headers.get("content-type"))) return unsupportedMediaType()
   const body = await readJson(ctx.request)
   // The IP is the edge-supplied client address. It is used only as a rate-limit key, never stored raw in an audit line.
   const ip = ctx.request.headers.get("cf-connecting-ip") ?? "unknown"

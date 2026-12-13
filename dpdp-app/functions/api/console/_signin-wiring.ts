@@ -67,3 +67,12 @@ export async function readJson(request: Request): Promise<unknown> {
     return null
   }
 }
+
+// Answered before the body is read when the request is not JSON (SW-3). A cross-site form cannot send application/json
+// without a preflight, so this refuses the form-post route to a mail.
+export function unsupportedMediaType(): Response {
+  return new Response(JSON.stringify({ message: SAFE_DEFAULT_MESSAGE }), {
+    status: 415,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  })
+}
