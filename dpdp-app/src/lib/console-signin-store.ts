@@ -29,6 +29,17 @@ export type StoreLimits = {
 
 const num = (v: unknown) => Number(v)
 
+export type GuardLimits = { ipLimit: number; allLimit: number; windowMs: number }
+export type ClaimOutcome = { ok: true } | { ok: false; reason: string }
+
+// Counts the rows for one key at or after `since`. Anything but a finite count fails closed (throws).
+async function countSince(q: SqlClient, key: string, since: number): Promise<number> {
+  const rows = await q.query("SELECT count(*)::int AS n FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2", [key, since])
+  const n = rows[0] ? num(rows[0].n) : Number.NaN
+  if (!Number.isFinite(n)) throw new Error("unexpected count result")
+  return n
+}
+
 export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninStore {
   // Refuse unsafe settings at creation: a zero limit or a short history would silently switch the limits off.
   if (!Number.isInteger(limits.requestLimit) || limits.requestLimit < 1 || limits.requestLimit > 1000) throw new Error("requestLimit must be a whole number from 1 to 1000")
@@ -99,17 +110,23 @@ export function createSigninStore(db: SqlClient, limits: StoreLimits): SigninSto
       return rows[0] ? toLink(rows[0]) : null
     },
 
-    async listRequestTimes(key: string, sinceMs: number): Promise<number[]> {
-      // Request history for the IP and global counts: only the times inside the window the caller asks for.
-      const rows = await db.query(
-        "SELECT at_ms FROM console_signin_requests WHERE address_key = $1 AND at_ms >= $2 ORDER BY at_ms",
-        [key, sinceMs],
-      )
-      return rows.map((r) => num(r.at_ms))
-    },
-
-    async insertRequestTime(key: string, at: number): Promise<void> {
-      await db.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)", [key, at])
+    async claimGuardSlots(ipKey: string, allKey: string, atMs: number, limits: GuardLimits): Promise<ClaimOutcome> {
+      // ONE transaction for the IP count and the service-wide count. Both keys are locked (in a fixed order, so two
+      // requests cannot deadlock), both are counted, and the two rows are inserted only when both limits still have room.
+      // Two parallel requests therefore cannot both read "under the limit" before either records itself.
+      return db.tx(async (q) => {
+        await q.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [])
+        for (const k of [ipKey, allKey].sort()) {
+          await q.query("SELECT pg_advisory_xact_lock(hashtext('console_signin_rate'), hashtext($1))", [k])
+        }
+        const since = atMs - limits.windowMs
+        const ipN = await countSince(q, ipKey, since)
+        if (ipN >= limits.ipLimit) return { ok: false, reason: "ip_rate_limited" }
+        const allN = await countSince(q, allKey, since)
+        if (allN >= limits.allLimit) return { ok: false, reason: "global_rate_limited" }
+        await q.query("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2), ($3, $4)", [ipKey, atMs, allKey, atMs])
+        return { ok: true }
+      })
     },
 
     async audit_event(e: AuditEvent): Promise<void> {
