@@ -31,10 +31,19 @@ export function liveDeps(env: WiringEnv): RouteDeps | null {
   return null
 }
 
-// Reads a JSON body without throwing; a bad body becomes null, which the route refuses with 400.
+// The largest body the sign-in routes read. A sign-in request is one short address; anything bigger is not read.
+export const MAX_BODY_BYTES = 2048
+
+// Reads a JSON body without throwing; a bad or oversized body becomes null, which the route refuses with 400.
 export async function readJson(request: Request): Promise<unknown> {
   try {
-    return await request.json()
+    // Refuse by the declared size first, so a large body is never read at all.
+    const declared = Number(request.headers.get("content-length") ?? "0")
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null
+    const text = await request.text()
+    // The declared size can be missing or wrong, so the real size is checked too.
+    if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null
+    return JSON.parse(text) as unknown
   } catch {
     return null
   }
