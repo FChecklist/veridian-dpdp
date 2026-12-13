@@ -18,5 +18,10 @@ export function auditLine(input: { kind: unknown; actorRaw: string; atMs: number
   if (typeof input.kind !== "string" || !(AUDIT_KINDS as readonly string[]).includes(input.kind)) throw new Error("audit kind is not on the closed list")
   if (typeof input.actorRaw !== "string" || input.actorRaw.length === 0) throw new Error("actor is required")
   if (!Number.isInteger(input.atMs) || input.atMs <= 0) throw new Error("time must be a positive whole number")
-  return { kind: input.kind as AuditKind, actor: input.hash(input.actorRaw), atMs: input.atMs }
+  const actor = input.hash(input.actorRaw)
+  // The hash must be a real digest, not the raw value: a hash that returns the address would leak it.
+  if (typeof actor !== "string" || actor.length === 0 || actor === input.actorRaw || actor.includes(input.actorRaw)) {
+    throw new Error("the actor must be one-way hashed before it reaches an audit line")
+  }
+  return { kind: input.kind as AuditKind, actor, atMs: input.atMs }
 }
