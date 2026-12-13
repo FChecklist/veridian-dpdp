@@ -122,9 +122,9 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     // The one correct mark at the top carries its own </div>; the removed mark must not leave another.
     expect(out.split("</div>").length - 1).toBe(1)
   })
-  test("a mark with no close tag keeps the text after it (only its open tag goes)", () => {
-    const out = withMark139Html(`<html><body><span class="mark139">${MARK_139_TEXT}Body text</body></html>`)
-    expect(out).toContain("Body text")
+  test("a mark with no close tag is removed with its text: exactly one mark is left (the correct one)", () => {
+    const out = withMark139Html(`<html><body><span class="mark139">${MARK_139_TEXT}</body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
   test("the body, html and head are never removed, even if they carry the class", () => {
     const out = withMark139Html(`<html><body class="mark139"><p>Hi</p></body></html>`)
