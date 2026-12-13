@@ -140,3 +140,18 @@ describe("the draft migration", () => {
     }
   })
 })
+
+describe("request-time history for the IP and global limits", () => {
+  test("listRequestTimes reads only the times at or after the window start, for one key, in order", async () => {
+    const { q, calls } = fakeSql([[{ at_ms: "5000" }, { at_ms: "6000" }]])
+    expect(await store(q).listRequestTimes("ip:abc", 4000)).toEqual([5000, 6000])
+    expect(calls[0].sql).toContain("address_key = $1 AND at_ms >= $2")
+    expect(calls[0].params).toEqual(["ip:abc", 4000])
+  })
+  test("insertRequestTime is one plain insert with parameters (no limit check here)", async () => {
+    const { q, calls } = fakeSql([[]])
+    await store(q).insertRequestTime("all", 7000)
+    expect(calls[0].sql).toBe("INSERT INTO console_signin_requests (address_key, at_ms) VALUES ($1, $2)")
+    expect(calls[0].params).toEqual(["all", 7000])
+  })
+})
