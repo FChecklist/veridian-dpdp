@@ -118,7 +118,16 @@ function stripMarks(html: string): string {
 export function withMark139Html(html: string): string {
   if (!html) return html
   const stripped = stripMarks(html)
-  const open = /<body(?:(?:\s+|(?<=["']))[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/i.exec(stripped) // the <body> tag, if the template has one
+  // The <body> tag that counts is the first one outside an HTML comment (a commented-out body is not a body).
+  const comments = commentRanges(stripped)
+  const bodyRe = /<body(?:(?:\s+|(?<=["']))[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi
+  let open: RegExpExecArray | null = null
+  for (let m = bodyRe.exec(stripped); m; m = bodyRe.exec(stripped)) {
+    if (!inRanges(m.index, comments)) {
+      open = m
+      break
+    }
+  }
   if (!open) return MARK_139_HTML + stripped // a fragment with no <body>: the mark goes first
   const at = open.index + open[0].length
   return stripped.slice(0, at) + MARK_139_HTML + stripped.slice(at)
