@@ -13,10 +13,10 @@ export type { RouteDeps, RouteResult, GuardOutcome } from "./console-signin-rout
 
 const NOT_FOUND: RouteResult = { status: 404, body: {} }
 
-export async function handleSignInRequest(d: RouteDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
+export async function handleSignInRequest(d: RequestDeps, input: { ip: string; body: unknown }): Promise<RouteResult> {
   // While the switch is off, nothing is read and nothing is sent.
   if (CONSOLE_SIGNIN_ROUTE_ENABLED !== true) return NOT_FOUND
-  return requestCore(d as RequestDeps, input)
+  return requestCore(d, input)
 }
 
 export async function handleSignInUse(d: Pick<RouteDeps, "now" | "claimUse" | "useLink">, input: { ip: string; body: unknown }): Promise<RouteResult> {
