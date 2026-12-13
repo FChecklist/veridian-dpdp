@@ -19,7 +19,7 @@ export async function handleOwnerRoute(d: OwnerRouteInput): Promise<OwnerRouteRe
   if (!d.session || typeof d.session.address !== "string" || d.session.address.length === 0) {
     return { status: 401, body: { message: "Sign in first." } }
   }
-  let role: string | null = null
+  let role: string | null
   try {
     role = await d.roleOf(d.session.address)
   } catch {
