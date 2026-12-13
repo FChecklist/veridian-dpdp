@@ -45,11 +45,8 @@ export async function consumeFromFragment(
     cache: "no-store",
     referrerPolicy: "no-referrer",
   })
-  let message: unknown = undefined
-  try {
-    message = ((await res.json()) as { message?: unknown }).message
-  } catch {
-    message = undefined
-  }
+  // A body that is not JSON gives no message: the neutral fallback is used.
+  const body = (await res.json().catch(() => null)) as { message?: unknown } | null
+  const message = body?.message
   return { message: typeof message === "string" ? message : LINK_NOT_USABLE_MESSAGE, accepted: res.status === 200 }
 }
