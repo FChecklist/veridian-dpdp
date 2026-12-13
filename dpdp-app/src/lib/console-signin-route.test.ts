@@ -12,7 +12,8 @@ import {
 } from "./console-signin-route"
 import { IP_REQUEST_LIMIT, checkGlobalRequest, checkIpRequest } from "./console-guards"
 
-function fakeDeps(over: Partial<RouteDeps> = {}): RouteDeps & { sent: string[] } {
+// Overrides may name the old read/record functions too: the route itself only uses claimGuard.
+function fakeDeps(over: Record<string, unknown> = {}): RouteDeps & { sent: string[] } {
   const sent: string[] = []
   const ipTimes = new Map<string, number[]>()
   const allTimes: number[] = []
