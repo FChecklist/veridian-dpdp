@@ -42,12 +42,14 @@ function hasMarkClass(attrText: string): boolean {
 }
 
 // Index just after the matching close tag for an element named `name` whose open tag ends at `from`; -1 when none.
+// Every tag is read with the quote-aware shape of OPEN_TAG_RE, so a "</div>" or ">" inside a quoted attribute of any
+// other tag is not a tag. Only tags with the same name move the depth count.
 function closeEnd(html: string, name: string, from: number): number {
-  // The tag shape matches OPEN_TAG_RE: quoted values are read whole, so a ">" or "</div>" inside a quoted value is not a tag.
-  const re = new RegExp(`<(\\/?)${name}((?:(?:\\s+|(?<=["']))[^\\s"'>\\/=]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?)*)\\s*\\/?>`, "gi")
+  const re = /<(\/?)([a-zA-Z][\w-]*)((?:(?:\s+|(?<=["']))[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
   re.lastIndex = from
   let depth = 1
   for (let m = re.exec(html); m; m = re.exec(html)) {
+    if ((m[2] ?? "").toLowerCase() !== name) continue
     if (m[1] === "/") {
       depth--
       if (depth === 0) return m.index + m[0].length
@@ -57,6 +59,7 @@ function closeEnd(html: string, name: string, from: number): number {
   }
   return -1
 }
+
 
 function stripMarks(html: string): string {
   let out = ""
