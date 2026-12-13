@@ -96,9 +96,21 @@ describe("139 mark placement (audit A on 92a86ee: a misplaced mark was left in p
     const out = withMark139Html(`<html><body><p>Hi</p><div class='mark139 notranslate' lang="hi" translate="no" aria-hidden="true">${MARK_139_TEXT}</div></body></html>`)
     expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
   })
-  test("a mark with a child element is outside the recognised form (documented limit; the page check still catches it)", () => {
+  test("a mark with a child element is stripped whole: an outbound mail never ships two marks", () => {
     const out = withMark139Html(`<html><body><p>Hi</p><div class="mark139"><span>${MARK_139_TEXT}</span></div></body></html>`)
-    expect(out.split(MARK_139_TEXT).length - 1).toBe(2)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a second mark with an unquoted class is stripped (no double mark)", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><span class=mark139>${MARK_139_TEXT}</span></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a mark with no space before its class attribute is stripped", () => {
+    const out = withMark139Html(`<html><body><p>Hi</p><span id="x"class="mark139">${MARK_139_TEXT}</span></body></html>`)
+    expect(out.split(MARK_139_TEXT).length - 1).toBe(1)
+  })
+  test("a class that only contains a similar word (x-mark139) is not a mark and is left alone", () => {
+    const out = withMark139Html(`<html><body><p class="x-mark139">Hi</p></body></html>`)
+    expect(out).toContain('<p class="x-mark139">Hi</p>')
   })
   test("a second call changes nothing (idempotent)", () => {
     const once = withMark139Html("<html><body><p>Hi</p></body></html>")
