@@ -1,6 +1,6 @@
 -- NOT APPLIED. DRAFT. Owner step: apply to verdian-ai only after the owner approves and a backup is taken. This file changes no database by itself.
 -- Project: P07 (DPDP). Change ID: CHG-P07-20261213-SIGNINPRUNE. Date: 2026-12-13.
--- ROW-COUNT GATE (N-b): this function runs as security invoker with row level security on. A role without BYPASSRLS deletes ZERO rows and reports no error. Confirm BYPASSRLS, then confirm old rows are gone (see docs/technical/SIGNIN_RETENTION_AND_PG_CHECK.md section 1).
+-- ROW-COUNT GATE (N-b): this function runs as security invoker with row level security on. RLS is enabled but not forced, with no policies: the table owner bypasses RLS, and a role that is neither the owner nor BYPASSRLS sees and deletes zero rows without an error. Confirm BYPASSRLS, then confirm old rows are gone (see docs/technical/SIGNIN_RETENTION_AND_PG_CHECK.md section 1).
 -- Plain English: one function that deletes old sign-in records. Rate-limit rows (requests and failures) go after 1 day, because the
 -- limits work in minutes. Links (plain e-mail addresses) and audit lines go after 180 days (owner decision, 13 Dec 2026).
 -- It is run by pg_cron. The owner confirms the pg_cron extension and the job name first. The schedule line is NOT in this file: the owner runs it once

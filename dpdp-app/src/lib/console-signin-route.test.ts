@@ -488,7 +488,7 @@ describe("the switch seam stays out of production code (audit W5)", () => {
         const path = join(dir, name)
         if (statSync(path).isDirectory()) {
           walk(path)
-        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
+        } else if (/\.(ts|mts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && path !== routeModule) {
           if (readFileSync(path, "utf8").includes("makeRouteHandlers")) offenders.push(path)
         }
       }
@@ -531,7 +531,7 @@ describe("requestCore and consumeLinkCore have one user (audit V7, V8)", () => {
         const path = join(dir, name)
         if (statSync(path).isDirectory()) {
           walk(path)
-        } else if (/\.(ts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !allowed.has(path)) {
+        } else if (/\.(ts|mts|tsx|mjs)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) && !allowed.has(path)) {
           const code = readFileSync(path, "utf8")
             .split("\n")
             .filter((line) => !line.trim().startsWith("//"))

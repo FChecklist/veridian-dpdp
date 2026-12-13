@@ -36,7 +36,7 @@ Code: `dpdp-app/src/lib/console-signin-prune.ts` (`pruneSigninTables`, same rule
    select cron.schedule('dpdp-signin-prune', '17 3 * * *', $$select public.dpdp_signin_prune()$$);
    ```
 6. Verify: `select jobname, schedule, active from cron.job where jobname = 'dpdp-signin-prune';` and after the first run: `select status, return_message from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'dpdp-signin-prune') order by start_time desc limit 1;`
-   **Row-count gate (N-b):** 0003 is `security invoker` with row level security on. A role without BYPASSRLS would delete ZERO rows and report no error. Before scheduling, confirm `select rolbypassrls from pg_roles where rolname = current_user;` returns `true` for the role the job runs as. After the first run, confirm old rows are gone: `select count(*) from console_signin_requests where at_ms < extract(epoch from now() - interval '1 day') * 1000;` must return 0 (use the same check for the other tables with their own age column).
+   **Row-count gate (N-b):** 0003 is `security invoker` with row level security on. A role that is neither the table owner nor BYPASSRLS would delete ZERO rows and report no error (RLS is enabled but not forced, with no policies). Before scheduling, confirm `select rolbypassrls from pg_roles where rolname = current_user;` returns `true` for the role the job runs as. After the first run, confirm old rows are gone: `select count(*) from console_signin_requests where at_ms < extract(epoch from now() - interval '1 day') * 1000;` must return 0 (use the same check for the other tables with their own age column).
 7. To stop it: `select cron.unschedule('dpdp-signin-prune');`
 
 ## 2. Real-Postgres check (owner runs it; never on a hosted project)
