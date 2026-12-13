@@ -29,6 +29,23 @@ describe("due moment", () => {
   })
 })
 
+describe("refusals that must hold even for an empty list", () => {
+  test("dueRecords refuses a bad keep period or time, even with no records", () => {
+    expect(() => dueRecords([], T0, 0)).toThrow()
+    expect(() => dueRecords([], T0, -3)).toThrow()
+    expect(() => dueRecords([], T0, undefined as unknown as number)).toThrow()
+    expect(() => dueRecords([], 0, 30)).toThrow()
+  })
+  test("a period above the 100-year cap is refused", () => {
+    expect(() => dueAtMs(T0, 36501)).toThrow()
+    expect(() => isDue({ id: "a", createdAtMs: T0 }, T0, 1e9)).toThrow()
+  })
+  test("isDue and dueRecords refuse 2.5 days", () => {
+    expect(() => isDue({ id: "a", createdAtMs: T0 }, T0, 2.5)).toThrow()
+    expect(() => dueRecords([{ id: "a", createdAtMs: T0 }], T0, 2.5)).toThrow()
+  })
+})
+
 describe("the due list", () => {
   test("only the records past their period are returned, in the order given", () => {
     const recs = [
