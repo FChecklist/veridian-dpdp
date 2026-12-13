@@ -18,6 +18,9 @@ describe("audit line", () => {
     const line = JSON.stringify(auditLine({ kind: "signin_link_sent", actorRaw: "owner@example.com", atMs: T, hash }))
     expect(line).not.toContain("owner@example.com")
   })
+  test("a hash that returns the raw address (no hashing) is refused", () => {
+    expect(() => auditLine({ kind: "signin_ok", actorRaw: "owner@example.com", atMs: T, hash: (s) => s })).toThrow()
+  })
   test("an empty actor or a bad time is refused", () => {
     expect(() => auditLine({ kind: "signin_ok", actorRaw: "", atMs: T, hash })).toThrow()
     expect(() => auditLine({ kind: "signin_ok", actorRaw: "a", atMs: 0, hash })).toThrow()
