@@ -1,7 +1,7 @@
 // Sign-in route tests (P07 live wiring). Project: P07 (DPDP). Tests first; fake dependencies only.
 import { describe, expect, test } from "bun:test"
 import { CONSOLE_SIGNIN_ROUTE_ENABLED, handleSignInRequest, handleSignInUse } from "./console-signin-route"
-import { NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, useCore, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
+import { consumeLinkCore, NEUTRAL_REQUEST_MESSAGE, requestCore, SAFE_DEFAULT_MESSAGE, USE_IP_LIMIT, type RequestDeps, type UseDeps } from "./console-signin-route-core"
 
 const NOW = 10_000_000
 const LINK_VALID = "This link is valid. Console sign-in is not switched on yet."
@@ -33,7 +33,7 @@ function requestDeps(over: Partial<RequestDeps> = {}) {
   return { deps, sent, claimed }
 }
 
-function useDeps(over: Partial<UseDeps> = {}) {
+function linkDeps(over: Partial<UseDeps> = {}) {
   const calls: string[] = []
   const deps: UseDeps = {
     now: () => NOW,
@@ -59,7 +59,7 @@ describe("the switch", () => {
     expect(claimed).toEqual([])
   })
   test("with the switch off, use answers 404 and reads nothing", async () => {
-    const { deps, calls } = useDeps()
+    const { deps, calls } = linkDeps()
     const r = await handleSignInUse(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(404)
     expect(calls).toEqual([])
@@ -149,14 +149,14 @@ describe("request rules", () => {
 
 describe("use rules", () => {
   test("a missing or placeholder network address is refused", async () => {
-    const { deps, calls } = useDeps()
-    const r = await useCore(deps, { ip: "unknown", body: { token: "t" } })
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, { ip: "unknown", body: { token: "t" } })
     expect(r.status).toBe(503)
     expect(calls).toEqual([])
   })
   test("a refused use claim is 429 and the link is not looked up", async () => {
-    const { deps, calls } = useDeps({ claimUse: async () => ({ ok: false, reason: "ip_rate_limited" }) })
-    const r = await useCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    const { deps, calls } = linkDeps({ claimUse: async () => ({ ok: false, reason: "ip_rate_limited" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(429)
     expect(calls).toEqual([])
   })
@@ -164,14 +164,14 @@ describe("use rules", () => {
     expect(USE_IP_LIMIT).toBe(60)
   })
   test("a missing token is 400", async () => {
-    const { deps, calls } = useDeps()
-    const r = await useCore(deps, { ip: "1.2.3.4", body: {} })
+    const { deps, calls } = linkDeps()
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: {} })
     expect(r.status).toBe(400)
     expect(calls).toEqual([])
   })
   test("a valid link is accepted with the honest message: no session is claimed, and the address is not echoed", async () => {
-    const { deps } = useDeps({ useLink: async () => ({ ok: true, address: "owner@example.com" }) })
-    const r = await useCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    const { deps } = linkDeps({ useLink: async () => ({ ok: true, address: "owner@example.com" }) })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(200)
     expect(r.body.message).toBe(LINK_VALID)
     expect(JSON.stringify(r.body)).not.toContain("owner@example.com")
@@ -179,18 +179,18 @@ describe("use rules", () => {
   })
   test("an unusable link is 400 with one message for every reason", async () => {
     for (const reason of ["used", "expired", "unknown", "locked"]) {
-      const { deps } = useDeps({ useLink: async () => ({ ok: false, reason }) })
-      const r = await useCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+      const { deps } = linkDeps({ useLink: async () => ({ ok: false, reason }) })
+      const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
       expect(r).toEqual({ status: 400, body: { message: LINK_NOT_USABLE } })
     }
   })
   test("a failed lookup is the same neutral 400", async () => {
-    const { deps } = useDeps({
+    const { deps } = linkDeps({
       useLink: async () => {
         throw new Error("db down")
       },
     })
-    const r = await useCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
+    const r = await consumeLinkCore(deps, { ip: "1.2.3.4", body: { token: "t" } })
     expect(r.status).toBe(400)
     expect(r.body.message).toBe(LINK_NOT_USABLE)
   })
