@@ -50,6 +50,8 @@ function memoryStore(): MemStore {
       return { ...l }
     },
     async audit_event(e) { audit.push(e) },
+    async listRequestTimes(k, since) { return (requests.get(k) ?? []).filter((t) => t >= since) },
+    async insertRequestTime(k, at) { requests.set(k, [...(requests.get(k) ?? []), at]) },
   }
 }
 
