@@ -40,10 +40,29 @@ export async function readJson(request: Request): Promise<unknown> {
     // Refuse by the declared size first, so a large body is never read at all.
     const declared = Number(request.headers.get("content-length") ?? "0")
     if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null
-    const text = await request.text()
-    // The declared size can be missing or wrong, so the real size is checked too.
-    if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null
-    return JSON.parse(text) as unknown
+    // The declared size can be missing or wrong, so the REAL bytes are counted while reading. The stream is cut off the
+    // moment it passes the cap, so an oversized body is never held in memory.
+    if (!request.body) return null
+    const reader = request.body.getReader()
+    const parts: Uint8Array[] = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      parts.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let at = 0
+    for (const p of parts) {
+      bytes.set(p, at)
+      at += p.byteLength
+    }
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
   } catch {
     return null
   }
