@@ -49,6 +49,10 @@ export type AuditEvent = { kind: string; actor: string; at: number }
 
 export interface SigninStore {
   listFailureTimes(key: string): Promise<number[]>
+  /** Request times for a key at or after sinceMs (the IP and global request counts use this). Read only. */
+  listRequestTimes(key: string, sinceMs: number): Promise<number[]>
+  /** Records one request time for a key (the IP and global request counts). Plain insert, no limit check. */
+  insertRequestTime(key: string, at: number): Promise<void>
   recordFailure(key: string, at: number): Promise<void>
   insertLink(link: LinkRecord): Promise<void>
   findLink(tokenHash: string): Promise<LinkRecord | null>
@@ -69,7 +73,7 @@ export interface ServiceDeps {
   store: SigninStore
   now: () => number
   /** One-way hash (SHA-256 in production). Used for stored token hashes and for audit actors. */
-  hash: (s: string) => string
+  hash: (s: string) => string | Promise<string>
   /** A fresh, unguessable token (CSPRNG in production). */
   newToken: () => string
   newId: () => string
@@ -80,7 +84,7 @@ export interface ServiceDeps {
 export type RequestResult = { ok: true } | { ok: false; reason: string }
 export type ConsumeResult = { ok: true; address: string } | { ok: false; reason: string }
 
-const actorOf = (d: ServiceDeps, key: string) => d.hash(key)
+const actorOf = async (d: ServiceDeps, key: string): Promise<string> => d.hash(key)
 
 /** Asks for a sign-in link. Refuses if the address is locked or over the request limit. */
 export async function requestSignInLink(d: ServiceDeps, address: unknown): Promise<RequestResult> {
@@ -90,7 +94,7 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
   const now = d.now()
   const exact = normaliseAddress(address)
   const key = rateLimitKey(address)
-  const actor = actorOf(d, key)
+  const actor = await actorOf(d, key)
 
   // Known minor (docs/KNOWN_ISSUES.md): the failure lock is read here, and the request slot is claimed a
   // moment later, as two steps. Two requests can both pass the lock in the same instant. The rate limit
@@ -111,7 +115,7 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
     id: d.newId(),
     addressKey: key,
     exactAddress: exact,
-    tokenHash: d.hash(token),
+    tokenHash: await d.hash(token),
     issuedAt: now,
     used: false,
   })
@@ -131,17 +135,17 @@ export async function requestSignInLink(d: ServiceDeps, address: unknown): Promi
 export async function consumeSignInLink(d: ServiceDeps, token: unknown): Promise<ConsumeResult> {
   const now = d.now()
   if (typeof token !== "string" || token.length === 0 || token.length > 512) {
-    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
+    await d.store.audit_event({ kind: "signin_unknown_link", actor: await d.hash("unknown-link"), at: now })
     return { ok: false, reason: "unknown" }
   }
-  const tokenHash = d.hash(token)
+  const tokenHash = await d.hash(token)
   const link = await d.store.findLink(tokenHash)
   if (!link) {
     // Unknown tokens are audited with a hashed constant actor (never the token, never "none").
-    await d.store.audit_event({ kind: "signin_unknown_link", actor: d.hash("unknown-link"), at: now })
+    await d.store.audit_event({ kind: "signin_unknown_link", actor: await d.hash("unknown-link"), at: now })
     return { ok: false, reason: "unknown" }
   }
-  const actor = actorOf(d, link.addressKey)
+  const actor = await actorOf(d, link.addressKey)
 
   const lock = checkSignInFailures(await d.store.listFailureTimes(link.addressKey), now)
   if (!lock.ok) {
