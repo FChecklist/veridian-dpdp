@@ -6,7 +6,7 @@
   try {
     if (!("serviceWorker" in navigator)) return
     var path = location.pathname
-    var PRIVATE = ["/app/", "/act/", "/p/", "/copy/", "/unsubscribe/", "/ai/", "/api/"]
+    var PRIVATE = ["/app/", "/act/", "/p/", "/copy/", "/unsubscribe/", "/ai/", "/api/", "/console/"]
     for (var i = 0; i < PRIVATE.length; i++) {
       if (path === PRIVATE[i].slice(0, -1) || path.indexOf(PRIVATE[i]) === 0) return
     }

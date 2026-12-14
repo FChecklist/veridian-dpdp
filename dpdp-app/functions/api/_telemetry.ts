@@ -38,7 +38,7 @@ export interface Env {
 }
 
 /** The prefixes that are never measured (src/lib/public-surface.mjs PRIVATE_PAGES, plus this endpoint). src/lib/telemetry.test.ts keeps the two lists equal. */
-export const PRIVATE_PREFIXES = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/"] as const
+export const PRIVATE_PREFIXES = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/", "/console/"] as const
 export const KINDS = ["pv", "vital", "err", "api", "res"] as const
 export const DEVICES = ["mobile", "tablet", "desktop"] as const
 /** Rows accepted per UTC day. D1's free plan allows 100,000 row writes a day; one page view is about 7 rows. */

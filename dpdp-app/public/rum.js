@@ -6,7 +6,7 @@
 (function () {
   try {
     var path = location.pathname
-    var PRIVATE = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/"]
+    var PRIVATE = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/", "/console/"]
     for (var i = 0; i < PRIVATE.length; i++) if (path === PRIVATE[i].slice(0, -1) || path.indexOf(PRIVATE[i]) === 0) return
     if (navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1" || navigator.globalPrivacyControl === true) return
     if (!navigator.sendBeacon || !window.PerformanceObserver) return

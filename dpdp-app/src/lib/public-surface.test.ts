@@ -66,6 +66,8 @@ describe("public-surface.mjs: the one list", () => {
     for (const priv of PRIVATE_PAGES) {
       expect(priv.prefix.endsWith("/")).toBe(true)
       // A null source is a Pages Function: its handler must exist instead.
+      // A reserved prefix (/console/, pinned private before its page exists) has neither a function nor an HTML entry yet.
+      if (priv.reserved) continue
       if (priv.source === null) expect(existsSync(join(root, "functions", priv.prefix.replace(/^\/|\/$/g, "")))).toBe(true)
       else expect(existsSync(join(root, priv.source))).toBe(true)
       for (const pub of PUBLIC_PAGES) expect(pub.path.startsWith(priv.prefix)).toBe(false)
@@ -423,8 +425,8 @@ describe("what is public and what is private, pinned exactly (with /partner/ pub
     expect(PUBLIC_PAGES.map((p) => p.path)).toEqual(expected)
   })
 
-  test("the private prefixes are exactly these seven; /partner/ is not under any of them", () => {
-    expect(PRIVATE_PAGES.map((p) => p.prefix)).toEqual(["/app/", "/act/", "/unsubscribe/", "/copy/", "/p/", "/ai/", "/api/"])
+  test("the private prefixes are exactly these eight (/console/ added, KNOWN_ISSUES 12, P-PINS); /partner/ is not under any of them", () => {
+    expect(PRIVATE_PAGES.map((p) => p.prefix)).toEqual(["/app/", "/act/", "/unsubscribe/", "/copy/", "/p/", "/ai/", "/api/", "/console/"])
     for (const priv of PRIVATE_PAGES) expect("/partner/".startsWith(priv.prefix), `/partner/ is under ${priv.prefix}`).toBe(false)
   })
 
@@ -573,5 +575,114 @@ describe("page sources", () => {
     expect(cfg).toContain("PUBLIC_PAGES")
     expect(cfg).toContain("PRIVATE_PAGES")
     expect(cfg).toContain('appType: "mpa"')
+  })
+})
+
+// P07 / DPDP KNOWN_ISSUES item 12 (switch-on precondition P-PINS): the console
+// sign-in address /console/ is pinned PRIVATE before its page exists, so the day
+// the page is switched on no crawler, cache or referrer can leak the link token.
+// In plain words: every place that keeps a private address out of search
+// engines and caches must name /console/, and the "reserved" flag must go away
+// the moment a real page or function is added (so it can never hide a real one).
+describe("/console/ is a pinned private prefix (P-PINS)", () => {
+  const consoleEntry = PRIVATE_PAGES.find((p) => p.prefix === "/console/")
+
+  test("it is in the one private list, flagged reserved (no page, no function yet)", () => {
+    expect(consoleEntry).toBeDefined()
+    expect(consoleEntry!.reserved).toBe(true)
+    expect(existsSync(join(root, "console"))).toBe(false)
+    expect(existsSync(join(root, "functions", "console"))).toBe(false)
+  })
+
+  test("robots.txt closes it to every bot group", () => {
+    for (const g of parseRobots(read("public/robots.txt")).groups) expect(g.disallow).toContain("/console/")
+  })
+
+  test("_headers marks it noindex, nofollow, no-referrer, no-store", () => {
+    const h = resolveHeaders(parseHeadersFile(read("public/_headers")), "/console/")
+    expect(h["x-robots-tag"]).toBe("noindex, nofollow")
+    expect(h["referrer-policy"]).toBe("no-referrer")
+    expect(h["cache-control"]).toBe("no-store")
+  })
+
+  test("the four browser scripts (pwa.js, sw.js, rum.js, visit.js) all list it as private", () => {
+    for (const f of ["public/pwa.js", "public/sw.js", "public/rum.js", "public/visit.js"]) {
+      expect(read(f), f).toContain('"/console/"')
+    }
+  })
+
+  test("the sign-in flag stays OFF and no public page or sitemap names /console/", () => {
+    for (const pub of PUBLIC_PAGES) expect(pub.path.startsWith("/console/")).toBe(false)
+    expect(read("public/robots.txt")).not.toContain("Allow: /console")
+  })
+})
+
+// DEC-PORT-018 (owner, 14 Dec 2026): English is the default language of all
+// six products; no new translations. This is the DPDP check that was still
+// open. In plain words: every page the site serves must say it is English,
+// must not switch language by itself from the visitor's browser, must not
+// point search engines at a Hindi version, and the ONLY Devanagari text on a
+// served page is the required १३९ mark (GATES rule 7).
+describe("English is the default language of every served DPDP page (DEC-PORT-018)", () => {
+  // Every HTML page the host serves: public pages, private pages, the 404 and
+  // offline pages and the legal pages. drafts/ is NOT served (check-two-doors
+  // refuses a /drafts link), so the unpublished Hindi drafts are not in this list.
+  const served = [
+    ...new Set([
+      ...PUBLIC_PAGES.map((p) => p.source),
+      ...PRIVATE_PAGES.map((p) => p.source).filter((s): s is string => !!s),
+      "public/404.html",
+      "public/offline.html",
+      "public/contact/index.html",
+      "public/disclaimer/index.html",
+      "public/pricing/index.html",
+      "public/privacy/index.html",
+      "public/refund/index.html",
+      "public/shipping/index.html",
+      "public/subprocessors/index.html",
+      "public/terms/index.html",
+      "public/original/index.html",
+    ]),
+  ]
+  const MARK = "१३९" // the number 139 in Devanagari digits, the only allowed Devanagari
+
+  test("the list of served pages is not empty and every file exists", () => {
+    expect(served.length).toBeGreaterThan(15)
+    for (const f of served) expect(existsSync(join(root, f)), f).toBe(true)
+  })
+
+  test("every served page declares an English language (lang=en or en-IN)", () => {
+    for (const f of served) expect(/<html[^>]*\blang="en(-IN)?"/.test(read(f)), `${f} must declare lang en or en-IN`).toBe(true)
+  })
+
+  test("no served page offers or points to another language (hreflang, og:locale, language switcher)", () => {
+    for (const f of served) {
+      const html = read(f)
+      expect(/hreflang="(?!en)/i.test(html), `${f} has a non-English hreflang`).toBe(false)
+      for (const m of html.matchAll(/property="og:locale"\s+content="([^"]+)"/g)) expect(m[1], f).toBe("en_IN")
+      expect(/<select[^>]*(lang|language)/i.test(html), `${f} has a language dropdown`).toBe(false)
+    }
+  })
+
+  test("the only Devanagari on a served page is the 139 mark", () => {
+    for (const f of served) {
+      const html = read(f)
+      const rest = html.split(MARK).join("")
+      expect(/[ऀ-ॿ]/.test(rest), `${f} has Devanagari text other than the 139 mark`).toBe(false)
+    }
+  })
+
+  test("no script switches the page language from the browser (the visit beacon only REPORTS it)", () => {
+    for (const f of ["public/pwa.js", "public/sw.js", "public/rum.js", "public/theme.js", "public/ref.js"]) {
+      expect(/navigator\.language|navigator\.languages|accept-language/i.test(read(f)), f).toBe(false)
+    }
+    // visit.js sends the browser language to the analytics beacon (field l) so the owner can see who visits;
+    // it must never set the page language, and that single use must stay the only one.
+    const visit = read("public/visit.js")
+    expect((visit.match(/navigator\.language/g) ?? []).length).toBe(1)
+    expect(visit).toContain('l: (navigator.language || "").slice(0, 12)')
+    for (const f of ["public/pwa.js", "public/sw.js", "public/rum.js", "public/theme.js", "public/ref.js", "public/visit.js"]) {
+      expect(/documentElement\.lang\s*=|setAttribute\(\s*["']lang["']/.test(read(f)), `${f} must not set the page language`).toBe(false)
+    }
   })
 })

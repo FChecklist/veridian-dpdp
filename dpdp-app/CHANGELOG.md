@@ -2,6 +2,20 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - 2026-12-14 (PATCH, not versioned yet) - /console/ pinned private; English-default guard (CHG-DPDP-20261214-001)
+
+`released` is not set. This entry does not say that anything has been deployed. The version number is NOT bumped here because 0.2.8 and 0.2.9 are still open pull requests (14 and 19); the release coordinator numbers this change when it ships.
+
+**Why.** (1) KNOWN_ISSUES item 12, switch-on precondition P-PINS: the console sign-in address was not in the private list, so robots.txt and the browser scripts did not name it. (2) DEC-PORT-018 (owner, 14 Dec 2026): English is the default language; the DPDP check was still open.
+
+**What.**
+- **/console/ is private everywhere a private prefix is listed.** `src/lib/public-surface.mjs` (flagged `reserved`: no page or function yet), `public/robots.txt` (both groups), `functions/api/_telemetry.ts` (never measured), `public/pwa.js`, `public/sw.js`, `public/rum.js`, `public/visit.js`. The sign-in flag stays OFF; nothing new is served.
+- **English-default check, with a result.** Checked on 14 Dec 2026: every served page declares lang en or en-IN, no served page has a non-English hreflang, og:locale or language dropdown, and the only Devanagari on a served page is the 139 mark. The unpublished Hindi drafts under `drafts/hi/` are not served and were not touched (no Hindi work). `visit.js` only reports the browser language to the visit beacon; it does not set the page language. No page text changed.
+
+**Tests.** `src/lib/public-surface.test.ts`: new groups "/console/ is a pinned private prefix (P-PINS)" and "English is the default language of every served DPDP page (DEC-PORT-018)"; the private list pin is now eight prefixes. Each new check was shown to fail when its change is reverted (planted: sw.js without the prefix, robots.txt without it, a Hindi word on the terms page, lang hi on a page, the reserved flag removed). Full suite 1310 pass, 0 fail; `bun run build` and `bun run lint` pass.
+
+**Not verified.** No deploy, no live check, no migration, no mail. Not audited by two independent auditors yet.
+
 ## 0.2.7 - 2026-12-11 (PATCH) - The 139 mark carries translate="no" and class "notranslate" (GATES rule 7)
 
 `released` is the date of this release record. This entry does not say that it has been deployed.
