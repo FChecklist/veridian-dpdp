@@ -39,10 +39,11 @@ import {
 // hosts are different, but the edition landings are public on both -- WO-012
 // §2 landed there first and this app must not quietly disagree with it.
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
-// S-B2 (0.2.5 follow-up): the Next.js-host import "../../../src/lib/dpdp-public-surface" was removed here, and so was the one
-// test that used it (the edition-landings check). That path does not exist in this public-safe copy, so the whole file failed
-// to load (TS2307). The same test lives in FChecklist/compliance-tracker (dpdp-app/src/lib/public-surface.test.ts, identical
-// file, 50 pass there), where the import resolves. No other test in this file was changed.
+// Restored (step 82 item 4, RESTORE option): the Next.js-host import and its edition-landings test are back, using the
+// veridian copy of the host allow list (dpdp-app/src/lib/dpdp-public-surface.ts, identical to compliance-tracker's).
+
+// Restored (step 82 item 4, RESTORE option): the Next.js-host allow list, copied from compliance-tracker dpdp-app/src/lib/dpdp-public-surface.ts (already public there).
+import { DPDP_PUBLIC_ALLOW } from "./dpdp-public-surface"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (p: string) => readFileSync(join(root, p), "utf8")
@@ -72,6 +73,16 @@ describe("public-surface.mjs: the one list", () => {
     }
   })
 
+})
+
+describe("restored: the edition landings are public on the Next.js host too", () => {
+  test("the edition landings are public on the Next.js host too (src/lib/dpdp-public-surface.ts)", () => {
+    const nextJsAllow: readonly string[] = DPDP_PUBLIC_ALLOW
+    // Only the edition landings exist on both hosts. /about/ is generated on this static host only.
+    const landings = PUBLIC_PAGES.filter((p) => p.path.startsWith("/dpdp-"))
+    expect(landings.map((p) => p.path)).toEqual(["/dpdp-firm/", "/dpdp-institution/"])
+    for (const pub of landings) expect(nextJsAllow).toContain(pub.path.replace(/\/$/, ""))
+  })
 })
 
 describe("public/robots.txt (WO-012 §3: explicit, not left to defaults)", () => {
