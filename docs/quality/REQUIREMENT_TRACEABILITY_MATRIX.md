@@ -5,7 +5,7 @@ Requirements come from the checklist (checklists/CL-DPDP.csv in the registry) an
 | Req | Requirement | Component | Evidence | Status |
 |---|---|---|---|---|
 | CL-DPDP-08 | 139 mark on every page and in every e-mail | C02, C03 | dpdp-app/src/lib/mark139-mail.test.ts; live home 12 Dec | VERIFIED for pages; mail NOT VERIFIED live |
-| CL-DPDP-05 | India only; no personal Gmail in public text (owner ruling X8) | C05 | dpdp-app/src/lib/release-0-2-2.test.ts | Tested; Gmail kept as backup (owner decision) |
+| CL-DPDP-05 | India only; the owner's personal address does not appear on public pages; any visitor may enter any email address (owner ruling X8) | C05 | dpdp-app/src/lib/release-0-2-2.test.ts | Tested; Gmail kept as backup (owner decision) |
 | CL-DPDP-07 | Rupee sign in money mail, no "Rs" | C04 | dpdp-app/src/lib/release-0-2-3.test.ts | Tested; live mail not walked |
 | CL-DPDP-04 | No consent tick box; no 10-year claim | C05 | release-0-2-2.test.ts (VP-4, VP-6) | Tested |
 | CL-DPDP-06 | Health route and monitors green | C06 | live /api/status/health 12 Dec | VERIFIED |
