@@ -20,12 +20,12 @@ export const PLAYBOOK_DATA: Record<string, JobPlaybook> = {
     "steps": [
       "Pick a senior, reachable person who will stay and can decide things.",
       "Ask them to accept, agree the reply time, and name a backup for leave.",
-      "Choose a business email, ideally a shared mailbox, and an office phone number to show publicly.",
+      "Choose an email address, ideally a shared mailbox, and an office phone number to show publicly.",
       "Agree a fixed time to acknowledge and answer complaints, within the grievance rule's outer limit. Check that limit with your lawyer or adviser."
     ],
     "ask": [
       "Who will be the Grievance Officer, and what is their role?",
-      "Which business email and office phone should be shown?",
+      "Which email address and office phone should be shown?",
       "Who covers when they are away?",
       "In how many days will complaints be answered?"
     ],
@@ -35,7 +35,7 @@ export const PLAYBOOK_DATA: Record<string, JobPlaybook> = {
     "email": {
       "to": "The chosen officer",
       "subject": "Please be our Grievance Officer",
-      "body": "Hello {their_name}, please be our Grievance Officer and take complaints about how {org} handles personal data. Reply by {due_date} to accept, with a business email and office phone we can publish. Thanks, {your_name}"
+      "body": "Hello {their_name}, please be our Grievance Officer and take complaints about how {org} handles personal data. Reply by {due_date} to accept, with an email address and office phone we can publish. Thanks, {your_name}"
     },
     "watchFor": [
       "Use business contact details, never a personal mobile or personal email."
@@ -73,7 +73,7 @@ export const PLAYBOOK_DATA: Record<string, JobPlaybook> = {
       "Read the officer's name, role, email and phone from the Grievance Officer control's note; ask only if missing.",
       "Choose where: your own website (footer or contact page), or the free VERIDIAN page.",
       "For the VERIDIAN page, point the person to this control on their VERIDIAN page. You cannot publish it; invent no steps.",
-      "Write it plainly: name, role, business email and phone.",
+      "Write it plainly: name, role, email and phone.",
       "Publish it, or hand the wording to whoever updates your website.",
       "Open the page on a phone and check the details."
     ],
@@ -542,7 +542,7 @@ export const PLAYBOOK_DATA: Record<string, JobPlaybook> = {
       "Owner: send the email below to all staff, with a reply date before the due date.",
       "Staff: search your phone (WhatsApp chats, gallery, downloads, email, notes) and laptop (desktop, downloads, documents, attachments).",
       "Move what the office needs to the office system, then delete your copy.",
-      "Stop forwarding customer details on WhatsApp. Use office email or software."
+      "Stop forwarding customer details on WhatsApp. Use email or software."
     ],
     "ask": [
       "Are you the owner, or a staff member checking your own devices?",
@@ -554,7 +554,7 @@ export const PLAYBOOK_DATA: Record<string, JobPlaybook> = {
     "email": {
       "to": "All staff",
       "subject": "Check your devices by {reply_by}",
-      "body": "Dear team, please search your own phone and laptop, including WhatsApp and downloads, for customer details. Move what we need to our office email or software, then delete your copy. Do not forward customer details on personal WhatsApp. Please confirm by {reply_by}. Thanks, {your_name}"
+      "body": "Dear team, please search your own phone and laptop, including WhatsApp and downloads, for customer details. Move what we need to our email or software, then delete your copy. Do not forward customer details on personal WhatsApp. Please confirm by {reply_by}. Thanks, {your_name}"
     },
     "watchFor": [
       "Deleting a chat does not remove photos and files saved separately."
