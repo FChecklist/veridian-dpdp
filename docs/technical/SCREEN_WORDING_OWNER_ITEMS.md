@@ -59,3 +59,11 @@ Rule: the owner approves the words. Legal text (privacy, terms, notice, consent 
 ## Step 82 (major audit findings) owner items (13 Dec 2026)
 - Item 1, written confirmation. Exact question: "Do you accept in writing that the personal Gmail address in workers/dpdp-inbound-mail/wrangler.toml (FALLBACK_FORWARD_TO) and workers/dpdp-inbound-mail/README.md stays as a known exception until a role address replaces it? Reply YES or NO." If YES, the item counts as accepted; step 70 is still NO until the replacement is made.
 - Item 4. The Next.js-host public-surface test was removed because its host file is not in this repo. Choose: restore that host file in its own repo, or accept the removal in writing (reply RESTORE or ACCEPT).
+
+## Owner decision D3: where the registered-recipients list comes from (13 Dec 2026)
+The sign-in link is sent only to a registered address. The live wiring needs that list and it is NOT built. Options:
+- (a) A table row in verdian-ai (for example a table of registered sign-in addresses), read-only by the store's role. Recommendation: this one. It can be changed without a deploy, and the owner can see it in the database.
+- (b) An environment list of addresses in the Pages dashboard. Simple, but a list of personal addresses in dashboard settings is harder to audit and change.
+- (c) One fixed address. Only suitable for a single-owner test, not for customers.
+Owner to reply with a, b or c. Until then the wiring stays off and no address is guessed.
+Also owner: set DPDP_SIGNIN_WORDING_APPROVED = "1" only after the sign-in mail wording is approved (keep it unset until then).
