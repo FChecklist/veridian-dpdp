@@ -655,7 +655,9 @@ if (has("_headers")) {
 
 // ----------------------------------------------- 0.2.2: mark, address words, rupee sign (owner rulings of 2 Dec 2026)
 // Every built page opens with the "139" mark as the first child of <body>; no built text file names the street address, the city, the state or the postal code (owner ruling X8:
-// only "India" may be written) or a personal Gmail; and money is written with the rupee sign, never "Rs".
+// only "India" may be written) or the OWNER'S personal address; and money is written with the rupee sign, never "Rs".
+// The Gmail pattern below guards the OWNER'S personal address only. It does not restrict what a visitor may enter: any visitor may
+// use any email address (including @gmail.com) on any form.
 const ADDRESS_WORDS = /ghaziabad|shipra|indirapuram|b-1105|201014|uttar pradesh|@gmail\.com/i
 for (const file of walk(dist)) {
   const rel = relative(dist, file).split("\\").join("/")
