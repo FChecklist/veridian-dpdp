@@ -94,7 +94,7 @@ Each job lists: where it sits in the list, who does it, the law it cites, then t
 - **Steps (as shown):**
   1. Pick a senior, reachable person who will stay and can decide things.
   2. Ask them to accept, agree the reply time, and name a backup for leave.
-  3. Choose a business email, ideally a shared mailbox, and an office phone number to show publicly.
+  3. Choose an email address, ideally a shared mailbox, and an office phone number to show publicly.
   4. Agree a fixed time to acknowledge and answer complaints, within the grievance rule's outer limit. Check that limit with your lawyer or adviser.
 - **Evidence of "done":** Officer has accepted and contact details are agreed. Keep a short appointment note in your own folder or drive.
 - **"Doesn't apply" is honest when:** (no case listed -- the AI is told to say so and leave it to the owner)
@@ -128,7 +128,7 @@ Each job lists: where it sits in the list, who does it, the law it cites, then t
   1. Read the officer's name, role, email and phone from the Grievance Officer control's note; ask only if missing.
   2. Choose where: your own website (footer or contact page), or the free VERIDIAN page.
   3. For the VERIDIAN page, point the person to this control on their VERIDIAN page. You cannot publish it; invent no steps.
-  4. Write it plainly: name, role, business email and phone.
+  4. Write it plainly: name, role, email and phone.
   5. Publish it, or hand the wording to whoever updates your website.
   6. Open the page on a phone and check the details.
 - **Evidence of "done":** Page is live. Keep its web address and a dated screenshot in your own folder or drive.
@@ -444,7 +444,7 @@ Each job lists: where it sits in the list, who does it, the law it cites, then t
   1. Owner: send the email below to all staff, with a reply date before the due date.
   2. Staff: search your phone (WhatsApp chats, gallery, downloads, email, notes) and laptop (desktop, downloads, documents, attachments).
   3. Move what the office needs to the office system, then delete your copy.
-  4. Stop forwarding customer details on WhatsApp. Use office email or software.
+  4. Stop forwarding customer details on WhatsApp. Use email or software.
 - **Evidence of "done":** Each staff member's emailed or signed confirmation that devices were checked, kept in your own folder.
 - **"Doesn't apply" is honest when:** No one uses a personal phone or laptop for work, or sends customer details on personal WhatsApp.
 - **Watch for:** Deleting a chat does not remove photos and files saved separately.

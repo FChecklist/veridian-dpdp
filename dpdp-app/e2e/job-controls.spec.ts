@@ -149,10 +149,10 @@ test.describe("control controls on the person's own page -- by accessible names"
     await page.getByRole("button", { name: "Give this control", exact: true }).click()
     await expect(page.getByRole("alert")).toBeVisible()
 
-    await page.getByLabel("Their email address", { exact: true }).fill("Priya.New@Company.example")
+    await page.getByLabel("Their email address", { exact: true }).fill("Priya.New@Example.com")
     await page.getByRole("button", { name: "Give this control", exact: true }).click()
-    await expect(saidOnPage(page, "Control given to priya.new@company.example.")).toBeVisible()
-    await expect(page.getByText("priya.new@company.example").first()).toBeVisible()
+    await expect(saidOnPage(page, "Control given to priya.new@example.com.")).toBeVisible()
+    await expect(page.getByText("priya.new@example.com").first()).toBeVisible()
   })
 
   test("owner: a finished control takes a note and nothing else", async ({ page }) => {
