@@ -31,7 +31,9 @@ DPDP_INBOUND_URL = "https://pcrjmlpuqsbocqfwoxod.supabase.co/functions/v1/dpdp-i
 # destination address in Cloudflare Email Routing (dashboard -> veridian-aios.com
 # -> Email -> Email Routing -> Destination addresses), or the fallback itself
 # fails and the mail is refused instead of saved.
-FALLBACK_FORWARD_TO = "raajat.agarwal@gmail.com"
+# The operator mailbox is NOT written in this file (the public repo holds no personal address). Set it as a SECRET:
+#   wrangler secret put FALLBACK_FORWARD_TO
+# (It is then read from the environment like any var; see README, the variables table.)
 
 # Read at most this much of a mail (bytes; accepted range 4096 .. 8388608).
 # 131072 = 128 KiB, the same as the built-in default in src/handler.ts (a test

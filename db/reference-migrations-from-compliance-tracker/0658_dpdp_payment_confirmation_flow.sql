@@ -1,3 +1,6 @@
+-- NOTE (14 Dec 2026, ChatGPT audit F12): this historical migration holds a personal mailbox address as data. It is kept
+-- unchanged for history (no history rewrite). The public code no longer uses it: the operator mailbox comes from the secret
+-- FALLBACK_FORWARD_TO (workers/dpdp-inbound-mail/README.md). Do not reuse this address.
 -- PRE-APPROVED-LIVE-DDL: Owner instruction in chat, 2026-09-29 -- asked
 -- directly for "the whole payment process" (bank/UPI/QR, proof, owner
 -- review/approve, invoice) to be built end to end, under this session's

@@ -114,7 +114,7 @@ Set in [`wrangler.toml`](wrangler.toml) (`[vars]`) unless noted. **No secret is 
 |---|---|---|---|
 | `DPDP_INBOUND_URL` | var | yes | Full https URL of the Edge Function, e.g. `https://pcrjmlpuqsbocqfwoxod.supabase.co/functions/v1/dpdp-inbound-mail`. The bearer is never sent to a non-https URL (plain `http://localhost` is allowed for local runs). |
 | `DPDP_INBOUND_SECRET` | **secret** | yes | Shared bearer secret. Must equal the Edge Function's own `DPDP_INBOUND_SECRET` function secret. Set with `wrangler secret put`, never in `wrangler.toml`. The Edge Function must be deployed with `--no-verify-jwt`: this is a shared secret, not a Supabase JWT, and the gateway would otherwise answer 401 before the function runs, so every mail would take the fallback path. |
-| `FALLBACK_FORWARD_TO` | var | yes | Where the original goes if anything fails. Set to `raajat.agarwal@gmail.com`. Must be a **verified destination address** in Email Routing. |
+| `FALLBACK_FORWARD_TO` | **secret** | yes | Where the original goes if anything fails: the operator mailbox (a role mailbox the owner names). Set with `wrangler secret put FALLBACK_FORWARD_TO`, never in `wrangler.toml`. Must be a **verified destination address** in Email Routing. |
 | `POST_TIMEOUT_MS` | var | no | How long to wait for the Edge Function. Default `8000`, max `25000`. |
 | `MAX_RAW_BYTES` | var | no | Read at most this much of a mail. Default **`131072`** (128 KiB), range `4096`-`8388608`. `wrangler.toml` sets it explicitly to the same number, and a test keeps that file and the code default equal. Larger mail is still ticketed (truncated) and forwarded in full, never dropped. |
 
@@ -156,7 +156,7 @@ uploading anything or needing a login.
    exactly `dpdp-inbound-mail` -> **Deploy** (the hello-world) -> **Edit code**.
 3. Select all, paste the contents of `dist/worker.js`, **Deploy**.
 4. **Settings** -> **Variables and Secrets** -> add:
-   `DPDP_INBOUND_URL` (Text), `FALLBACK_FORWARD_TO` (Text), `DPDP_INBOUND_SECRET` (**Secret**),
+   `DPDP_INBOUND_URL` (Text), `FALLBACK_FORWARD_TO` (Secret), `DPDP_INBOUND_SECRET` (**Secret**),
    and optionally `POST_TIMEOUT_MS` / `MAX_RAW_BYTES` (Text).
 
 The dashboard copy is not under source control; if you later switch to wrangler, the file's
@@ -175,7 +175,7 @@ Cloudflare dashboard -> `veridian-aios.com` -> **Email** -> **Email Routing**.
    every address it does not own (see the table above) and a catch-all pointed at it would
    bounce them. (`postmaster@` and `abuse@` are the exception: the Worker accepts and forwards
    them, see step 3.)
-2. **Destination addresses** -> add `raajat.agarwal@gmail.com` and click the verification link
+2. **Destination addresses** -> add the operator mailbox (`FALLBACK_FORWARD_TO`) and click the verification link
    Cloudflare emails to it. **This is what the fallback forward depends on.**
 3. **Routing rules** -> **Create address**: custom address `dpdp`, action **Send to a Worker**,
    destination `dpdp-inbound-mail`. Save. Do the same for `postmaster` and `abuse` (RFC 2142
@@ -210,10 +210,10 @@ through Resend) is a separate task.
 5. Send to `sales@veridian-aios.com` (or any random address): the sender must get a bounce
    saying "Unknown recipient" and nothing must be ticketed.
    Send to `postmaster@veridian-aios.com` and `abuse@veridian-aios.com`: both must land in
-   `raajat.agarwal@gmail.com` with `X-Veridian-Fallback-Reason: role_mailbox:...`, no bounce, and
+   the operator mailbox (`FALLBACK_FORWARD_TO`) with `X-Veridian-Fallback-Reason: role_mailbox:...`, no bounce, and
    `wrangler tail` must show `role_mailbox` and `forwarded_to_fallback` (no `ticketed`).
 6. **Fallback drill (do not skip):** `bunx wrangler secret put DPDP_INBOUND_SECRET` with a
-   deliberately wrong value, send a mail, and confirm it lands in `raajat.agarwal@gmail.com`
+   deliberately wrong value, send a mail, and confirm it lands in the operator mailbox (`FALLBACK_FORWARD_TO`)
    (check spam) with `X-Veridian-Fallback-Reason: post_http_401`. Then put the right secret
    back and repeat step 2. This proves the fallback address is verified and forwarding works
    after the message stream has been read, on the real runtime.
@@ -224,7 +224,7 @@ through Resend) is a separate task.
    carries) and one with a ~2 MB attachment. Expect the first to be ticketed with
    `truncated: false` and no CPU error in `wrangler tail`; expect the second and third to be
    ticketed with `truncated: true` AND a complete copy (attachment included) in
-   `raajat.agarwal@gmail.com` with `X-Veridian-Fallback-Reason: oversize_full_copy`. Not verified
+   the operator mailbox (`FALLBACK_FORWARD_TO`) with `X-Veridian-Fallback-Reason: oversize_full_copy`. Not verified
    on the real runtime: that `forward()` still delivers the whole message after the read stream
    was cancelled at the cap. If the copy is incomplete, or the free plan reports "exceeded CPU"
    even at 128 KiB, lower `MAX_RAW_BYTES` further (see the CPU note) or move to the paid plan.
