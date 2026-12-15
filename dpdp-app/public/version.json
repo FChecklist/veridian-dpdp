@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.2.7",
-  "released": "2026-12-11",
-  "change": "The Devanagari mark carries translate no and class notranslate in e-mails (GATES rule 7); the mark stays first in every e-mail and page",
+  "version": "0.2.9",
+  "released": "2026-12-12",
+  "change": "Release 0.2.9: public statements made true while payments are off: pricing examples and receipt wording, shipping set-up timing, partner commission wording, and changelog and version records. Wording only; no payment-flow change.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

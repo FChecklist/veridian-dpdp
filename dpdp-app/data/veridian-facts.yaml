@@ -309,7 +309,7 @@ pages:
     audience: CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs
   "/partner/":
     name: Become a Sales Partner
-    description: Become a VERIDIAN Sales Partner. Get a personal link, share it with firms and organisations, and earn a commission when an organisation you referred pays.
+    description: Become a VERIDIAN Sales Partner. Get a personal link, share it with firms and organisations, and earn a commission, once online payment is switched on, when an organisation you referred pays.
     summary: "who can be a Sales Partner, how to get a personal link, what is earned when a referred organisation pays, and how payment is made"
     audience: People who introduce VERIDIAN to CA, CS, audit and legal firms, companies, institutions, schools and NGOs
   "/partner/terms/":
@@ -358,7 +358,7 @@ sales_partner:
   source: drizzle/0655_dpdp_wo016_refer_and_earn.sql, drizzle/0658_dpdp_payment_confirmation_flow.sql, src/components/ShareVeridian.tsx, src/components/BillingPanel.tsx
   nav_label: Sales Partner
   button: Become a Sales Partner
-  lead: Tell CA, CS, audit and legal firms, companies, institutions, schools and NGOs about VERIDIAN. When an organisation you referred pays, you earn a commission.
+  lead: Tell CA, CS, audit and legal firms, companies, institutions, schools and NGOs about VERIDIAN. Once online payment is switched on, when an organisation you referred pays, you earn a commission.
   sign_in_note: You sign in with your email. We send you a link. There is no password.
   terms_link_text: Read the Sales Partner terms
   sections:
