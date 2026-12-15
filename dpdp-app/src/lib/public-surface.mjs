@@ -147,7 +147,7 @@ export const FAMILY_LINKS = [
 export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,
-  `  <p class="uf-text">Safe online payment through Razorpay.</p>`,
+  `  <p class="uf-text">Online payment is not switched on yet.</p>`,
   `  <p class="uf-title">More from the same maker</p>`,
   `  <ul class="uf-links">`,
   ...FAMILY_LINKS.map(([label, href]) => `    <li><a href="${href}" rel="noopener">${label}</a></li>`),
@@ -158,9 +158,9 @@ export const FAMILY_BLOCK_LINES = [
 export const FAMILY_BLOCK = FAMILY_BLOCK_LINES.join("\n")
 FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
-/** The site version printed in every footer ("Version 0.2.7"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
+/** The site version printed in every footer ("Version 0.2.9"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.2.7"
+export const SITE_VERSION = "0.2.9"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 
@@ -303,7 +303,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For CA, CS, audit and legal firms",
       "Give each client a set of controls. Chase the answers by email. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months (up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
+      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet; up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
       "Add each client",
       "Every client has its own file",
       "Checks and sign-off",
@@ -323,7 +323,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For companies, institutions, schools and NGOs",
       "Get a set of controls. Give each control to a person. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months, then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
+      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet), then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
       "Open your organisation",
       "Parents' consent, on one page",
       "Start with what you hold",
