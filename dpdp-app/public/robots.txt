@@ -23,6 +23,7 @@ Disallow: /p/
 Disallow: /copy/
 Disallow: /ai/
 Disallow: /api/
+Disallow: /console/
 
 # Everything else: the same public paths, the same private prefixes.
 User-agent: *
@@ -34,5 +35,6 @@ Disallow: /p/
 Disallow: /copy/
 Disallow: /ai/
 Disallow: /api/
+Disallow: /console/
 
 Sitemap: https://dpdp.veridian-aios.com/sitemap.xml

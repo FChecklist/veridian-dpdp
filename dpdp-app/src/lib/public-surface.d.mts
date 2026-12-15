@@ -14,6 +14,8 @@ export interface PrivatePage {
   readonly prefix: string
   /** HTML entry relative to dpdp-app/, or null when a Pages Function serves the prefix. */
   readonly source: string | null
+  /** true only for a prefix pinned private BEFORE its page or function exists (the P07 /console/ sign-in page). */
+  readonly reserved?: boolean
 }
 
 export interface RobotsGroup {

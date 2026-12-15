@@ -212,6 +212,16 @@ export const PRIVATE_PAGES = [
   // 2026-10-02: the first-party monitoring endpoint (functions/api/telemetry.ts). A write-only beacon target for the public pages' own
   // /rum.js; a GET without the report key is a 404. It is never linked, never indexed, never cached.
   { prefix: "/api/", source: null },
+  // Project DPDP, change CHG-DPDP-20261214-001, 14 Dec 2026 (unreleased).
+  // P07 console sign-in page (DPDP project, KNOWN_ISSUES item 12, switch-on
+  // precondition P-PINS). The sign-in flag is OFF and no page exists at this
+  // address yet, but the address is pinned as private NOW so that robots.txt
+  // and the headers already keep every crawler out the day the page appears.
+  // source is null because no HTML entry is built for it yet.
+  // reserved: true tells the checks "no page and no function exist yet on purpose". The test fails the day a page appears at
+  // console/, public/console/, functions/console or dist/console (the static-page convention is public/<name>/index.html), so
+  // the flag cannot hide a real page from the HTML checks in check-public-surface.mjs, which skip a null source.
+  { prefix: "/console/", source: null, reserved: true },
 ]
 
 // Copy on BOTH edition landing pages (rewritten 2026-10-01: plain English,

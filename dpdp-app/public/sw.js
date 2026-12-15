@@ -3,13 +3,13 @@
  * It does exactly two things. (1) At install it keeps ONE file on the device: /offline.html. (2) When a person opens a PUBLIC page and the
  * network is down, it shows that file instead of the browser's own error. Nothing else is stored: no page, no script, no API answer, no data.
  *
- * It never touches a private prefix. A request to /app/ /act/ /p/ /copy/ /unsubscribe/ /ai/ or /api/ is not intercepted at all -- no
+ * It never touches a private prefix. A request to /app/ /act/ /p/ /copy/ /unsubscribe/ /ai/ /api/ or /console/ is not intercepted at all -- no
  * respondWith, no cache read, no cache write -- so the signed-in app (which has its own worker, /app/sw.js, scope /app/), the one-click token pages and
  * the AI link behave exactly as if this file did not exist.
  */
 const CACHE = "dpdp-public-v1"
 const OFFLINE = "/offline.html"
-const PRIVATE = ["/app/", "/act/", "/p/", "/copy/", "/unsubscribe/", "/ai/", "/api/"]
+const PRIVATE = ["/app/", "/act/", "/p/", "/copy/", "/unsubscribe/", "/ai/", "/api/", "/console/"]
 
 const isPrivate = (path) => PRIVATE.some((prefix) => path === prefix.slice(0, -1) || path.startsWith(prefix))
 

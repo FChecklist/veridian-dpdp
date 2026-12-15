@@ -7,6 +7,6 @@ export const onRequestGet = async (): Promise<Response> => {
   const r = await handleOwnerRoute({ session: null, roleOf: async () => null })
   return new Response(r.status === 404 ? null : JSON.stringify(r.body), {
     status: r.status,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" },
   })
 }

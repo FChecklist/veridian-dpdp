@@ -8,7 +8,7 @@
 (function () {
   try {
     var path = location.pathname
-    var PRIVATE = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/"]
+    var PRIVATE = ["/app/", "/act/", "/unsubscribe/", "/p/", "/copy/", "/ai/", "/api/", "/console/"]
     for (var i = 0; i < PRIVATE.length; i++) if (path === PRIVATE[i].slice(0, -1) || path.indexOf(PRIVATE[i]) === 0) return
     if (!navigator.sendBeacon) return
     var ENDPOINT = "/api/visit"
