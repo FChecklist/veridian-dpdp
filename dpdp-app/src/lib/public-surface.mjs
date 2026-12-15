@@ -218,7 +218,9 @@ export const PRIVATE_PAGES = [
   // address yet, but the address is pinned as private NOW so that robots.txt
   // and the headers already keep every crawler out the day the page appears.
   // source is null because no HTML entry is built for it yet.
-  // reserved: true tells the checks "no page and no function exist yet on purpose"; the test fails the day one appears, so the flag cannot go stale.
+  // reserved: true tells the checks "no page and no function exist yet on purpose". The test fails the day a page appears at
+  // console/, public/console/, functions/console or dist/console (the static-page convention is public/<name>/index.html), so
+  // the flag cannot hide a real page from the HTML checks in check-public-surface.mjs, which skip a null source.
   { prefix: "/console/", source: null, reserved: true },
 ]
 

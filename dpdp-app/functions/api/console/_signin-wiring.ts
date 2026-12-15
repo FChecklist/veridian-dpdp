@@ -14,14 +14,14 @@ export type WiringEnv = Record<string, unknown>
 export const signinFlagOn: boolean = switchIsOn(CONSOLE_SIGNIN_ROUTE_ENABLED) // the Functions gate on the same switch function the routes use (V4)
 
 export function notFound(): Response {
-  return new Response(null, { status: 404, headers: { "cache-control": "no-store" } })
+  return new Response(null, { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } })
 }
 
 export function unconfigured(): Response {
   // Same neutral text as any other failure: nothing about the cause is revealed.
   return new Response(JSON.stringify({ message: SAFE_DEFAULT_MESSAGE }), {
     status: 503,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" },
   })
 }
 
@@ -74,7 +74,7 @@ export async function readJson(request: Request): Promise<unknown> {
 export function unsupportedMediaType(): Response {
   return new Response(JSON.stringify({ message: SAFE_DEFAULT_MESSAGE }), {
     status: 415,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" },
   })
 }
 

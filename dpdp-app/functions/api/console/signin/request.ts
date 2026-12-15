@@ -21,6 +21,6 @@ export const onRequestPost = async (ctx: Ctx): Promise<Response> => {
   const result = await handleSignInRequest({ ...deps, background: (task) => ctx.waitUntil(task) }, { ip, body })
   return new Response(JSON.stringify(result.body), {
     status: result.status,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" },
   })
 }

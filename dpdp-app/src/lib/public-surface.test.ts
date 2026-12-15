@@ -20,6 +20,7 @@ import {
   PRIVATE_PAGES,
   PUBLIC_ORIGIN,
   LISTED_PAGES,
+  HIDDEN_PAGES,
   PUBLIC_PAGES,
   SITEMAP_PAGES,
   PWA_SCRIPT,
@@ -586,23 +587,42 @@ describe("page sources", () => {
 // the moment a real page or function is added (so it can never hide a real one).
 describe("/console/ is a pinned private prefix (P-PINS)", () => {
   const consoleEntry = PRIVATE_PAGES.find((p) => p.prefix === "/console/")
+  // Every place a console PAGE could appear: the Vite entry (dpdp-app/console), the static-page convention
+  // (public/console/index.html, public/console.html), a Pages Function serving the page (functions/console), and a built dist page.
+  const pageLocations = ["console", "console.html", "public/console", "public/console.html", "functions/console", "functions/console.ts", "dist/console", "dist/console.html"]
 
   test("it is in the one private list, flagged reserved (no page, no function yet)", () => {
     expect(consoleEntry).toBeDefined()
     expect(consoleEntry!.reserved).toBe(true)
-    expect(existsSync(join(root, "console"))).toBe(false)
-    expect(existsSync(join(root, "functions", "console"))).toBe(false)
+    // Fails the day a page appears anywhere: the owner must then give it a real source and drop "reserved", so the HTML checks
+    // (noindex meta, no-referrer, no RUM, no canonical) in check-public-surface.mjs run on it.
+    for (const loc of pageLocations) expect(existsSync(join(root, loc)), `${loc} exists: give /console/ a real source and remove "reserved"`).toBe(false)
+  })
+
+  test("no public page, hidden page or listed page sits under /console/ (covers the reserved skip above)", () => {
+    for (const pub of [...PUBLIC_PAGES.map((p) => p.path), ...HIDDEN_PAGES.map((p) => p.prefix), ...LISTED_PAGES.map((p) => p.path)]) {
+      expect(pub.startsWith("/console/"), pub).toBe(false)
+    }
   })
 
   test("robots.txt closes it to every bot group", () => {
     for (const g of parseRobots(read("public/robots.txt")).groups) expect(g.disallow).toContain("/console/")
   })
 
-  test("_headers marks it noindex, nofollow, no-referrer, no-store", () => {
+  test("_headers marks static /console/ files noindex, nofollow, no-referrer, no-store (static files only; Functions set their own)", () => {
     const h = resolveHeaders(parseHeadersFile(read("public/_headers")), "/console/")
     expect(h["x-robots-tag"]).toBe("noindex, nofollow")
     expect(h["referrer-policy"]).toBe("no-referrer")
     expect(h["cache-control"]).toBe("no-store")
+  })
+
+  test("every console Function response carries noindex and no-referrer itself (_headers does not apply to Functions)", () => {
+    for (const f of ["functions/api/console/_signin-wiring.ts", "functions/api/console/owner/status.ts", "functions/api/console/signin/use.ts", "functions/api/console/signin/request.ts"]) {
+      const src = read(f)
+      const sites = src.match(/"cache-control": "no-store"/g) ?? []
+      expect((src.match(/"x-robots-tag": "noindex, nofollow"/g) ?? []).length, f).toBe(sites.length)
+      expect((src.match(/"referrer-policy": "no-referrer"/g) ?? []).length, f).toBe(sites.length)
+    }
   })
 
   test("the four browser scripts (pwa.js, sw.js, rum.js, visit.js) all list it as private", () => {
@@ -611,8 +631,9 @@ describe("/console/ is a pinned private prefix (P-PINS)", () => {
     }
   })
 
-  test("the sign-in flag stays OFF and no public page or sitemap names /console/", () => {
-    for (const pub of PUBLIC_PAGES) expect(pub.path.startsWith("/console/")).toBe(false)
+  test("the sign-in and owner route switches are false in the shipped code, and robots.txt never allows /console", () => {
+    expect(read("src/lib/console-signin-route.ts")).toMatch(/CONSOLE_SIGNIN_ROUTE_ENABLED: boolean = false/)
+    expect(read("src/lib/console-owner-route.ts")).toMatch(/CONSOLE_OWNER_ROUTE_ENABLED = false/)
     expect(read("public/robots.txt")).not.toContain("Allow: /console")
   })
 })
@@ -631,6 +652,7 @@ describe("English is the default language of every served DPDP page (DEC-PORT-01
     ...new Set([
       ...PUBLIC_PAGES.map((p) => p.source),
       ...PRIVATE_PAGES.map((p) => p.source).filter((s): s is string => !!s),
+      ...HIDDEN_PAGES.map((p) => p.source),
       "public/404.html",
       "public/offline.html",
       "public/contact/index.html",
@@ -658,9 +680,16 @@ describe("English is the default language of every served DPDP page (DEC-PORT-01
   test("no served page offers or points to another language (hreflang, og:locale, language switcher)", () => {
     for (const f of served) {
       const html = read(f)
-      expect(/hreflang="(?!en)/i.test(html), `${f} has a non-English hreflang`).toBe(false)
-      for (const m of html.matchAll(/property="og:locale"\s+content="([^"]+)"/g)) expect(m[1], f).toBe("en_IN")
-      expect(/<select[^>]*(lang|language)/i.test(html), `${f} has a language dropdown`).toBe(false)
+      // Read every tag's attributes in any order and with either quote style.
+      for (const tag of html.match(/<[a-z][^>]*>/gi) ?? []) {
+        const attr = (n: string) => new RegExp(`\\b${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)
+        const hl = attr("hreflang")
+        if (hl) expect((hl[1] ?? hl[2]).toLowerCase().startsWith("en") || (hl[1] ?? hl[2]) === "x-default", `${f}: non-English hreflang in ${tag}`).toBe(true)
+        const prop = attr("property")
+        if (prop && (prop[1] ?? prop[2]) === "og:locale") expect(attr("content")![1] ?? attr("content")![2], f).toBe("en_IN")
+      }
+      // A language dropdown: a <select> ... </select> block that mentions a language, wherever the word sits.
+      for (const sel of html.match(/<select[\s\S]*?<\/select>/gi) ?? []) expect(/lang|language|hindi|हिन्दी/i.test(sel), `${f} has a language dropdown`).toBe(false)
     }
   })
 
