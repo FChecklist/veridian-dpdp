@@ -4,6 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.2.10 - 17 Dec 2026 (PATCH)
+
+- Version bump for the current head of main (59c3fa9). Details: dpdp-app/CHANGELOG.md, 0.2.10 entry. Wording and guard changes only; payments stay off.
+
 ## 0.1.0 - 3 Nov 2026 (baseline)
 
 - Starting point of this repository's version history. Nothing new was built for this version; it describes the code as it stands.
