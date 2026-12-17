@@ -2,6 +2,14 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
+
+`released` 2026-12-17. Version bump only for the current head of main (59c3fa9): the changes below were already on main without a number. Wording and guard changes; no payment-flow change; payments stay off.
+
+- /console/ kept private everywhere a private prefix is listed (see the Unreleased entry of 14 Dec below, now shipped as 0.2.10).
+- Privacy page and e-mail wording corrections (PR 49, 50, 51).
+- Version records updated: dpdp-app/public/version.json, dpdp-app/package.json, KNOWLEDGE-MAP.md.
+
 ## Unreleased - 2026-12-14 (PATCH, not versioned yet) - /console/ pinned private; English-default guard (CHG-DPDP-20261214-001)
 
 `released` is not set. This entry does not say that anything has been deployed. The version number is NOT bumped here because 0.2.9 is the released version on main (PR 19, merge c4dd3f2) and the release coordinator numbers this change when it ships; the release coordinator numbers this change when it ships.
