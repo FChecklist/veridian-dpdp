@@ -17,6 +17,7 @@ Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge
 - `.github/workflows/` dpdp-app-ci (runs on PR/push, no secrets), deploy / live-smoke / site-health (manual only).
 - `db/reference-migrations-from-compliance-tracker/` read-only copies of DPDP migrations (see its README).
 - `docs/` DPDP product notes and the extraction plan.
+- `docs/TESTING-HISTORY.md` testing history, 18 Oct to 17 Dec 2026.
 
 ## Run and test locally
 ```
