@@ -86,8 +86,7 @@ select zz_test.assert_true(
 -- The pending person cannot read the organisation.
 select zz_test.as_user('joiner@x.test');
 set role authenticated;
-select zz_test.assert_true((public.dpdp__caller_membership('org_a')).id is null,
-  'a pending member gets no membership from dpdp__caller_membership');
+-- (dpdp__caller_membership itself is not callable by authenticated; the RPCs are the test surface.)
 select zz_test.expect_sqlstate($q$select public.dpdp_my_org_invite_link('org_a')$q$, '42501');
 select zz_test.expect_sqlstate($q$select public.dpdp_list_pending_members('org_a')$q$, '42501');
 reset role;
@@ -97,8 +96,8 @@ reset role;
 -- ---------------------------------------------------------------------
 select zz_test.as_user('staff@firm.test');
 set role authenticated;
-select zz_test.assert_true((public.dpdp__caller_membership('org_a')).id is not null,
-  'existing active staff still pass dpdp__caller_membership');
+select zz_test.assert_true((public.dpdp_my_org_invite_link('org_a') ->> 'code') is not null,
+  'existing active staff still pass the membership check');
 select zz_test.expect_sqlstate($q$select public.dpdp_list_pending_members('org_a')$q$, '42501');
 select zz_test.expect_sqlstate(
   $q$select public.dpdp_approve_member('org_a', (select m.id from dpdp.membership m join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'joiner@x.test'))$q$,
@@ -124,8 +123,8 @@ select zz_test.assert_true(
 
 select zz_test.as_user('joiner@x.test');
 set role authenticated;
-select zz_test.assert_true((public.dpdp__caller_membership('org_a')).id is not null,
-  'after approval the person has membership (identity link works)');
+select zz_test.assert_true((public.dpdp_my_org_invite_link('org_a') ->> 'code') is not null,
+  'after approval the person passes the membership check');
 reset role;
 
 select zz_test.as_user('owner@firm.test');
@@ -205,15 +204,14 @@ select zz_test.assert_true(
 -- The creating firm still acts for the client. The invited owner cannot yet.
 select zz_test.as_user('owner@firm.test');
 set role authenticated;
-select zz_test.assert_true((public.dpdp__caller_membership(:'client_org')).id is not null,
+select zz_test.assert_true((public.dpdp_my_org_invite_link(:'client_org') ->> 'code') is not null,
   'the creating firm keeps access to the new client');
 select zz_test.expect_sqlstate(format('select public.dpdp_accept_owner_invite(%L)', :'client_org'), '42501');
 reset role;
 
 select zz_test.as_user('client-owner@x.test');
 set role authenticated;
-select zz_test.assert_true((public.dpdp__caller_membership(:'client_org')).id is null,
-  'the invited client owner has no access before accepting');
+zz_test.expect_sqlstate(format('select public.dpdp_my_org_invite_link(%L)', :'client_org'), '42501');
 select zz_test.assert_true(
   (select jsonb_array_length(public.dpdp_my_pending_owner_invites()) = 1),
   'the invited client owner sees the pending invitation');
