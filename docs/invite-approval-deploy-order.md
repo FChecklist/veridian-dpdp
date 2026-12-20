@@ -83,7 +83,7 @@ What the rollback does to people (not reversible by the rollback itself):
 - A pending owner invitation is withdrawn before the rollback (step 2), so no invitee is left pending.
 - The old code join makes an ACTIVE staff member from a live code again.
 
-Rolling back reopens the G1 exposure: anyone holding a live code joins as an active member again, and the Monday digest sends the code to every active member again. Do it only if the app change must be undone and the owner accepts that.
+Rolling back the database reopens the G1 exposure: anyone holding a live code joins as an active member again. The owner-only invite line is in the Monday e-mail renderer (`supabase/functions/dpdp-monday-email/render.ts`, an Edge Function). The database rollback does not revert it; reverting that Edge Function is a separate step. Do it only if the change must be undone and the owner accepts that.
 
 ## Tests
 
