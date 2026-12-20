@@ -23,13 +23,22 @@ apply_file() {
   sed -E '/create extension .*pg_(net|cron)/Id' "$1" | psql "$db_url" -v ON_ERROR_STOP=1 -q
 }
 
+# The reference copies are not strictly replayable in filename order: 0658 uses
+# dpdp__require_platform_admin() inside a SQL-language body before 0658 defines
+# it (and 0735 does the same). Body validation is therefore switched off only
+# while replaying the reference chain. 0764 is applied with validation on.
+replay_reference() {
+  { echo "SET check_function_bodies = off;"; sed -E '/create extension .*pg_(net|cron)/Id' "$1"; } \
+    | psql "$db_url" -v ON_ERROR_STOP=1 -q
+}
+
 echo "== bootstrap (test stand-in for Supabase)"
 psql_run -f "$here/bootstrap.sql"
 
 echo "== reference chain, in filename order"
 count=0
 while IFS= read -r f; do
-  apply_file "$f"
+  replay_reference "$f"
   count=$((count + 1))
 done < <(find "$root/db/reference-migrations-from-compliance-tracker" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
 echo "applied $count reference files"
