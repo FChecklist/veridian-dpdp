@@ -63,3 +63,15 @@ create or replace function storage.foldername(name text) returns text[]
 language sql immutable as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;
+
+-- Supabase Vault stand-in: the timer functions (0606, 0608) read secrets from
+-- vault.decrypted_secrets. Test database only; it holds no secrets.
+create schema if not exists vault;
+
+create table if not exists vault.decrypted_secrets (
+  id uuid primary key default gen_random_uuid(),
+  name text,
+  description text,
+  secret text,
+  decrypted_secret text
+);
