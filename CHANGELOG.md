@@ -6,11 +6,14 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
 
-`released` 2026-12-20. Security fix from review DPDP-REV-1 (items G1 and G3). Deploy only after migration 0764 is applied by the owner: see `docs/invite-approval-deploy-order.md`.
+`not released`: not merged, not deployed, not applied to any database. Security fix from review DPDP-REV-1 (items G1 and G3). Deploy only after migration 0764 is applied by the owner, or the owner accepts the gap in `docs/invite-approval-deploy-order.md`.
 
 - An invite code now makes a pending join request. The person gets no access until an owner approves it.
-- Invite codes expire after 7 days. An owner can revoke the current code.
-- An owner e-mail typed when a firm creates a client organisation is a pending owner. It gets access after that person signs in and accepts.
+- New invite codes expire 7 days after they are issued. Codes that exist when 0764 is applied expire 7 days after that; a code already e-mailed stops working then.
+- Only an owner can see or issue the invite code, and an owner can revoke it. A revoked owner cannot re-join with a code.
+- An owner e-mail typed when a firm creates a client organisation is a pending owner. The invitation expires after 14 days. The invitee accepts it after signing in; the owner who sent it can withdraw it.
+- At most 50 requests or invitations can wait in one organisation.
+- Invoice and receipt e-mails are addressed to the oldest active owner of the organisation (a pending owner is not chosen).
 - Version records updated: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md.
 
 ## 0.2.10 - 17 Dec 2026 (PATCH)

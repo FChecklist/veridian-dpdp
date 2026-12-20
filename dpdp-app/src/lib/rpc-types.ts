@@ -176,14 +176,14 @@ export type ReferralSummaryPayload = {
   paidPaise: number
 }
 
-/** dpdp_my_org_invite_link (drizzle/0657): this org's evergreen join code -- one per organisation, made on first ask, any member. */
+/** dpdp_my_org_invite_link (drizzle/0657, owner only from 0764): this org's join code. Expires 7 days after it is issued. */
 export type OrgInviteLinkPayload = { code: string; expiresAt?: string | null }
 
 /** dpdp_join_org_via_invite (drizzle/0657): redeems a `?join=` code, adding the caller to that code's organisation as staff. alreadyMember is true when they belonged to it already (idempotent, not an error). */
 export type JoinOrgResult = { ok: true; orgId: string; membershipId: string; alreadyMember: boolean; pending?: boolean }
 
-/** dpdp_list_pending_members (drizzle/0764): one join request waiting for an owner's decision. */
-export type PendingMember = { membershipId: string; email: string; requestedAt: string }
+/** dpdp_list_pending_members (drizzle/0764): one request or owner invitation waiting. Staff rows are decided by an owner; owner rows are withdrawn by an owner, or accepted by the invitee. expiresAt is set for owner invitations only (14 days). */
+export type PendingMember = { membershipId: string; email: string; requestedAt: string; level?: "staff" | "owner"; expiresAt?: string | null }
 
 /** dpdp_my_pending_owner_invites (drizzle/0764): an owner invitation the signed-in person has not accepted yet. */
 export type PendingOwnerInvite = { orgId: string; orgName: string; membershipId: string }

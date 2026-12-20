@@ -1098,10 +1098,11 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_clear_my_nominee":
           mockRights.nominee = null
           return ok({ ok: true })
-        // --- WO-DPDP-016 Step 2 (drizzle/0657) ---
+        // --- WO-DPDP-016 Step 2 (drizzle/0657; owner only from drizzle/0764) ---
         case "dpdp_my_org_invite_link": {
           const org = orgOf(args?.p_org_id)
           if (!org || !viewerIn(org, me)) return fail("Not a member of this organisation")
+          if (viewerIn(org, me)?.kind !== "owner") return fail("Only an owner of this organisation can see or issue the invite link")
           return ok({ code: MOCK_INVITE_CODE })
         }
         case "dpdp_join_org_via_invite": {

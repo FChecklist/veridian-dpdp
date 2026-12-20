@@ -8,36 +8,48 @@
 --     now creates a PENDING membership (dpdp.membership.state = 'pending').
 --     dpdp__caller_membership only returns state = 'active' rows, so a pending
 --     person cannot read the organisation's data until an owner approves them.
---  2. Invite codes expire after 7 days (dpdp.org_invite.expires_at). Codes that
---     were issued before this migration have expires_at NULL and keep working,
---     but a join with them still only creates a pending request.
---  3. An owner can revoke the current code (dpdp_revoke_org_invite).
+--  2. New invite codes expire 7 days after they are issued (dpdp.org_invite.expires_at).
+--     Codes that exist when this file is applied get an expiry 7 days after that
+--     moment (section 1). Codes already sent by e-mail stop working then. The Monday
+--     timer issues a new code once the old one has expired.
+--  3. Only an owner can issue or re-issue the code (dpdp_my_org_invite_link), and an
+--     owner can revoke it (dpdp_revoke_org_invite).
 --  4. An owner e-mail typed when a firm creates a client organisation becomes a
 --     PENDING owner. That person gets access only after signing in with that
---     e-mail and calling dpdp_accept_owner_invite. The firm stays the acting
---     party until then. can_sign is granted at acceptance, not at creation.
+--     e-mail and calling dpdp_accept_owner_invite, within 14 days of the invitation.
+--     The owner who invited them can withdraw the invitation (dpdp_withdraw_owner_invite).
+--     The firm stays the acting party until then. can_sign is granted at acceptance.
+--  5. A join is refused once 50 requests or invitations are waiting in one organisation.
+--  6. A former owner's row is never re-opened by an invite code (section 3).
 --
 -- Rules followed: public schema only, SECURITY DEFINER, search_path = '',
--- caller resolved on the server, one dpdp event per write. Every function here
--- is either new, or a full create-or-replace of a body copied from the file
--- named in its comment. Re-running this file is safe (IF NOT EXISTS, CREATE OR
--- REPLACE, ON CONFLICT).
+-- caller resolved on the server. Writes append dpdp events;
+-- dpdp__create_client_org_core appends three directly. Every function here is either new,
+-- or a full create-or-replace of a body copied from the file named in its comment,
+-- with the changes listed in that comment. Re-running this file is safe (IF NOT
+-- EXISTS, CREATE OR REPLACE, ON CONFLICT, and the backfill touches only NULL expiries).
 --
 -- Bodies copied from: dpdp_my_org_invite_link, dpdp_join_org_via_invite and
 -- dpdp_timer_ensure_link_codes from db/reference-migrations-from-compliance-
 -- tracker/0657_dpdp_wo016_step2_invite_and_link_personalization.sql;
 -- dpdp__create_client_org_core from .../0609_dpdp_wo011_step5_rpc.sql (renamed
--- by 0734, body unchanged there). dpdp_create_client_org (0755) is not changed.
+-- by 0734, body unchanged there); dpdp_timer_invoice_details from .../0660_dpdp_invoice_email_kind.sql.
+-- dpdp_create_client_org (0755) is not changed.
 
 -- ---------------------------------------------------------------------
--- 1. Expiry on invite codes. NULL = issued before this migration (legacy).
+-- 1. Expiry on invite codes. Existing codes (expires_at NULL) get an expiry
+--    7 days after this file is applied. Re-running changes nothing, because
+--    the update only touches rows whose expiry is still NULL.
 -- ---------------------------------------------------------------------
 alter table dpdp.org_invite add column if not exists expires_at timestamp;
+update dpdp.org_invite set expires_at = (clock_timestamp() at time zone 'UTC') + interval '7 days'
+where expires_at is null;
 
 -- ---------------------------------------------------------------------
--- 2. Issue or return this organisation's join code.
---    A live code (legacy, or not yet expired) is returned unchanged. An
---    expired or revoked code is replaced by a new one that lasts 7 days.
+-- 2. Issue or return this organisation's join code. Owner only.
+--    A live code is returned unchanged. An expired or revoked code is replaced
+--    by a new one that lasts 7 days. Changes from 0657: owner check, expiry,
+--    and random bytes from pgcrypto (extensions.gen_random_bytes) instead of random().
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_my_org_invite_link(p_org_id text default null)
 returns jsonb
@@ -57,6 +69,10 @@ begin
   if v_m.id is null then
     raise exception 'Not a member of this organisation' using errcode = '42501';
   end if;
+  -- Only an owner can issue the code, so a staff member cannot re-issue one after a revoke.
+  if v_m.level <> 'owner' then
+    raise exception 'Only an owner of this organisation can see or issue the invite link' using errcode = '42501';
+  end if;
 
   select oi.code, oi.expires_at into v_code, v_expires from dpdp.org_invite oi where oi.org_id = v_m.org_id;
   if v_code is not null and (v_expires is null or v_expires > v_now) then
@@ -66,8 +82,10 @@ begin
   loop
     v_try := v_try + 1;
     v_code := '';
+    -- Each character uses one random byte. 256 is a multiple of the 32-character
+    -- alphabet, so every character is equally likely.
     for v_i in 1..8 loop
-      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+      v_code := v_code || substr(v_alphabet, 1 + (get_byte(extensions.gen_random_bytes(1), 0) % 32), 1);
     end loop;
     exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
     if v_try >= 10 then
@@ -88,8 +106,10 @@ grant execute on function public.dpdp_my_org_invite_link(text) to authenticated,
 
 -- ---------------------------------------------------------------------
 -- 3. Redeem a code. Creates a PENDING staff membership (or re-opens a
---    revoked one as pending). Nobody gets access until an owner approves.
+--    revoked staff one as pending). Nobody gets access until an owner approves.
 --    An active member is confirmed as before. A pending one gets pending.
+--    A revoked OWNER row is refused: an owner never comes back through a code.
+--    At most 50 requests or invitations may wait in one organisation.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_join_org_via_invite(p_code text)
 returns jsonb
@@ -103,6 +123,7 @@ declare
   v_code text := upper(trim(coalesce(p_code, '')));
   v_expires timestamp;
   v_now timestamp := (clock_timestamp() at time zone 'UTC');
+  v_waiting int;
   v_m dpdp.membership;
 begin
   if v_email = '' then
@@ -130,10 +151,21 @@ begin
     return jsonb_build_object('ok', true, 'orgId', v_org_id, 'membershipId', v_m.id, 'alreadyMember', false, 'pending', true);
   end if;
 
+  -- A revoked OWNER row is never re-opened here. Otherwise a removed owner could
+  -- rejoin with any member's code and then accept as an owner with can_sign.
+  if v_m.id is not null and v_m.level = 'owner' then
+    raise exception 'Owner access cannot be requested with an invite link. Ask an owner to send a new owner invitation' using errcode = '42501';
+  end if;
+
+  select count(*) into v_waiting from dpdp.membership m where m.org_id = v_org_id and m.state = 'pending';
+  if v_waiting >= 50 then
+    raise exception 'This organisation already has 50 requests or invitations waiting. An owner must decide some of them first' using errcode = '53400';
+  end if;
+
   if v_m.id is not null then
-    -- A revoked row exists (the unique key allows one row per person and
-    -- organisation): ask again, as pending. Its level is kept as it was.
-    update dpdp.membership set state = 'pending' where id = v_m.id;
+    -- A revoked staff row (the unique key allows one row per person and
+    -- organisation): ask again, as pending, with a new request time.
+    update dpdp.membership set state = 'pending', created_at = v_now, revoked_at = null where id = v_m.id;
   else
     v_m.id := replace(gen_random_uuid()::text, '-', '');
     insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state)
@@ -151,9 +183,10 @@ revoke all on function public.dpdp_join_org_via_invite(text) from public, anon;
 grant execute on function public.dpdp_join_org_via_invite(text) to authenticated, app_runtime;
 
 -- ---------------------------------------------------------------------
--- 4. Owner-only: list the join requests waiting for approval (staff only).
---    Pending OWNER invitations are not listed here; only the invitee can
---    accept those (section 8).
+-- 4. Owner-only: list the requests and invitations still waiting. Each row
+--    has a level. Staff rows can be approved or declined (section 5). Owner
+--    rows can only be accepted by the invitee (section 8) or withdrawn by an
+--    owner (section 8b). An owner invitation has expiresAt 14 days after it was sent.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_list_pending_members(p_org_id text default null)
 returns jsonb
@@ -172,12 +205,14 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'membershipId', m.id,
       'email', i.primary_email,
-      'requestedAt', m.created_at
+      'requestedAt', m.created_at,
+      'level', m.level,
+      'expiresAt', case when m.level = 'owner' then m.created_at + interval '14 days' end
     ) order by m.created_at), '[]'::jsonb)
   into v_out
   from dpdp.membership m
   join dpdp.identity i on i.id = m.identity_id
-  where m.org_id = v_m.org_id and m.state = 'pending' and m.level = 'staff';
+  where m.org_id = v_m.org_id and m.state = 'pending';
   return v_out;
 end
 $$;
@@ -187,7 +222,8 @@ grant execute on function public.dpdp_list_pending_members(text) to authenticate
 
 -- ---------------------------------------------------------------------
 -- 5. Owner-only: approve or decline a pending join request. Only staff
---    requests can be decided here. Pending owners must accept themselves.
+--    requests can be decided here. Pending owners are handled in section 8.
+--    Decline sets revoked_at, as erasure does (0752).
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_approve_member(p_org_id text, p_membership_id text)
 returns jsonb
@@ -242,7 +278,7 @@ begin
     raise exception 'No pending join request with that id in this organisation' using errcode = '22023';
   end if;
 
-  update dpdp.membership set state = 'revoked' where id = v_t.id;
+  update dpdp.membership set state = 'revoked', revoked_at = (clock_timestamp() at time zone 'UTC') where id = v_t.id;
 
   select i.primary_email into v_target_email from dpdp.identity i where i.id = v_t.identity_id;
   select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
@@ -260,7 +296,7 @@ grant execute on function public.dpdp_decline_member(text, text) to authenticate
 
 -- ---------------------------------------------------------------------
 -- 6. Owner-only: revoke the current join code. It stops working at once.
---    The next dpdp_my_org_invite_link call issues a new code.
+--    The next dpdp_my_org_invite_link call (owner only) issues a new code.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_revoke_org_invite(p_org_id text default null)
 returns jsonb
@@ -377,7 +413,7 @@ grant execute on function public.dpdp__create_client_org_core(text, text, text) 
 -- ---------------------------------------------------------------------
 -- 8. The invitee's own view and accept step. Both use the caller's
 --    signed-in e-mail through dpdp__caller_identity_id(); neither creates
---    an identity.
+--    an identity. An invitation older than 14 days is no longer shown or accepted.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_my_pending_owner_invites()
 returns jsonb
@@ -399,7 +435,8 @@ begin
   into v_out
   from dpdp.membership m
   join dpdp.organisation o on o.id = m.org_id
-  where m.identity_id = v_identity and m.level = 'owner' and m.state = 'pending';
+  where m.identity_id = v_identity and m.level = 'owner' and m.state = 'pending'
+    and m.created_at > (clock_timestamp() at time zone 'UTC') - interval '14 days';
   return v_out;
 end
 $$;
@@ -420,9 +457,10 @@ begin
 
   update dpdp.membership set state = 'active', can_sign = true
   where identity_id = v_identity and org_id = p_org_id and level = 'owner' and state = 'pending'
+    and created_at > (clock_timestamp() at time zone 'UTC') - interval '14 days'
   returning id into v_id;
   if v_id is null then
-    raise exception 'There is no owner invitation for you in that organisation' using errcode = '42501';
+    raise exception 'There is no current owner invitation for you in that organisation' using errcode = '42501';
   end if;
 
   select i.primary_email into v_email from dpdp.identity i where i.id = v_identity;
@@ -439,11 +477,52 @@ revoke all on function public.dpdp_accept_owner_invite(text) from public, anon;
 grant execute on function public.dpdp_accept_owner_invite(text) to authenticated, app_runtime;
 
 -- ---------------------------------------------------------------------
--- 9. Monday-digest helper (service_role only). Body copied from 0657. The
---    only change: a code past its expiry is replaced before the digest is
---    built. The caller runs this before the digest (index.ts:348); if the
---    call fails, the e-mail goes out with the old code (index.ts:346-350).
---    Legacy codes (expires_at NULL) are left alone.
+-- 8b. Owner-only: withdraw a pending owner invitation (for example one sent
+--     to a mistyped address). Only the owner of that organisation can do it.
+--     No e-mail is sent to the invitee; the invitation is simply no longer
+--     accepted. The row is kept (state 'revoked', revoked_at set), not deleted.
+-- ---------------------------------------------------------------------
+create or replace function public.dpdp_withdraw_owner_invite(p_org_id text, p_membership_id text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_m dpdp.membership;
+  v_t dpdp.membership;
+  v_target_email text;
+  v_owner_email text;
+begin
+  v_m := public.dpdp__caller_membership(p_org_id);
+  if v_m.id is null or v_m.level <> 'owner' then
+    raise exception 'Only an owner of this organisation can withdraw an owner invitation' using errcode = '42501';
+  end if;
+  select t.* into v_t from dpdp.membership t
+  where t.id = p_membership_id and t.org_id = v_m.org_id and t.state = 'pending' and t.level = 'owner';
+  if v_t.id is null then
+    raise exception 'No pending owner invitation with that id in this organisation' using errcode = '22023';
+  end if;
+
+  update dpdp.membership set state = 'revoked', revoked_at = (clock_timestamp() at time zone 'UTC') where id = v_t.id;
+
+  select i.primary_email into v_target_email from dpdp.identity i where i.id = v_t.identity_id;
+  select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
+  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'owner_invite_withdrawn',
+    'Owner withdrew the owner invitation sent to ' || v_target_email, 'withdrawn');
+
+  return jsonb_build_object('ok', true, 'orgId', v_m.org_id, 'membershipId', v_t.id);
+end
+$$;
+
+revoke all on function public.dpdp_withdraw_owner_invite(text, text) from public, anon;
+grant execute on function public.dpdp_withdraw_owner_invite(text, text) to authenticated, app_runtime;
+
+-- ---------------------------------------------------------------------
+-- 9. Monday-digest helper (service_role only). Body copied from 0657. Changes:
+--    a code past its expiry, or with no live code, is replaced with one that
+--    lasts 7 days; random bytes from pgcrypto instead of random(). The caller
+--    runs this before the digest (index.ts:348); if the call fails, the
+--    e-mail goes out with the old code (index.ts:346-350).
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_timer_ensure_link_codes(p_org_id text)
 returns void
@@ -468,7 +547,7 @@ begin
       v_try := v_try + 1;
       v_code := '';
       for v_i in 1..8 loop
-        v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+        v_code := v_code || substr(v_alphabet, 1 + (get_byte(extensions.gen_random_bytes(1), 0) % 32), 1);
       end loop;
       exit when not exists (select 1 from dpdp.referral r where r.code = v_code);
       exit when v_try >= 10; -- best-effort: this identity gets no code this run, tried again next Monday
@@ -488,7 +567,7 @@ begin
       v_try := v_try + 1;
       v_code := '';
       for v_i in 1..8 loop
-        v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+        v_code := v_code || substr(v_alphabet, 1 + (get_byte(extensions.gen_random_bytes(1), 0) % 32), 1);
       end loop;
       exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
       exit when v_try >= 10;
@@ -504,3 +583,41 @@ $$;
 
 revoke all on function public.dpdp_timer_ensure_link_codes(text) from public, anon, authenticated, app_runtime;
 grant execute on function public.dpdp_timer_ensure_link_codes(text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- 10. Invoice and receipt e-mail details (used by dpdp-invoice-email and
+--     dpdp-pay). Body copied from 0660. Only change: the owner is chosen
+--     from ACTIVE owners, the oldest first. Before this, a pending owner
+--     invitee could be picked, and the invoice would go to that address.
+-- ---------------------------------------------------------------------
+create or replace function public.dpdp_timer_invoice_details(p_payment_id text)
+returns jsonb
+language sql stable security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'paymentId', p.id,
+    'orgId', p.org_id,
+    'orgName', o.name,
+    'plan', p.plan,
+    'interval', p."interval",
+    'amountPaise', p.amount_paise,
+    'periodStart', p.period_start,
+    'confirmedAt', p.confirmed_at,
+    'confirmedNote', p.confirmed_note,
+    'ownerMembershipId', m.id,
+    'ownerIdentityId', m.identity_id,
+    'ownerEmail', ie.email
+  )
+  from dpdp.payment p
+  join dpdp.organisation o on o.id = p.org_id
+  left join lateral (
+    select om.id, om.identity_id
+    from dpdp.membership om
+    where om.org_id = p.org_id and om.level = 'owner' and om.state = 'active'
+    order by om.created_at asc, om.id asc
+    limit 1
+  ) m on true
+  left join dpdp.identity_email ie on ie.identity_id = m.identity_id and ie.is_primary
+  where p.id = p_payment_id
+$$;

@@ -4,11 +4,13 @@ Newest first. One entry per release: version, release date, then what / why / wh
 
 ## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
 
-`released` 2026-12-20. Security fix for review DPDP-REV-1, items G1 (open invite code) and G3 (client owner active at creation). MINOR because a new screen was added (awaiting approval). Needs migration 0764 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+`not released`: not merged, not deployed. Security fix for review DPDP-REV-1, items G1 (open invite code) and G3 (client owner active at creation). MINOR because a new screen was added (awaiting approval). Needs migration 0764 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
 
-- what: a redeemed invite code creates a pending request (`dpdp_join_org_via_invite`). Owners see the request in a "People waiting to join" section and approve or turn it down (`dpdp_list_pending_members`, `dpdp_approve_member`, `dpdp_decline_member`). A waiting person sees an "awaiting approval" screen (`src/components/AwaitingApproval.tsx`).
-- what: invite codes expire after 7 days (`dpdp.org_invite.expires_at`). `dpdp_revoke_org_invite` stops the current code at once.
-- what: the owner e-mail given to `dpdp_create_client_org` is a pending owner with `can_sign` false. `dpdp_accept_owner_invite` makes that person active and able to sign.
+- what: a redeemed invite code creates a pending request (`dpdp_join_org_via_invite`). Owners see waiting people in the "People waiting to join" section. They approve or turn down staff requests (`dpdp_list_pending_members`, `dpdp_approve_member`, `dpdp_decline_member`), and withdraw owner invitations (`dpdp_withdraw_owner_invite`).
+- what: a person who redeemed a code sees an "awaiting approval" screen (`src/components/AwaitingApproval.tsx`) in the same session only. Signing in again later shows the "create your organisation" screen, as before. Not fixed in 0.3.0 (audit finding M6).
+- what: invite codes expire 7 days after they are issued (`dpdp.org_invite.expires_at`). Codes issued before 0764 expire 7 days after 0764 is applied. `dpdp_revoke_org_invite` stops the current code at once. Only an owner can see or issue the code (`dpdp_my_org_invite_link`).
+- what: the owner e-mail given to `dpdp_create_client_org` is a pending owner with `can_sign` false, for 14 days. `dpdp_accept_owner_invite` makes that person active and able to sign.
+- what: invoice and receipt e-mails (`dpdp_timer_invoice_details`) are addressed to the oldest active owner (a pending owner is not chosen).
 - files: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (new, not applied), its rollback in `db/pending-migrations/down/`, the test in `db/tests/`, CI in `.github/workflows/dpdp-db-invite-tests.yml`.
 - how the app copes with an older database: the new calls fail because the functions are not in the database yet, and the page keeps its old behaviour (`src/components/JoinRequests.tsx` shows nothing; `src/App.tsx` falls back to the old "no membership" screen when no invitation is found).
 - not changed: anonymous token RPCs (review item G5), the public policy page (G2), the mock's client-owner behaviour (`src/lib/mock-client.ts`, dev only).

@@ -561,7 +561,7 @@ export async function myReferralSummary(client: DpdpClient, orgId?: string | nul
 // different firm for the revenue-share programme.
 // ---------------------------------------------------------------------
 
-/** Any member's own evergreen join code for `?join=` on the public site (lazily issued, same shape as the referral code). */
+/** Owner only (P07 0764): the organisation's join code for `?join=`. It expires 7 days after it is issued; the owner can revoke it. */
 export async function myOrgInviteLink(client: DpdpClient, orgId?: string | null): Promise<OrgInviteLinkPayload> {
   const { data, error } = await client.rpc("dpdp_my_org_invite_link", orgId ? { p_org_id: orgId } : undefined)
   if (error) throw new RpcFailure(error)
@@ -596,6 +596,12 @@ export async function approveMember(client: DpdpClient, orgId: string, membershi
 /** Owner only: turn down a waiting join request. The row becomes revoked. */
 export async function declineMember(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
   const { error } = await client.rpc("dpdp_decline_member", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** Owner only: withdraw a pending owner invitation (for example one sent to a mistyped address). */
+export async function withdrawOwnerInvite(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_withdraw_owner_invite", { p_org_id: orgId, p_membership_id: membershipId })
   if (error) throw new RpcFailure(error)
 }
 

@@ -344,13 +344,16 @@ describe("WO-DPDP-016 §1: the share ask widens from decision-makers-only to eve
 })
 
 describe("WO-DPDP-016 Step 2: invite a colleague into my organisation (drizzle/0657)", () => {
-  test("any member can get the org's invite link, and it is the same code every time", async () => {
+  test("an owner gets the org's invite link, and it is the same code every time", async () => {
     const owner = createMockClient("owner-live")
     const first = (await owner.rpc("dpdp_my_org_invite_link")).data as { code: string }
     const second = (await owner.rpc("dpdp_my_org_invite_link")).data as { code: string }
     expect(first.code).toBe(second.code)
+  })
+
+  test("staff are refused the invite link (owner only, so a staff member cannot re-issue a revoked code)", async () => {
     const staff = createMockClient("staff")
-    expect(((await staff.rpc("dpdp_my_org_invite_link")).data as { code: string }).code).toBe(first.code)
+    expect((await staff.rpc("dpdp_my_org_invite_link")).error?.message).toContain("Only an owner")
   })
 
   test("a non-member is refused an invite link, same as the referral code", async () => {

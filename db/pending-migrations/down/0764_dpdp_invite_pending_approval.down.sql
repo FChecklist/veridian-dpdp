@@ -1,13 +1,19 @@
 -- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.0).
--- Restores the function bodies that 0657 and 0609 (renamed by 0734) defined.
+-- Restores the function bodies that 0657, 0609 (renamed by 0734) and 0660 defined.
 -- NOT RUN anywhere. Run by the owner only, on the live project, with approval.
 --
--- Step 0 is a guard. The old join code treats any existing membership row as
--- "already a member" and does not check its state. So a pending row left
--- behind would block a person from joining again, and a pending owner would
--- never get access. The guard stops the rollback while such rows exist. The
--- owner decides each one first: approve or decline it in the app, or the
--- owner confirms it can be deleted. Nothing is deleted or activated here.
+-- Step 0 has two parts.
+--  (a) A guard. The old join code treats any existing membership row as
+--      "already a member" and does not check its state, so a pending row left
+--      behind would block a person from joining again. The guard stops the
+--      rollback while any pending row exists: an owner approves or declines
+--      each pending staff request, and withdraws each pending owner invitation
+--      (dpdp_withdraw_owner_invite). The guard counts both kinds.
+--  (b) Invite codes. The old code ignores expiry, so an expired or revoked code
+--      would work again. Those rows are deleted before the expiry column is
+--      dropped (step 4). A live code (not yet expired) is kept, and after the
+--      rollback it never expires.
+-- No membership row is activated or deleted here.
 
 do $$
 declare
@@ -15,10 +21,13 @@ declare
 begin
   select count(*) into v_n from dpdp.membership where state = 'pending';
   if v_n > 0 then
-    raise exception 'Rollback stopped: % pending membership row(s) exist. Decide each one (approve or decline) first.', v_n;
+    raise exception 'Rollback stopped: % pending row(s) exist. Approve or decline pending staff and withdraw pending owner invitations first.', v_n;
   end if;
 end
 $$;
+
+delete from dpdp.org_invite
+where expires_at is not null and expires_at <= (clock_timestamp() at time zone 'UTC');
 
 -- Step 1: restore the 0657 bodies (no expiry, join makes an ACTIVE staff row).
 create or replace function public.dpdp_my_org_invite_link(p_org_id text default null)
@@ -232,12 +241,40 @@ begin
 end
 $$;
 
--- Step 4: remove the functions this migration added, then the expiry column.
+-- Step 4: restore the 0660 invoice-details body (it picks the owner without a state filter).
+create or replace function public.dpdp_timer_invoice_details(p_payment_id text)
+returns jsonb
+language sql stable security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'paymentId', p.id,
+    'orgId', p.org_id,
+    'orgName', o.name,
+    'plan', p.plan,
+    'interval', p."interval",
+    'amountPaise', p.amount_paise,
+    'periodStart', p.period_start,
+    'confirmedAt', p.confirmed_at,
+    'confirmedNote', p.confirmed_note,
+    'ownerMembershipId', m.id,
+    'ownerIdentityId', m.identity_id,
+    'ownerEmail', ie.email
+  )
+  from dpdp.payment p
+  join dpdp.organisation o on o.id = p.org_id
+  left join dpdp.membership m on m.org_id = p.org_id and m.level = 'owner'
+  left join dpdp.identity_email ie on ie.identity_id = m.identity_id and ie.is_primary
+  where p.id = p_payment_id
+$$;
+
+-- Step 5: remove the functions this migration added, then the expiry column.
 drop function if exists public.dpdp_list_pending_members(text);
 drop function if exists public.dpdp_approve_member(text, text);
 drop function if exists public.dpdp_decline_member(text, text);
 drop function if exists public.dpdp_revoke_org_invite(text);
 drop function if exists public.dpdp_my_pending_owner_invites();
 drop function if exists public.dpdp_accept_owner_invite(text);
+drop function if exists public.dpdp_withdraw_owner_invite(text, text);
 
 alter table dpdp.org_invite drop column if exists expires_at;

@@ -50,6 +50,9 @@ echo "== 0764 up"
 apply_file "$up"
 
 if [ "$mode" = "full" ]; then
+  # Codes for the rollback to act on: one expired, one live (see the fixture file).
+  echo "== rollback fixture (expired and live codes)"
+  psql_run -f "$here/0764_rollback_fixture.sql"
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"
