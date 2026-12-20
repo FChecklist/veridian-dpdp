@@ -573,7 +573,7 @@ set role authenticated;
 select public.dpdp_invite_owner('org_a', 'expired.owner@x.test') ->> 'ok' as exp_again \gset
 reset role;
 select zz_test.assert_true(:'exp_first' = 'true' and :'exp_again' = 'true' and
-  (select created_at > (clock_timestamp() at time zone 'UTC') - interval '1 day' from dpdp.membership m
+  (select m.created_at > (clock_timestamp() at time zone 'UTC') - interval '1 day' from dpdp.membership m
    join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'expired.owner@x.test' and m.org_id = 'org_a'),
   'an expired owner invitation can be sent again, with a new 14-day window');
 
