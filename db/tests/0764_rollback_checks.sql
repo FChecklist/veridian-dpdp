@@ -14,7 +14,8 @@ begin
     'public.dpdp_revoke_org_invite(text)',
     'public.dpdp_my_pending_owner_invites()',
     'public.dpdp_accept_owner_invite(text)',
-    'public.dpdp_withdraw_owner_invite(text, text)'
+    'public.dpdp_withdraw_owner_invite(text, text)',
+    'public.dpdp_invite_owner(text, text)'
   ] loop
     if to_regprocedure(v_sig) is not null then
       raise exception 'ASSERT FAILED: rollback left % in place', v_sig;
@@ -23,6 +24,10 @@ begin
   if exists (select 1 from information_schema.columns
              where table_schema = 'dpdp' and table_name = 'org_invite' and column_name = 'expires_at') then
     raise exception 'ASSERT FAILED: rollback left dpdp.org_invite.expires_at in place';
+  end if;
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'dpdp' and table_name = 'org_invite' and column_name = 'revoked_at') then
+    raise exception 'ASSERT FAILED: rollback left dpdp.org_invite.revoked_at in place';
   end if;
 end
 $$;

@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Builds a throwaway Postgres database the way the live project was built:
-# the reference DPDP migrations in filename order, then 0764. Then it runs
-# the 0764 assertions.
+# Builds a throwaway Postgres database from the reference DPDP migrations in
+# filename order, then applies 0764, then runs the 0764 assertions.
+#
+# This is a PARTIAL reconstruction, not the live build. The live sequence is the
+# global drizzle/ set in FChecklist/compliance-tracker. That folder has numbers
+# this copy lacks (for example 0757-0760 are not in compliance-tracker, and
+# 0761-0763 are in compliance-tracker but not here), and some live tables came
+# from db:push, which writes no migration file (see 0721). So a pass here does
+# not prove that 0764 applies to the live project; the owner's pre-check in
+# docs/invite-approval-deploy-order.md is the live check.
 #
 #   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh         (lean run)
 #   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh full    (adds rollback and re-apply checks)
@@ -35,7 +42,7 @@ replay_reference() {
 echo "== bootstrap (test stand-in for Supabase)"
 psql_run -f "$here/bootstrap.sql"
 
-echo "== reference chain, in filename order"
+echo "== reference chain (partial copy), in filename order"
 count=0
 while IFS= read -r f; do
   replay_reference "$f"
@@ -53,6 +60,25 @@ if [ "$mode" = "full" ]; then
   # Codes for the rollback to act on: one expired, one live (see the fixture file).
   echo "== rollback fixture (expired and live codes)"
   psql_run -f "$here/0764_rollback_fixture.sql"
+
+  # The guard must stop the rollback while pending rows exist, with SQLSTATE P0001.
+  # VERBOSITY verbose makes psql print the SQLSTATE in front of the message.
+  echo "== rollback guard (pending rows must stop the rollback with P0001)"
+  psql_run -f "$here/0764_rollback_guard_fixture.sql"
+  guard_err="$(mktemp)"
+  if { echo '\set VERBOSITY verbose'; cat "$down"; } \
+      | psql "$db_url" -v ON_ERROR_STOP=1 -q >/dev/null 2>"$guard_err"; then
+    echo "FAIL: the rollback ran while pending rows existed"
+    exit 1
+  fi
+  if ! grep -q 'ERROR:  P0001: Rollback stopped' "$guard_err"; then
+    cat "$guard_err"
+    echo "FAIL: the rollback did not stop with SQLSTATE P0001"
+    exit 1
+  fi
+  echo "guard stopped the rollback with P0001, as expected"
+  psql_run -f "$here/0764_rollback_guard_clear.sql"
+
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"

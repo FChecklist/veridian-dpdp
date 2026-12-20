@@ -276,5 +276,8 @@ drop function if exists public.dpdp_revoke_org_invite(text);
 drop function if exists public.dpdp_my_pending_owner_invites();
 drop function if exists public.dpdp_accept_owner_invite(text);
 drop function if exists public.dpdp_withdraw_owner_invite(text, text);
+drop function if exists public.dpdp_invite_owner(text, text);
 
+-- Step 6: the revoke time column added by section 1 of 0764 (no restored body reads it).
+alter table dpdp.org_invite drop column if exists revoked_at;
 alter table dpdp.org_invite drop column if exists expires_at;

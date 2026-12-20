@@ -339,8 +339,10 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
       try {
         // WO-DPDP-016 Step 2: issue any missing referral/invite codes for
         // this org's active members BEFORE building its digest, so the
-        // ?ref=/?join= links in the email are never a dead end for a
-        // recipient who has never pressed the in-app Share/Invite button.
+        // ?ref= link in the email is not a dead end for a recipient who has
+        // never pressed the in-app Share button. An invite code an owner
+        // REVOKED is not re-issued here (0764 section 9); an owner's digest then
+        // has no invite line, and staff digests never have one (render.ts).
         // Best-effort: a failure here must not stop the org's actual
         // digest -- the email still sends, just without a personal link
         // this once (dpdp_timer_ensure_link_codes tries again next Monday).

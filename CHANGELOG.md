@@ -6,15 +6,18 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
 
-`not released`: not merged, not deployed, not applied to any database. Security fix from review DPDP-REV-1 (items G1 and G3). Deploy only after migration 0764 is applied by the owner, or the owner accepts the gap in `docs/invite-approval-deploy-order.md`.
+`not released`: not merged, not deployed, not applied to any database. Security fix from review DPDP-REV-1 (items G1 and G3; the review file is not in this repository). Deploy only after migration 0764 is applied by the owner (`docs/invite-approval-deploy-order.md`, step 4 comes before step 6).
 
 - An invite code now makes a pending join request. The person gets no access until an owner approves it.
 - New invite codes expire 7 days after they are issued. Codes that exist when 0764 is applied expire 7 days after that; a code already e-mailed stops working then.
-- Only an owner can see or issue the invite code, and an owner can revoke it. A revoked owner cannot re-join with a code.
+- Only an owner can see, issue or re-issue the invite code, and an owner can revoke it (`dpdp-monday-email/render.ts`: the Monday digest carries the code only to active owners; staff e-mails have no invite line). The Monday timer does not re-issue a code an owner revoked.
+- A revoked owner cannot re-join with a code. An owner can invite them again with `dpdp_invite_owner`.
 - An owner e-mail typed when a firm creates a client organisation is a pending owner. The invitation expires after 14 days. The invitee accepts it after signing in; the owner who sent it can withdraw it.
-- At most 50 requests or invitations can wait in one organisation.
-- Invoice and receipt e-mails are addressed to the oldest active owner of the organisation (a pending owner is not chosen).
-- Version records updated: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md.
+- An owner can invite a pending owner into an existing organisation (`dpdp_invite_owner`, 14 days). It sends no e-mail, and no app screen calls it yet.
+- At most 50 requests or live owner invitations can wait in one organisation. Owner invitations older than 14 days do not count.
+- Invoice and receipt e-mails are addressed to the oldest ACTIVE owner of the organisation, one row per payment. A pending owner is never chosen. If an organisation has no active owner, no receipt or invoice e-mail is sent (`dpdp-pay/index.ts:325`, `dpdp-invoice-email/index.ts:140`). Those two functions are not changed.
+- Trust assumption: owner invitations are accepted by the e-mail in the signed-in token. Owners must confirm the Supabase sign-up settings before 0764 is applied (deploy doc, "Trust assumption").
+- Version records: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md (all 0.3.0).
 
 ## 0.2.10 - 17 Dec 2026 (PATCH)
 

@@ -30,15 +30,46 @@ begin
 end
 $$;
 
--- Passes only when `p_sql` fails with SQLSTATE `p_state`.
+-- Passes only when `p_sql` fails with SQLSTATE `p_state`. The statement runs inside
+-- its own block, and the "succeeded" failure is raised OUTSIDE that block. (The
+-- earlier version raised it inside the block, so its own P0001 was caught by
+-- the handler and a statement that succeeded passed when p_state was P0001.)
 create or replace function zz_test.expect_sqlstate(p_sql text, p_state text) returns void
 language plpgsql as $$
+declare
+  v_failed boolean := false;
+  v_state text;
+  v_msg text;
 begin
-  execute p_sql;
-  raise exception 'ASSERT FAILED: expected SQLSTATE % but the statement succeeded: %', p_state, p_sql;
-exception when others then
-  if sqlstate is distinct from p_state then
-    raise exception 'ASSERT FAILED: expected SQLSTATE % but got % (%) for: %', p_state, sqlstate, sqlerrm, p_sql;
+  begin
+    execute p_sql;
+  exception when others then
+    v_failed := true;
+    v_state := sqlstate;
+    v_msg := sqlerrm;
+  end;
+  if not v_failed then
+    raise exception 'ASSERT FAILED: expected SQLSTATE % but the statement succeeded: %', p_state, p_sql;
+  end if;
+  if v_state is distinct from p_state then
+    raise exception 'ASSERT FAILED: expected SQLSTATE % but got % (%) for: %', p_state, v_state, v_msg, p_sql;
+  end if;
+end
+$$;
+
+-- Self-check of the helper above: it must FAIL when the statement succeeds, even
+-- when the expected state is P0001. (Counted separately from the assert calls.)
+do $$
+declare
+  v_caught boolean := false;
+begin
+  begin
+    perform zz_test.expect_sqlstate('select 1', 'P0001');
+  exception when others then
+    v_caught := true;
+  end;
+  if not v_caught then
+    raise exception 'ASSERT FAILED: expect_sqlstate accepted a statement that succeeded (P0001)';
   end if;
 end
 $$;
@@ -243,6 +274,7 @@ from (values
   ('public.dpdp_my_pending_owner_invites()'),
   ('public.dpdp_accept_owner_invite(text)'),
   ('public.dpdp_withdraw_owner_invite(text, text)'),
+  ('public.dpdp_invite_owner(text, text)'),
   ('public.dpdp__create_client_org_core(text, text, text)'),
   ('public.dpdp_create_client_org(text, text, text, text)'),
   ('public.dpdp_timer_ensure_link_codes(text)')
@@ -267,6 +299,30 @@ select zz_test.assert_true(
   (select expires_at > (clock_timestamp() at time zone 'UTC') + interval '6 days' and code <> 'OLDCODE9'
    from dpdp.org_invite where org_id = 'org_a'),
   'timer replaces an expired code with one that lasts 7 days');
+
+-- ---------------------------------------------------------------------
+-- 9b. An owner REVOKES the live code. The Monday-timer helper does not issue
+--     a replacement (the revoke stays a revoke). The owner issues a new one.
+-- ---------------------------------------------------------------------
+select code as code_before_revoke from dpdp.org_invite where org_id = 'org_a' \gset
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_revoke_org_invite('org_a') ->> 'revoked' as revoked_9b \gset
+reset role;
+select zz_test.assert_true(:'revoked_9b' = 'true', 'owner revoke of the live code returns revoked = true');
+select public.dpdp_timer_ensure_link_codes('org_a');
+select zz_test.assert_true(
+  (select code = :'code_before_revoke' and revoked_at is not null and expires_at <= (clock_timestamp() at time zone 'UTC')
+   from dpdp.org_invite where org_id = 'org_a'),
+  'the timer does not replace a code an owner revoked');
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_my_org_invite_link('org_a') ->> 'code' as code_9b \gset
+reset role;
+select zz_test.assert_true(
+  (select revoked_at is null and expires_at > (clock_timestamp() at time zone 'UTC') and code = :'code_9b'
+   from dpdp.org_invite where org_id = 'org_a'),
+  'an owner issuing a new code clears the revoke and the code lasts 7 days');
 
 -- ---------------------------------------------------------------------
 -- 10. Second and third firms, set up directly as superuser (dates are UTC,
@@ -354,14 +410,33 @@ select zz_test.assert_true(jsonb_array_length(public.dpdp_my_pending_owner_invit
 select zz_test.expect_sqlstate($q$select public.dpdp_accept_owner_invite('org_b')$q$, '42501');
 reset role;
 
--- 10f. Invoice e-mails go to the ACTIVE owner, never to the pending one (the
---      pending owner was created first, so a stateless pick would take it).
+-- 10f. Invoice e-mails go to the ACTIVE owner, never to a pending one. In org_d
+--      the PENDING owner is the OLDEST owner row (20 days), and the active owner
+--      is newer (2 days). A stateless pick takes the pending row, and a filter
+--      that only drops revoked rows also takes it, so both fail here.
+insert into dpdp.organisation (id, name, slug, product) values ('org_d', 'Org D', 'org-d', 'firm');
+insert into dpdp.identity (id, primary_email) values
+  ('id_d_active', 'actived@firm.test'),
+  ('id_d_pending', 'pendd@x.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values
+  ('ie_d_active', 'id_d_active', 'actived@firm.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state, created_at) values
+  ('m_d_pending', 'id_d_pending', 'org_d', 'owner', 'invited', 'pending', (clock_timestamp() at time zone 'UTC') - interval '20 days'),
+  ('m_d_active', 'id_d_active', 'org_d', 'owner', 'created', 'active', (clock_timestamp() at time zone 'UTC') - interval '2 days');
+insert into dpdp.payment (id, org_id, plan, "interval", amount_paise, period_start, confirmed_note)
+values ('pay_d', 'org_d', 'firm', 'month', 100000, current_date, 'test');
+select (public.dpdp_timer_invoice_details('pay_d') ->> 'ownerMembershipId') as invoice_owner_d,
+       (public.dpdp_timer_invoice_details('pay_d') ->> 'ownerEmail') as invoice_email_d \gset
+select zz_test.assert_true(:'invoice_owner_d' = 'm_d_active' and :'invoice_email_d' = 'actived@firm.test',
+  'invoice details name the active owner (the oldest owner row is pending)');
+
+-- The same check in org_b, where a revoked owner is the oldest row.
 insert into dpdp.payment (id, org_id, plan, "interval", amount_paise, period_start, confirmed_note)
 values ('pay_b', 'org_b', 'firm', 'month', 100000, current_date, 'test');
 select (public.dpdp_timer_invoice_details('pay_b') ->> 'ownerMembershipId') as invoice_owner,
        (public.dpdp_timer_invoice_details('pay_b') ->> 'ownerEmail') as invoice_email \gset
 select zz_test.assert_true(:'invoice_owner' = 'm_ownerb' and :'invoice_email' = 'ownerb@firm.test',
-  'invoice details name the active owner, not a pending one');
+  'invoice details in org_b name the active owner, not the revoked or pending ones');
 
 -- 10g. The owner withdraws the pending invitations (one of them expired). The
 --      withdrawn invitee cannot accept, and the row is kept as revoked.
@@ -385,6 +460,122 @@ select zz_test.as_user('capfull@x.test');
 set role authenticated;
 select zz_test.expect_sqlstate($q$select public.dpdp_join_org_via_invite('CAPCODE1')$q$, '53400');
 reset role;
+
+-- 10i. Self-approval: a pending staff member cannot approve their own request,
+--      and a pending owner cannot approve anything in the organisation it was invited to.
+select zz_test.as_user('pend@x.test');
+set role authenticated;
+select zz_test.expect_sqlstate(format('select public.dpdp_approve_member(%L, %L)', 'org_a', :'pend_mid'), '42501');
+reset role;
+select zz_test.as_user('pendowner@x.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_approve_member('org_b', 'm_pend_owner')$q$, '42501');
+reset role;
+
+-- 10j. A declined person asks again with a live code. The revoked STAFF row
+--      (legacy@x.test, declined in section 6) becomes pending again.
+select org_a_code as live_code_10j from (select oi.code as org_a_code from dpdp.org_invite oi where oi.org_id = 'org_a') x \gset
+select zz_test.as_user('legacy@x.test');
+set role authenticated;
+select public.dpdp_join_org_via_invite(:'live_code_10j') ->> 'pending' as legacy_again \gset
+reset role;
+select zz_test.assert_true(:'legacy_again' = 'true' and
+  (select state = 'pending' from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+   where i.primary_email = 'legacy@x.test' and m.org_id = 'org_a'),
+  'a declined person who asks again is pending again');
+
+-- 10k. Case and spaces: the code and the e-mail are matched ignoring case and
+--      surrounding spaces, on join.
+select zz_test.as_user('  Case.Joiner@X.test ');
+set role authenticated;
+select public.dpdp_join_org_via_invite('  ' || lower(:'live_code_10j') || ' ') ->> 'pending' as case_pending \gset
+reset role;
+select zz_test.assert_true(:'case_pending' = 'true' and
+  (select state = 'pending' from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+   where i.primary_email = 'case.joiner@x.test' and m.org_id = 'org_a'),
+  'a lower-case code with spaces, and a mixed-case e-mail, make a pending request');
+
+-- 10l. The cap ignores expired owner invitations (org_e: 50 of them, 20 days old),
+--      and counts live ones (org_f: 50 live owner invitations, so the join is refused).
+insert into dpdp.organisation (id, name, slug, product) values ('org_e', 'Org E', 'org-e', 'firm'), ('org_f', 'Org F', 'org-f', 'firm');
+insert into dpdp.identity (id, primary_email)
+  select 'id_eexp' || g, 'eexp' || g || '@x.test' from generate_series(1, 50) g;
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state, created_at)
+  select 'm_eexp' || g, 'id_eexp' || g, 'org_e', 'owner', 'invited', 'pending', (clock_timestamp() at time zone 'UTC') - interval '20 days'
+  from generate_series(1, 50) g;
+insert into dpdp.org_invite (org_id, code, expires_at) values ('org_e', 'EXPCAP01', (clock_timestamp() at time zone 'UTC') + interval '7 days');
+insert into dpdp.identity (id, primary_email)
+  select 'id_flive' || g, 'flive' || g || '@x.test' from generate_series(1, 50) g;
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state, created_at)
+  select 'm_flive' || g, 'id_flive' || g, 'org_f', 'owner', 'invited', 'pending', (clock_timestamp() at time zone 'UTC') - interval '1 day'
+  from generate_series(1, 50) g;
+insert into dpdp.org_invite (org_id, code, expires_at) values ('org_f', 'LIVECAP1', (clock_timestamp() at time zone 'UTC') + interval '7 days');
+select zz_test.as_user('joins-e@x.test');
+set role authenticated;
+select public.dpdp_join_org_via_invite('EXPCAP01') ->> 'pending' as cap_e_ok \gset
+reset role;
+select zz_test.assert_true(:'cap_e_ok' = 'true', 'expired owner invitations do not count toward the 50 cap');
+select zz_test.as_user('joins-f@x.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_join_org_via_invite('LIVECAP1')$q$, '53400');
+reset role;
+
+-- 11. dpdp_invite_owner: an owner invites a pending owner into an EXISTING organisation.
+-- 11a. Staff cannot invite an owner.
+select zz_test.as_user('staff@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_a', 'newowner@x.test')$q$, '42501');
+reset role;
+-- 11b. An owner of ANOTHER organisation cannot invite into org_a.
+select zz_test.as_user('ownerb@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_a', 'newowner@x.test')$q$, '42501');
+reset role;
+-- 11c. The owner invites (the address is typed in mixed case). An active member is
+--      refused, and a second live invitation to the same e-mail is refused.
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_invite_owner('org_a', 'NewOwner@x.test') ->> 'ok' as inv_ok \gset
+select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_a', 'newowner@x.test')$q$, '22023');
+select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_a', 'staff@firm.test')$q$, '22023');
+reset role;
+select zz_test.assert_true(:'inv_ok' = 'true' and
+  (select state = 'pending' and level = 'owner' and can_sign = false from dpdp.membership m
+   join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'newowner@x.test' and m.org_id = 'org_a'),
+  'an owner invitation creates a pending owner with no can_sign');
+-- 11d. The invitee (signed in with a different letter case) sees it and accepts.
+select zz_test.as_user('NEWOWNER@x.test');
+set role authenticated;
+select zz_test.assert_true(jsonb_array_length(public.dpdp_my_pending_owner_invites()) = 1,
+  'the invitee sees the owner invitation');
+select public.dpdp_accept_owner_invite('org_a') ->> 'ok' as inv_accepted \gset
+reset role;
+select zz_test.assert_true(:'inv_accepted' = 'true' and
+  (select state = 'active' and can_sign = true from dpdp.membership m
+   join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'newowner@x.test' and m.org_id = 'org_a'),
+  'the invitee accepts and becomes an active owner who can sign');
+-- 11e. An expired invitation is refused. The owner sends it again, and that works.
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_invite_owner('org_a', 'expired.owner@x.test') ->> 'ok' as exp_first \gset
+reset role;
+update dpdp.membership set created_at = (clock_timestamp() at time zone 'UTC') - interval '15 days'
+where id = (select m.id from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+            where i.primary_email = 'expired.owner@x.test' and m.org_id = 'org_a');
+select zz_test.as_user('expired.owner@x.test');
+set role authenticated;
+select zz_test.assert_true(jsonb_array_length(public.dpdp_my_pending_owner_invites()) = 0,
+  'an invitation older than 14 days is not shown');
+select zz_test.expect_sqlstate($q$select public.dpdp_accept_owner_invite('org_a')$q$, '42501');
+reset role;
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_invite_owner('org_a', 'expired.owner@x.test') ->> 'ok' as exp_again \gset
+reset role;
+select zz_test.assert_true(:'exp_first' = 'true' and :'exp_again' = 'true' and
+  (select created_at > (clock_timestamp() at time zone 'UTC') - interval '1 day' from dpdp.membership m
+   join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'expired.owner@x.test' and m.org_id = 'org_a'),
+  'an expired owner invitation can be sent again, with a new 14-day window');
 
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;
