@@ -43,12 +43,6 @@ exception when others then
 end
 $$;
 
--- Test-only: some assertions look up a membership id inside a call that runs as
--- authenticated (the owner's approve and decline calls). Let that lookup read the
--- two tables. Production grants are not changed by this file.
-grant usage on schema dpdp to authenticated;
-grant select on dpdp.membership, dpdp.identity to authenticated;
-
 -- ---------------------------------------------------------------------
 -- Fixtures (superuser).
 -- ---------------------------------------------------------------------
@@ -113,13 +107,14 @@ reset role;
 -- ---------------------------------------------------------------------
 -- 4. The owner sees the request and approves it. Then the person has access.
 -- ---------------------------------------------------------------------
+-- Row lookups run as superuser: dpdp.membership has row-level security.
+select (m.id) as joiner_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+  where i.primary_email = 'joiner@x.test' \gset
 select zz_test.as_user('owner@firm.test');
 set role authenticated;
 select zz_test.assert_true(
   (select jsonb_array_length(public.dpdp_list_pending_members('org_a')) = 1),
   'owner sees exactly one pending request');
-select (m.id) as joiner_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
-  where i.primary_email = 'joiner@x.test' \gset
 select public.dpdp_approve_member('org_a', :'joiner_mid') ->> 'ok' as approved \gset
 reset role;
 select zz_test.assert_true(:'approved' = 'true', 'owner approval returns ok');
@@ -135,9 +130,7 @@ reset role;
 
 select zz_test.as_user('owner@firm.test');
 set role authenticated;
-select zz_test.expect_sqlstate(
-  $q$select public.dpdp_approve_member('org_a', (select m.id from dpdp.membership m join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'joiner@x.test'))$q$,
-  '22023');
+select zz_test.expect_sqlstate(format('select public.dpdp_approve_member(%L, %L)', 'org_a', :'joiner_mid'), '22023');
 reset role;
 
 -- ---------------------------------------------------------------------
@@ -184,10 +177,11 @@ select zz_test.assert_true(
   'legacy code joiner is pending, not active');
 
 -- The owner declines this request. The row becomes revoked.
+select m.id as legacy_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+  where i.primary_email = 'legacy@x.test' \gset
 select zz_test.as_user('owner@firm.test');
 set role authenticated;
-select public.dpdp_decline_member('org_a', (select m.id from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
-  where i.primary_email = 'legacy@x.test')) ->> 'ok' as declined \gset
+select public.dpdp_decline_member('org_a', :'legacy_mid') ->> 'ok' as declined \gset
 reset role;
 select zz_test.assert_true(:'declined' = 'true', 'owner decline returns ok');
 select zz_test.assert_true(
