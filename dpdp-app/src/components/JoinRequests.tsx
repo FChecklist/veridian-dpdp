@@ -5,7 +5,8 @@
 // component shows nothing (the rest of the page is unchanged).
 import { useCallback, useEffect, useState } from "react"
 import type { DpdpClient } from "@/lib/client"
-import { approveMember, declineMember, listPendingMembers, type PendingMember } from "@/lib/api"
+import { approveMember, declineMember, listPendingMembers } from "@/lib/api"
+import type { PendingMember } from "@/lib/rpc-types"
 
 export function JoinRequests({ client, orgId, refetch }: { client: DpdpClient; orgId: string; refetch: () => Promise<void> }) {
   const [rows, setRows] = useState<PendingMember[]>([])
