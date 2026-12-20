@@ -75,3 +75,8 @@ create table if not exists vault.decrypted_secrets (
   secret text,
   decrypted_secret text
 );
+
+-- The payout migration refuses to run without a 32+ character vault secret.
+-- This value is a fixed TEST placeholder for the empty CI database, not a key.
+insert into vault.decrypted_secrets (name, description, secret, decrypted_secret)
+values ('dpdp_payout_key', 'CI test placeholder', 'ci-placeholder', 'ci-test-placeholder-not-a-real-key-000000');
