@@ -211,7 +211,7 @@ reset role;
 
 select zz_test.as_user('client-owner@x.test');
 set role authenticated;
-zz_test.expect_sqlstate(format('select public.dpdp_my_org_invite_link(%L)', :'client_org'), '42501');
+select zz_test.expect_sqlstate(format('select public.dpdp_my_org_invite_link(%L)', :'client_org'), '42501');
 select zz_test.assert_true(
   (select jsonb_array_length(public.dpdp_my_pending_owner_invites()) = 1),
   'the invited client owner sees the pending invitation');
