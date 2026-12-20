@@ -43,6 +43,12 @@ exception when others then
 end
 $$;
 
+-- Test-only: some assertions look up a membership id inside a call that runs as
+-- authenticated (the owner's approve and decline calls). Let that lookup read the
+-- two tables. Production grants are not changed by this file.
+grant usage on schema dpdp to authenticated;
+grant select on dpdp.membership, dpdp.identity to authenticated;
+
 -- ---------------------------------------------------------------------
 -- Fixtures (superuser).
 -- ---------------------------------------------------------------------
