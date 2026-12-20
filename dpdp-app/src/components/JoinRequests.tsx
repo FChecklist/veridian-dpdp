@@ -3,26 +3,27 @@
 // owner presses Approve here. The list is shown only to owners and only when
 // someone is waiting. On a database without 0764 the list call fails, and the
 // component shows nothing (the rest of the page is unchanged).
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { approveMember, declineMember, listPendingMembers } from "@/lib/api"
 import type { PendingMember } from "@/lib/rpc-types"
 
 export function JoinRequests({ client, orgId, refetch }: { client: DpdpClient; orgId: string; refetch: () => Promise<void> }) {
   const [rows, setRows] = useState<PendingMember[]>([])
+  const [tick, setTick] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = useCallback(async () => {
-    // A failed read (older database, or not an owner) means "nothing to show here".
-    try {
-      setRows(await listPendingMembers(client, orgId))
-    } catch {
-      setRows([])
-    }
-  }, [client, orgId])
-
-  useEffect(() => { void reload() }, [reload])
+  // Re-read the list each time `tick` changes (after a decision). A failed read
+  // (older database, or not an owner) leaves the list empty.
+  useEffect(() => {
+    let cancelled = false
+    listPendingMembers(client, orgId).then(
+      (r) => { if (!cancelled) setRows(r) },
+      () => { if (!cancelled) setRows([]) },
+    )
+    return () => { cancelled = true }
+  }, [client, orgId, tick])
 
   // Approve or turn down one request, then re-read the list and the page.
   async function decide(membershipId: string, approve: boolean) {
@@ -31,7 +32,7 @@ export function JoinRequests({ client, orgId, refetch }: { client: DpdpClient; o
     try {
       if (approve) await approveMember(client, orgId, membershipId)
       else await declineMember(client, orgId, membershipId)
-      await reload()
+      setTick((n) => n + 1)
       await refetch()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
