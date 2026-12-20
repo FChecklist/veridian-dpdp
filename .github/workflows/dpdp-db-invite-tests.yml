@@ -63,4 +63,4 @@ jobs:
         run: psql --version
 
       - name: Build the database and run the 0764 assertions
-        run: db/tests/run-chain.sh "$RUN_FULL"
+        run: bash db/tests/run-chain.sh "$RUN_FULL"
