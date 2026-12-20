@@ -34,3 +34,32 @@ create or replace function cron.unschedule(bigint) returns boolean
 language sql as $$ select true $$;
 
 grant usage on schema public to anon, authenticated, service_role, app_runtime;
+
+-- Supabase Storage stand-in: the payment-proof bucket and its policies
+-- (0658, 0722) only need these tables and the foldername helper.
+create schema if not exists storage;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text,
+  public boolean default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text,
+  name text,
+  owner uuid,
+  metadata jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter table storage.objects enable row level security;
+
+create or replace function storage.foldername(name text) returns text[]
+language sql immutable as $$
+  select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
+$$;
