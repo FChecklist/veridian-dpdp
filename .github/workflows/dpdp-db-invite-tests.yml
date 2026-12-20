@@ -1,0 +1,66 @@
+# P07 DPDP database tests for migration 0764 (invite codes and owner approval).
+# Builds an empty Postgres 16 database, applies the reference DPDP migrations
+# in filename order, then 0764, then runs the assertions in
+# db/tests/0764_invite_pending_approval.test.sql.
+#
+# Lean run (automatic, only when db/ or this file changes): one Postgres
+# service container.
+# Full run (by hand, Actions > this workflow > Run workflow, full = true):
+# adds the rollback round trip and a second apply of 0764 (idempotency).
+#
+# Nothing here touches a live database. The service container is throwaway,
+# the password below is a fixed test value for that container, and the job
+# uses no repository secrets.
+name: dpdp-db-invite-tests
+
+on:
+  pull_request:
+    paths:
+      - "db/**"
+      - ".github/workflows/dpdp-db-invite-tests.yml"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Also run the rollback round trip and the second apply of 0764"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dpdp-db-invite-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  invite-approval-db:
+    name: 0764 assertions on a fresh Postgres 16 built from the migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres-test-only
+          POSTGRES_DB: dpdp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DPDP_TEST_DATABASE_URL: postgres://postgres:postgres-test-only@localhost:5432/dpdp_test
+      RUN_FULL: ${{ inputs.full == true && 'full' || 'lean' }}
+    steps:
+      - name: Check out the repository (read only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Show the psql version on the runner
+        run: psql --version
+
+      - name: Build the database and run the 0764 assertions
+        run: db/tests/run-chain.sh "$RUN_FULL"

@@ -177,10 +177,16 @@ export type ReferralSummaryPayload = {
 }
 
 /** dpdp_my_org_invite_link (drizzle/0657): this org's evergreen join code -- one per organisation, made on first ask, any member. */
-export type OrgInviteLinkPayload = { code: string }
+export type OrgInviteLinkPayload = { code: string; expiresAt?: string | null }
 
 /** dpdp_join_org_via_invite (drizzle/0657): redeems a `?join=` code, adding the caller to that code's organisation as staff. alreadyMember is true when they belonged to it already (idempotent, not an error). */
-export type JoinOrgResult = { ok: true; orgId: string; membershipId: string; alreadyMember: boolean }
+export type JoinOrgResult = { ok: true; orgId: string; membershipId: string; alreadyMember: boolean; pending?: boolean }
+
+/** dpdp_list_pending_members (drizzle/0764): one join request waiting for an owner's decision. */
+export type PendingMember = { membershipId: string; email: string; requestedAt: string }
+
+/** dpdp_my_pending_owner_invites (drizzle/0764): an owner invitation the signed-in person has not accepted yet. */
+export type PendingOwnerInvite = { orgId: string; orgName: string; membershipId: string }
 
 // ---------------------------------------------------------------------
 // Account opening, plans and the billing state machine (drizzle/0734).

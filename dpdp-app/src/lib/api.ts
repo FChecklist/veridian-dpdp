@@ -6,7 +6,7 @@ import type {
   AiActionUndoPayload, AiDraftConfirmPayload, AiDraftPreviewPayload, AiLinkListItem, AiLinkPayload, AiLinkWarning, AiWorkLinkCreated,
   AreaAssignmentWire, AreaPayload, BillingStatusPayload, CaClientWire, ConfirmSetupPayload,
   CreateClientPayload, CreateMyOrgPayload, EmailActionPreview, EmailActionResult, FirstVisitPayload, GroupAnswerPayload, HistoryEntryWire, MyPagePayload,
-  ConsentAnswersResult, ConsentWithdrawResult, JoinOrgResult, MyDataPayload, RightKind, RightResult, OrgInviteLinkPayload, OrgSetupPayload, ParentConsentPreview, ParentConsentResult, ReferralCodePayload, ReferralSummaryPayload, SharePressPayload, UnsubscribeResult,
+  ConsentAnswersResult, ConsentWithdrawResult, JoinOrgResult, PendingMember, PendingOwnerInvite, MyDataPayload, RightKind, RightResult, OrgInviteLinkPayload, OrgSetupPayload, ParentConsentPreview, ParentConsentResult, ReferralCodePayload, ReferralSummaryPayload, SharePressPayload, UnsubscribeResult,
   ApprovePaymentResult, PendingClaimWire, RejectPaymentResult,
   DataExportPayload, MyAccountPayload, OpenAccountPayload, DeclaredFirmWire, PlatformModePayload, SaveProfilePayload, PlanWirePayload, PayInterval, ProfessionalBody,
   AdminMarkPaidResult, AdminPartnerRow, AdminPartnerSettings, AdminPayoutRun, PartnerDashboardPayload, PartnerDetailsInput, PartnerStatementPayload, PartnerStatus,
@@ -573,6 +573,43 @@ export async function joinOrgViaInvite(client: DpdpClient, code: string): Promis
   const { data, error } = await client.rpc("dpdp_join_org_via_invite", { p_code: code })
   if (error) throw new RpcFailure(error)
   return data as JoinOrgResult
+}
+
+// P07 0764 (drizzle/0764): a join is a request until an owner approves it. Owners
+// see the waiting requests and decide them; a person invited as owner accepts that
+// invitation themselves. Against a database that has not applied 0764 these calls
+// fail because the function is not in the database yet; the callers below treat that as "none".
+
+/** Owner only: people who redeemed an invite code and wait for approval. */
+export async function listPendingMembers(client: DpdpClient, orgId: string): Promise<PendingMember[]> {
+  const { data, error } = await client.rpc("dpdp_list_pending_members", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return (data ?? []) as PendingMember[]
+}
+
+/** Owner only: approve a waiting join request. The person becomes an active member. */
+export async function approveMember(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_approve_member", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** Owner only: turn down a waiting join request. The row becomes revoked. */
+export async function declineMember(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_decline_member", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** The signed-in person's own owner invitations that they have not accepted yet. */
+export async function myPendingOwnerInvites(client: DpdpClient): Promise<PendingOwnerInvite[]> {
+  const { data, error } = await client.rpc("dpdp_my_pending_owner_invites")
+  if (error) throw new RpcFailure(error)
+  return (data ?? []) as PendingOwnerInvite[]
+}
+
+/** The invitee accepts an owner invitation. Only then do they get access, and they can sign. */
+export async function acceptOwnerInvite(client: DpdpClient, orgId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_accept_owner_invite", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
 }
 
 // ---------------------------------------------------------------------

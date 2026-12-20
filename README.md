@@ -18,6 +18,7 @@ Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge
 - `db/reference-migrations-from-compliance-tracker/` read-only copies of DPDP migrations (see its README).
 - `docs/` DPDP product notes and the extraction plan.
 - `docs/TESTING-HISTORY.md` testing history, 18 Oct to 17 Dec 2026.
+- `docs/invite-approval-deploy-order.md` deploy and rollback order for migration 0764 (invite codes and owner approval).
 
 ## Run and test locally
 ```

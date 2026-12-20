@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.2.10",
-  "released": "2026-12-17",
-  "change": "Release 0.2.10: console prefix kept private everywhere (no public page or robots entry names the console); English-default guard tests; public-facing privacy and email wording (PRs 49, 50, 51). No payment-flow change; payments stay off.",
+  "version": "0.3.0",
+  "released": "2026-12-20",
+  "change": "Release 0.3.0 (P07 security fix, pending owner approval): an invite code makes a pending join request, not a member; owners approve or turn down requests; invite codes expire after 7 days and can be revoked; an owner e-mail typed for a new client is a pending owner until that person accepts. Needs migration 0764 applied by the owner first (see docs/invite-approval-deploy-order.md).",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

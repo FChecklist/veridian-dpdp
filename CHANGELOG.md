@@ -4,6 +4,15 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
+
+`released` 2026-12-20. Security fix from review DPDP-REV-1 (items G1 and G3). Deploy only after migration 0764 is applied by the owner: see `docs/invite-approval-deploy-order.md`.
+
+- An invite code now makes a pending join request. The person gets no access until an owner approves it.
+- Invite codes expire after 7 days. An owner can revoke the current code.
+- An owner e-mail typed when a firm creates a client organisation is a pending owner. It gets access after that person signs in and accepts.
+- Version records updated: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md.
+
 ## 0.2.10 - 17 Dec 2026 (PATCH)
 
 - Version bump for the current head of main (59c3fa9). Details: dpdp-app/CHANGELOG.md, 0.2.10 entry. Wording and guard changes only; payments stay off.

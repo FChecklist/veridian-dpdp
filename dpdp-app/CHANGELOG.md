@@ -2,6 +2,18 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
+
+`released` 2026-12-20. Security fix for review DPDP-REV-1, items G1 (open invite code) and G3 (client owner active at creation). MINOR because a new screen was added (awaiting approval). Needs migration 0764 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: a redeemed invite code creates a pending request (`dpdp_join_org_via_invite`). Owners see the request in a "People waiting to join" section and approve or turn it down (`dpdp_list_pending_members`, `dpdp_approve_member`, `dpdp_decline_member`). A waiting person sees an "awaiting approval" screen (`src/components/AwaitingApproval.tsx`).
+- what: invite codes expire after 7 days (`dpdp.org_invite.expires_at`). `dpdp_revoke_org_invite` stops the current code at once.
+- what: the owner e-mail given to `dpdp_create_client_org` is a pending owner with `can_sign` false. `dpdp_accept_owner_invite` makes that person active and able to sign.
+- files: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (new, not applied), its rollback in `db/pending-migrations/down/`, the test in `db/tests/`, CI in `.github/workflows/dpdp-db-invite-tests.yml`.
+- how the app copes with an older database: the new calls fail because the functions are not in the database yet, and the page keeps its old behaviour (`src/components/JoinRequests.tsx` shows nothing; `src/App.tsx` falls back to the old "no membership" screen when no invitation is found).
+- not changed: anonymous token RPCs (review item G5), the public policy page (G2), the mock's client-owner behaviour (`src/lib/mock-client.ts`, dev only).
+- tests: `db/tests/0764_invite_pending_approval.test.sql` (DB), `src/lib/mock-client.test.ts` (invite cases now expect pending).
+
 ## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
 
 `released` 2026-12-17. Version bump only for the current head of main (59c3fa9): the changes below were already on main without a number. Wording and guard changes; no payment-flow change; payments stay off.
