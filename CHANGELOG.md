@@ -4,13 +4,23 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
+
+`not released`: not merged, not deployed, not applied to any database. Round 6 answers two independent audits (DPDP-A5 and DPDP-B5), both FAIL on head 080b17cd. Apply migrations 0764 and 0765 before this app goes live (`docs/invite-approval-deploy-order.md`).
+
+- Fixed: the AI link's job rows (`dpdp__ai_link_job_rows`, 0764 section 14) no longer show a PENDING assignee's e-mail. Before, that e-mail showed when hide-emails was off. With hide-emails off, an ACTIVE assignee's e-mail still shows; that is the owner's setting (hide-emails is on by default, `0720_dpdp_ai_link_hide_emails_default.sql:13`).
+- Fixed: app_runtime can no longer INSERT, UPDATE or DELETE `dpdp.membership` directly (migration 0765, `db/pending-migrations/0765_dpdp_membership_app_runtime_no_write.sql`; SELECT is kept). Every function that writes the table is SECURITY DEFINER, so the approval RPCs keep working. Test section 15 checks the refused writes and the approval as app_runtime.
+- Corrected: the attribution of the active-owner digest filter in the 0.3.0 entry below (the digest is built for active members in `dpdp.build_monday_digests`, `0657_dpdp_wo016_step2_invite_and_link_personalization.sql:402`; `dpdp-monday-email/render.ts:739` adds the invite line only to owner digests). The test counts in `dpdp-app/CHANGELOG.md`. The 0764 section 7 header (the exact list of changes against 0609). The 0764 up file now runs in one transaction. The deploy doc's rollback, check query and hand-deploy steps.
+- Not fixed, owner decisions or actions: (a) receipts when an organisation's only owner is pending (`supabase/functions/dpdp-pay/index.ts:325`; two options in the deploy doc, "Receipts and invoices"); (b) owner-invitation trust: the code does not check e-mail confirmation; the owner must confirm it in Supabase Auth before 0764 (deploy doc, "Trust assumption").
+- Version records: `dpdp-app/public/version.json`, `dpdp-app/package.json`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/src/lib/public-surface.mjs`, the page footers and `KNOWLEDGE-MAP.md` (all 0.3.1).
+
 ## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
 
 `not released`: not merged, not deployed, not applied to any database. Security fix from review DPDP-REV-1 (items G1 and G3; the review file is not in this repository). Deploy only after migration 0764 is applied by the owner (`docs/invite-approval-deploy-order.md`, step 4 comes before step 6).
 
 - An invite code now makes a pending join request. The person gets no access until an owner approves it.
 - New invite codes expire 7 days after they are issued. Codes that exist when 0764 is applied expire 7 days after that; a code already e-mailed stops working then.
-- Only an owner can see, issue or re-issue the invite code, and an owner can revoke it (`dpdp-monday-email/render.ts` renders the invite line only for active owners, and staff e-mails have no invite line; `dpdp-monday-email/index.ts:353-365` sends only the live code, so a revoked or expired code is not sent). The Monday timer does not re-issue a code an owner revoked.
+- Only an owner can see, issue or re-issue the invite code, and an owner can revoke it. The Monday digest is built for ACTIVE members only (`dpdp.build_monday_digests`, `db/reference-migrations-from-compliance-tracker/0657_dpdp_wo016_step2_invite_and_link_personalization.sql:402`). The renderer adds the invite line only to owner digests (`supabase/functions/dpdp-monday-email/render.ts:739`), so staff e-mails have no invite line. `supabase/functions/dpdp-monday-email/index.ts:353-365` sends only the live code, so a revoked or expired code is not sent. The Monday timer does not re-issue a code an owner revoked.
 - A revoked owner cannot re-join with a code. An owner can invite them again with `dpdp_invite_owner`.
 - An owner e-mail typed when a firm creates a client organisation is a pending owner. The invitation expires after 14 days. The invitee accepts it after signing in; the owner who sent it can withdraw it.
 - An owner can invite a pending owner into an existing organisation (`dpdp_invite_owner`, 14 days). It sends no e-mail, and no app screen calls it yet.

@@ -2,6 +2,17 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
+
+`not released`: not merged, not deployed. Round 6 of the DPDP-A5 and DPDP-B5 audits (both FAIL on head 080b17cd). Needs migrations 0764 and 0765 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: the AI link's job rows (`dpdp__ai_link_job_rows`, 0764 section 14) never show a PENDING assignee's e-mail. With hide-emails off, an ACTIVE assignee's e-mail still shows (the owner's setting, `0720_dpdp_ai_link_hide_emails_default.sql:13`).
+- what: app_runtime loses INSERT, UPDATE and DELETE on `dpdp.membership` (migration 0765; SELECT stays). No app or Edge Function code writes the table directly, and every writer is a SECURITY DEFINER function (the scan is described in the PR description).
+- where: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (one transaction; section 7 header corrected; section 14 added); its down file (step 4d restores the 0610 job-row body); `db/pending-migrations/0765_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/run-chain.sh` (applies 0765 in both modes and round-trips it in full mode); `db/tests/0765_rollback_checks.sql`; `docs/invite-approval-deploy-order.md`.
+- version: `public/version.json`, `package.json`, `functions/api/status/_health.ts`, `src/lib/public-surface.mjs`, the page footers and `src/lib/release-0-2-2.test.ts` (pinned to 0.3.1).
+- not changed (open): receipts when the only owner is pending (`dpdp-pay/index.ts:325`; owner decision); owner-invitation trust (owner action: Supabase Auth e-mail confirmation).
+- tests: `db/tests/0764_invite_pending_approval.test.sql` sections 15 and 16. The counts are in the 0.3.0 tests line below, at the 0.3.1 head.
+
 ## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
 
 `not released`: not merged, not deployed. Security fix for review DPDP-REV-1, items G1 (open invite code) and G3 (client owner active at creation); the review file is not in this repository. MINOR because a new screen was added (awaiting approval). Needs migration 0764 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
@@ -19,7 +30,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - files: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (new, not applied), its rollback in `db/pending-migrations/down/`, the test in `db/tests/`, CI in `.github/workflows/dpdp-db-invite-tests.yml`.
 - how the app copes with an older database: the new calls fail because the functions are not in the database yet, and the page keeps its old behaviour (`src/components/JoinRequests.tsx` shows nothing; `src/App.tsx` falls back to the old "no membership" screen when no invitation is found).
 - not changed: anonymous token RPCs (review item G5), the public policy page (G2), the mock's client-owner behaviour (`src/lib/mock-client.ts`, dev only).
-- tests: `db/tests/0764_invite_pending_approval.test.sql` (DB: 46 `assert_true` and 38 `expect_sqlstate` calls, plus one self-check of the helper; counted with `grep -o`, minus the helper definitions and the self-check); the rollback guard check runs in both modes of `db/tests/run-chain.sh`, and the rollback round trip in `full`; `src/lib/dpdp-monday-invite-footer.test.ts` (bun: the digest shows the join link to owners only); `src/lib/mock-client.test.ts` (the invite cases at lines 364-388 expect a pending request, not a member).
+- tests: `db/tests/0764_invite_pending_approval.test.sql` (DB, at the 0.3.1 head: 60 `assert_true` call sites and 43 `expect_sqlstate` call sites, one of which is the helper's self-check; `git grep -c` gives 61 and 45 lines, because each count also matches the helper definition, and the `expect_sqlstate` count also matches one message line); the rollback guard check runs in both modes of `db/tests/run-chain.sh`, and the rollback round trip in `full`; `src/lib/dpdp-monday-invite-footer.test.ts` (bun: the digest shows the join link to owners only); `src/lib/mock-client.test.ts` (the invite cases at lines 364-388 expect a pending request, not a member).
 
 ## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
 

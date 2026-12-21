@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "released": "not released",
-  "change": "0.3.0 (not released; P07 security fix, pending owner approval): an invite code makes a pending join request, not a member; owners approve or turn down requests; new invite codes expire 7 days after they are issued, and owners can revoke them; an owner e-mail typed for a new client is a pending owner for 14 days until that person accepts. Needs migration 0764 applied by the owner first (see docs/invite-approval-deploy-order.md).",
+  "change": "0.3.1 (not released; P07 security fix, audit round 6, pending owner approval): the 0.3.0 change, where an invite code makes a pending join request, not a member; owners approve or turn down requests; new invite codes expire 7 days after they are issued, and owners can revoke them; an owner e-mail typed for a new client is a pending owner for 14 days until that person accepts. Also: the AI link's job rows never show a pending assignee's e-mail, and app_runtime can no longer write dpdp.membership directly. Needs migrations 0764 and 0765 applied by the owner first (see docs/invite-approval-deploy-order.md).",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
