@@ -140,7 +140,9 @@ reset role;
 -- ---------------------------------------------------------------------
 -- 4. The owner sees the request and approves it. Then the person has access.
 -- ---------------------------------------------------------------------
--- Row lookups run as superuser: dpdp.membership has row-level security.
+-- Row lookups run as the superuser that built the schema, so they see every row.
+-- dpdp.membership has no row-level security (0415:585-596 and the comment at
+-- 0415:621-629 list it without RLS), so nothing hides rows from these lookups.
 select (m.id) as joiner_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
   where i.primary_email = 'joiner@x.test' \gset
 select zz_test.as_user('owner@firm.test');
@@ -576,6 +578,37 @@ select zz_test.assert_true(:'exp_first' = 'true' and :'exp_again' = 'true' and
   (select m.created_at > (clock_timestamp() at time zone 'UTC') - interval '1 day' from dpdp.membership m
    join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'expired.owner@x.test' and m.org_id = 'org_a'),
   'an expired owner invitation can be sent again, with a new 14-day window');
+
+-- ---------------------------------------------------------------------
+-- 12. The digest's invite code is the LIVE one only (0764 section 11), an
+--     owner of another organisation cannot revoke a code, and the cap also
+--     applies to an owner invitation (dpdp_invite_owner).
+-- ---------------------------------------------------------------------
+-- 12a. org_a has the live code issued in section 9b, so the digest helper returns it.
+select zz_test.assert_true(public.dpdp_timer_live_invite_code('org_a') = :'code_9b',
+  'the digest helper returns the live code of org_a');
+-- 12b. An owner of ANOTHER organisation cannot revoke org_a's code, and the code stays live.
+select zz_test.as_user('ownerb@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_revoke_org_invite('org_a')$q$, '42501');
+reset role;
+select zz_test.assert_true(public.dpdp_timer_live_invite_code('org_a') = :'code_9b',
+  'an owner of another organisation cannot revoke org_a code');
+-- 12c. The owner of org_a revokes the code. The digest helper then returns no code.
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_revoke_org_invite('org_a') ->> 'revoked' as revoked_12c \gset
+reset role;
+select zz_test.assert_true(:'revoked_12c' = 'true' and public.dpdp_timer_live_invite_code('org_a') is null,
+  'after an owner revokes the code, the digest helper returns no code');
+-- 12d. The 50-waiting cap also refuses a NEW owner invitation (org_c has 50 pending staff).
+insert into dpdp.identity (id, primary_email) values ('id_ownerc', 'ownerc@firm.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values ('ie_ownerc', 'id_ownerc', 'ownerc@firm.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_ownerc', 'id_ownerc', 'org_c', 'owner', 'created', 'active');
+select zz_test.as_user('ownerc@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_c', 'capowner@x.test')$q$, '53400');
+reset role;
 
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;

@@ -11,9 +11,19 @@
 --      (dpdp_withdraw_owner_invite). The guard counts both kinds.
 --  (b) Invite codes. The old code ignores expiry, so an expired or revoked code
 --      would work again. Those rows are deleted before the expiry column is
---      dropped (step 4). A live code (not yet expired) is kept, and after the
+--      dropped (step 6). A live code (not yet expired) is kept, and after the
 --      rollback it never expires.
 -- No membership row is activated or deleted here.
+--
+-- How to run it: with psql, not by pasting it into an SQL editor. The line
+-- "\set ON_ERROR_STOP on" below is a psql meta-command, and only psql runs it:
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/pending-migrations/down/0764_dpdp_invite_pending_approval.down.sql
+-- The file sets ON_ERROR_STOP itself and wraps every step in one transaction
+-- (begin ... commit at the top and bottom). So when the step 0 guard raises, psql
+-- stops and the earlier statements are rolled back too. Without this, a guard
+-- that raised would not stop the rest of the file (B3-M2).
+\set ON_ERROR_STOP on
+begin;
 
 do $$
 declare
@@ -277,7 +287,10 @@ drop function if exists public.dpdp_my_pending_owner_invites();
 drop function if exists public.dpdp_accept_owner_invite(text);
 drop function if exists public.dpdp_withdraw_owner_invite(text, text);
 drop function if exists public.dpdp_invite_owner(text, text);
+drop function if exists public.dpdp_timer_live_invite_code(text);
 
 -- Step 6: the revoke time column added by section 1 of 0764 (no restored body reads it).
 alter table dpdp.org_invite drop column if exists revoked_at;
 alter table dpdp.org_invite drop column if exists expires_at;
+
+commit;

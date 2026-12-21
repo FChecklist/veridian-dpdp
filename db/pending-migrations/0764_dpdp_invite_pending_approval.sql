@@ -12,7 +12,8 @@
 --     Codes that exist when this file is applied get an expiry 7 days after that
 --     moment (section 1). A code already sent by e-mail stops working then.
 --  3. Only an owner can issue, re-issue or revoke the code (dpdp_my_org_invite_link,
---     dpdp_revoke_org_invite). The weekly Monday digest carries the code, but the
+--     dpdp_revoke_org_invite). The weekly Monday digest carries the code only while it
+--     is LIVE (section 11: not revoked, not expired), and the
 --     renderer puts the invite line only in digests for ACTIVE OWNERS
 --     (supabase/functions/dpdp-monday-email/render.ts). Staff digests have no code.
 --     The Monday timer does not re-issue a code that an owner revoked (section 9).
@@ -635,8 +636,9 @@ grant execute on function public.dpdp_invite_owner(text, text) to authenticated,
 --    a code past its expiry is replaced with one that lasts 7 days; a code an
 --    owner REVOKED (revoked_at set) is NOT replaced here, so a revoke stays a
 --    revoke until an owner issues a new code. Random bytes from pgcrypto instead
---    of random(). The caller runs this before the digest (index.ts:350); if the
---    call fails, the digest is still built and sent (index.ts:349-353).
+--    of random(). The caller runs this before the digest (index.ts:349); if the
+--    call fails, the digest is still built and sent (index.ts:348-352). What an
+--    owner's digest carries is decided by section 11, not by this function.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp_timer_ensure_link_codes(p_org_id text)
 returns void
@@ -742,3 +744,26 @@ as $$
   left join dpdp.identity_email ie on ie.identity_id = m.identity_id and ie.is_primary
   where p.id = p_payment_id
 $$;
+
+-- ---------------------------------------------------------------------
+-- 11. The invite code the Monday digest may carry (service_role only).
+--     Returns the organisation's code only while it is live: not revoked
+--     (revoked_at is null) and not past its expiry. The digest SQL (0657,
+--     not changed here) still returns the STORED code, so the Edge Function
+--     replaces it with this value (supabase/functions/dpdp-monday-email/index.ts,
+--     the dpdp_timer_live_invite_code call). A null result means no invite line
+--     in any digest of that organisation. Added so that a revoke reaches the
+--     owner's e-mail as a revoke (review A3-1).
+-- ---------------------------------------------------------------------
+create or replace function public.dpdp_timer_live_invite_code(p_org_id text)
+returns text
+language sql stable security definer
+set search_path = ''
+as $$
+  select oi.code from dpdp.org_invite oi
+  where oi.org_id = p_org_id and oi.revoked_at is null
+    and (oi.expires_at is null or oi.expires_at > (clock_timestamp() at time zone 'UTC'))
+$$;
+
+revoke all on function public.dpdp_timer_live_invite_code(text) from public, anon, authenticated, app_runtime;
+grant execute on function public.dpdp_timer_live_invite_code(text) to service_role;

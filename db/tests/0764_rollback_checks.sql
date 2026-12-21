@@ -15,7 +15,8 @@ begin
     'public.dpdp_my_pending_owner_invites()',
     'public.dpdp_accept_owner_invite(text)',
     'public.dpdp_withdraw_owner_invite(text, text)',
-    'public.dpdp_invite_owner(text, text)'
+    'public.dpdp_invite_owner(text, text)',
+    'public.dpdp_timer_live_invite_code(text)'
   ] loop
     if to_regprocedure(v_sig) is not null then
       raise exception 'ASSERT FAILED: rollback left % in place', v_sig;

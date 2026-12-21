@@ -4,7 +4,8 @@
 # db/tests/0764_invite_pending_approval.test.sql.
 #
 # Lean run (automatic, only when db/ or this file changes): one Postgres
-# service container.
+# service container. It also runs the rollback GUARD check: the down file must
+# stop with SQLSTATE P0001 while pending rows exist (run-chain.sh, both modes).
 # Full run (by hand, Actions > this workflow > Run workflow, full = true):
 # adds the rollback round trip and a second apply of 0764 (idempotency).
 #

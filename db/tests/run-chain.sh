@@ -10,8 +10,8 @@
 # not prove that 0764 applies to the live project; the owner's pre-check in
 # docs/invite-approval-deploy-order.md is the live check.
 #
-#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh         (lean run)
-#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh full    (adds rollback and re-apply checks)
+#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh         (lean run: also runs the rollback GUARD check)
+#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh full    (adds the rollback round trip and re-apply checks)
 #
 # Only ever point this at an empty test database. It drops nothing itself,
 # but the rollback step in "full" mode removes the 0764 objects.
@@ -56,29 +56,32 @@ down="$root/db/pending-migrations/down/0764_dpdp_invite_pending_approval.down.sq
 echo "== 0764 up"
 apply_file "$up"
 
+# Rollback GUARD check, in BOTH modes (B3-M2). Before this, it ran only in full
+# mode, so a lean run never proved that the down file stops on pending rows.
+# The fixture makes codes for the rollback to act on (one expired, one live).
+echo "== rollback fixture (expired and live codes)"
+psql_run -f "$here/0764_rollback_fixture.sql"
+
+# The guard must stop the rollback while pending rows exist, with SQLSTATE P0001.
+# VERBOSITY verbose makes psql print the SQLSTATE in front of the message. The
+# down file sets ON_ERROR_STOP itself; -v ON_ERROR_STOP=1 is passed as well.
+echo "== rollback guard (pending rows must stop the rollback with P0001)"
+psql_run -f "$here/0764_rollback_guard_fixture.sql"
+guard_err="$(mktemp)"
+if { echo '\set VERBOSITY verbose'; cat "$down"; } \
+    | psql "$db_url" -v ON_ERROR_STOP=1 -q >/dev/null 2>"$guard_err"; then
+  echo "FAIL: the rollback ran while pending rows existed"
+  exit 1
+fi
+if ! grep -q 'ERROR:  P0001: Rollback stopped' "$guard_err"; then
+  cat "$guard_err"
+  echo "FAIL: the rollback did not stop with SQLSTATE P0001"
+  exit 1
+fi
+echo "guard stopped the rollback with P0001, as expected"
+psql_run -f "$here/0764_rollback_guard_clear.sql"
+
 if [ "$mode" = "full" ]; then
-  # Codes for the rollback to act on: one expired, one live (see the fixture file).
-  echo "== rollback fixture (expired and live codes)"
-  psql_run -f "$here/0764_rollback_fixture.sql"
-
-  # The guard must stop the rollback while pending rows exist, with SQLSTATE P0001.
-  # VERBOSITY verbose makes psql print the SQLSTATE in front of the message.
-  echo "== rollback guard (pending rows must stop the rollback with P0001)"
-  psql_run -f "$here/0764_rollback_guard_fixture.sql"
-  guard_err="$(mktemp)"
-  if { echo '\set VERBOSITY verbose'; cat "$down"; } \
-      | psql "$db_url" -v ON_ERROR_STOP=1 -q >/dev/null 2>"$guard_err"; then
-    echo "FAIL: the rollback ran while pending rows existed"
-    exit 1
-  fi
-  if ! grep -q 'ERROR:  P0001: Rollback stopped' "$guard_err"; then
-    cat "$guard_err"
-    echo "FAIL: the rollback did not stop with SQLSTATE P0001"
-    exit 1
-  fi
-  echo "guard stopped the rollback with P0001, as expected"
-  psql_run -f "$here/0764_rollback_guard_clear.sql"
-
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"
