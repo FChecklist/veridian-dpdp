@@ -1,4 +1,4 @@
--- Migration 0764 (P07 DPDP, security fix). Project P07 DPDP, app version 0.3.0.
+-- Migration 0764 (P07 DPDP, security fix). Project P07 DPDP, app version 0.3.1.
 -- Proposed change ID: CHG-P07-20261220-001. Status: NOT APPLIED. The owner applies it
 -- to the live database only after approving the PR. Nothing in this file runs
 -- on its own.
@@ -34,6 +34,11 @@
 --  8. The AI link's people list (section 12) and the platform's owner listing
 --     (section 13) show ACTIVE members only. A revoked code is refused by the join
 --     too (section 3), not only through its expiry.
+--  9. The AI link's job rows (section 14) never show a PENDING assignee's e-mail.
+--     Before, the e-mail showed when hide-emails was off, whatever the assignee's state.
+--
+-- Not in this file: migration 0765 (db/pending-migrations/0765_*.sql) removes
+-- INSERT, UPDATE and DELETE on dpdp.membership from app_runtime. Apply it after this file.
 --
 -- Rules followed: public schema only, SECURITY DEFINER, search_path = '',
 -- caller resolved on the server. Writes append dpdp events;
@@ -41,6 +46,9 @@
 -- or a full create-or-replace of a body copied from the file named in its comment,
 -- with the changes listed in that comment. Re-running this file is safe (IF NOT
 -- EXISTS, CREATE OR REPLACE, ON CONFLICT, and the backfill touches only NULL expiries).
+-- The whole file is one transaction (begin; ... commit; at the first and last
+-- lines), as the down file is. No reference up file has a wrapper; this is the
+-- same style as the down file in this change.
 --
 -- Bodies copied from: dpdp_my_org_invite_link, dpdp_join_org_via_invite and
 -- dpdp_timer_ensure_link_codes from db/reference-migrations-from-compliance-tracker/0657_dpdp_wo016_step2_invite_and_link_personalization.sql;
@@ -48,7 +56,10 @@
 -- dpdp_owner_pending_claims from .../0735_dpdp_test_live_mode_profile_capture.sql (section 13, one filter added);
 -- dpdp__create_client_org_core from .../0609_dpdp_wo011_step5_rpc.sql (renamed
 -- by 0734, body unchanged there); dpdp_timer_invoice_details from .../0660_dpdp_invoice_email_kind.sql.
+-- dpdp__ai_link_job_rows from .../0610_dpdp_wo013_ai_work_link.sql (section 14, one condition added).
 -- dpdp_create_client_org (0755) is not changed.
+
+begin;
 
 -- ---------------------------------------------------------------------
 -- 1. Expiry and revoke time on invite codes. Existing codes (expires_at NULL)
@@ -366,8 +377,17 @@ grant execute on function public.dpdp_revoke_org_invite(text) to authenticated, 
 
 -- ---------------------------------------------------------------------
 -- 7. Client creation: the owner e-mail becomes a PENDING owner (no access,
---    no can_sign). Body copied from 0609. Changed: the owner row (state
---    'pending', no can_sign) and the owner event text. Nothing else.
+--    no can_sign). Body copied from 0609 (renamed by 0734 to the name used
+--    here; 0609 defines it as dpdp_create_client_org). The changes against the
+--    0609 body are these, and only these:
+--    (a) the function name (the 0734 rename, kept here);
+--    (b) the keyword "volatile" is written out. It is the PostgreSQL default,
+--        so it changes nothing at run time;
+--    (c) the owner row is inserted with state 'pending', and the statement that
+--        set can_sign = true is removed (can_sign is granted at acceptance);
+--    (d) the owner event text is 'Invited ... (no access until they accept)'
+--        where 0609 wrote 'Named ... as owner';
+--    (e) two comment lines are added above the owner insert.
 -- ---------------------------------------------------------------------
 create or replace function public.dpdp__create_client_org_core(p_name text, p_product text, p_owner_email text default null)
 returns jsonb
@@ -911,3 +931,89 @@ as $$
   left join dpdp.identity_email ie on ie.identity_id = m.identity_id and ie.is_primary
   where s.state = 'awaiting_confirmation' and not dpdp.org_is_test(s.org_id)
 $$;
+
+-- ---------------------------------------------------------------------
+-- 14. The AI link's job rows never show a PENDING assignee's e-mail (review B5 m-1).
+-- Body copied verbatim from 0610_dpdp_wo013_ai_work_link.sql (lines 229-301), with ONE
+-- condition added to the "by" column (the line that starts "when o.assigned_person_id
+-- = v_m.identity_id or"). The assignee's e-mail is shown only when the link holder is
+-- that assignee, or when hide-emails is off AND the assignee has an ACTIVE membership in
+-- the same organisation. Anyone else gets the owner label or the role label instead.
+-- Before this change, a pending assignee's e-mail was shown whenever hide-emails was off.
+-- The down file restores the 0610 body.
+-- ---------------------------------------------------------------------
+create or replace function public.dpdp__ai_link_job_rows(p_link dpdp.ai_link)
+returns setof dpdp.ai_job_row
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_m dpdp.membership;
+  v_email text;
+  v_kind text;
+  v_today date := (clock_timestamp() at time zone 'Asia/Kolkata')::date;
+begin
+  select m.* into v_m from dpdp.membership m where m.id = p_link.membership_id;
+  if v_m.id is null then
+    return;
+  end if;
+  select i.primary_email into v_email from dpdp.identity i where i.id = v_m.identity_id;
+  v_kind := public.dpdp__viewer_kind(v_m.id);
+
+  return query
+  with r as (
+    select
+      o.id,
+      t.part,
+      t.name as what,
+      t.data_set as "dataSet",
+      t.data_types as "dataTypes",
+      t.law_codes as "lawCodes",
+      case
+        when o.assigned_staff_group_id is not null then (select g.label from dpdp.staff_group g where g.id = o.assigned_staff_group_id)
+        when o.assigned_person_id is null then null
+        when o.assigned_person_id = v_m.identity_id or (not p_link.hide_emails and exists (select 1 from dpdp.membership am where am.identity_id = o.assigned_person_id and am.org_id = o.org_id and am.state = 'active')) then (select i.primary_email from dpdp.identity i where i.id = o.assigned_person_id)
+        when exists (select 1 from dpdp.membership pm where pm.identity_id = o.assigned_person_id and pm.org_id = o.org_id and pm.level = 'owner') then 'the owner'
+        else coalesce(t.role_tag, 'a member')
+      end as by,
+      coalesce(o.assigned_staff_group_id is null and o.assigned_person_id = v_m.identity_id, false) as "byIsYou",
+      (o.assigned_staff_group_id is not null) as "isGroup",
+      case when o.assigned_staff_group_id is not null then o.progress_done end as "groupDone",
+      case when o.assigned_staff_group_id is not null then o.progress_total end as "groupTotal",
+      (o.assigned_staff_group_id is not null and exists (
+        select 1 from dpdp.staff_group_member sgm where sgm.group_id = o.assigned_staff_group_id and sgm.membership_id = v_m.id
+      )) as in_group,
+      o.due_on as due,
+      (o.state in ('closed', 'submitted')) as yes,
+      (o.state = 'not_applicable') as na,
+      o.depends_on_obligation_id as "dependsOnObligationId",
+      o.assigned_person_id as person_id,
+      t.key as template_key
+    from dpdp.obligation o
+    join dpdp.obligation_template t on t.id = o.template_id
+    where o.org_id = v_m.org_id
+  )
+  select
+    r.id, r.part, r.what, r."dataSet", r."dataTypes", r."lawCodes",
+    r.by, r."byIsYou", r."isGroup", r."groupDone", r."groupTotal",
+    r.due, r.yes, r.na, r."dependsOnObligationId",
+    case
+      when r.na then 'not applicable'
+      when r.yes then 'done'
+      when r.due < v_today then 'late'
+      when r.due = v_today then 'due today'
+      else 'open'
+    end as status,
+    case when not r.na and not r.yes and r.due < v_today then (v_today - r.due) else 0 end as "daysLate",
+    (not r.na and not r.yes and r.due < v_today) as late,
+    dpdp.required_today(r."lawCodes") as "requiredToday",
+    r.template_key
+  from r
+  where v_kind not in ('staff', 'parent')
+     or r.person_id = v_m.identity_id
+     or r.in_group
+  order by r.template_key;
+end
+$$;
+
+commit;

@@ -1,5 +1,6 @@
--- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.0).
--- Restores the function bodies that 0657, 0609 (renamed by 0734), 0660, 0720 and 0735 defined.
+-- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.1).
+-- Restores the function bodies that 0657, 0609 (renamed by 0734), 0660, 0720, 0735 and 0610 defined.
+-- It does not restore the app_runtime grants that 0765 removes: roll 0765 back with its own down file.
 -- NOT RUN anywhere. Run by the owner only, on the live project, with approval.
 --
 -- Step 0 has two parts.
@@ -399,6 +400,83 @@ as $$
   left join dpdp.identity_email ie on ie.identity_id = m.identity_id and ie.is_primary
   where s.state = 'awaiting_confirmation' and not dpdp.org_is_test(s.org_id)
 $$;
+
+-- Step 4d: restore the 0610 body of dpdp__ai_link_job_rows (its "by" column shows a
+-- pending assignee's e-mail when hide-emails is off, because it has no state filter).
+create or replace function public.dpdp__ai_link_job_rows(p_link dpdp.ai_link)
+returns setof dpdp.ai_job_row
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_m dpdp.membership;
+  v_email text;
+  v_kind text;
+  v_today date := (clock_timestamp() at time zone 'Asia/Kolkata')::date;
+begin
+  select m.* into v_m from dpdp.membership m where m.id = p_link.membership_id;
+  if v_m.id is null then
+    return;
+  end if;
+  select i.primary_email into v_email from dpdp.identity i where i.id = v_m.identity_id;
+  v_kind := public.dpdp__viewer_kind(v_m.id);
+
+  return query
+  with r as (
+    select
+      o.id,
+      t.part,
+      t.name as what,
+      t.data_set as "dataSet",
+      t.data_types as "dataTypes",
+      t.law_codes as "lawCodes",
+      case
+        when o.assigned_staff_group_id is not null then (select g.label from dpdp.staff_group g where g.id = o.assigned_staff_group_id)
+        when o.assigned_person_id is null then null
+        when o.assigned_person_id = v_m.identity_id or not p_link.hide_emails then (select i.primary_email from dpdp.identity i where i.id = o.assigned_person_id)
+        when exists (select 1 from dpdp.membership pm where pm.identity_id = o.assigned_person_id and pm.org_id = o.org_id and pm.level = 'owner') then 'the owner'
+        else coalesce(t.role_tag, 'a member')
+      end as by,
+      coalesce(o.assigned_staff_group_id is null and o.assigned_person_id = v_m.identity_id, false) as "byIsYou",
+      (o.assigned_staff_group_id is not null) as "isGroup",
+      case when o.assigned_staff_group_id is not null then o.progress_done end as "groupDone",
+      case when o.assigned_staff_group_id is not null then o.progress_total end as "groupTotal",
+      (o.assigned_staff_group_id is not null and exists (
+        select 1 from dpdp.staff_group_member sgm where sgm.group_id = o.assigned_staff_group_id and sgm.membership_id = v_m.id
+      )) as in_group,
+      o.due_on as due,
+      (o.state in ('closed', 'submitted')) as yes,
+      (o.state = 'not_applicable') as na,
+      o.depends_on_obligation_id as "dependsOnObligationId",
+      o.assigned_person_id as person_id,
+      t.key as template_key
+    from dpdp.obligation o
+    join dpdp.obligation_template t on t.id = o.template_id
+    where o.org_id = v_m.org_id
+  )
+  select
+    r.id, r.part, r.what, r."dataSet", r."dataTypes", r."lawCodes",
+    r.by, r."byIsYou", r."isGroup", r."groupDone", r."groupTotal",
+    r.due, r.yes, r.na, r."dependsOnObligationId",
+    case
+      when r.na then 'not applicable'
+      when r.yes then 'done'
+      when r.due < v_today then 'late'
+      when r.due = v_today then 'due today'
+      else 'open'
+    end as status,
+    case when not r.na and not r.yes and r.due < v_today then (v_today - r.due) else 0 end as "daysLate",
+    (not r.na and not r.yes and r.due < v_today) as late,
+    dpdp.required_today(r."lawCodes") as "requiredToday",
+    r.template_key
+  from r
+  where v_kind not in ('staff', 'parent')
+     or r.person_id = v_m.identity_id
+     or r.in_group
+  order by r.template_key;
+end
+$$;
+
 
 -- Step 5: remove the functions this migration added, then the expiry column.
 drop function if exists public.dpdp_list_pending_members(text);
