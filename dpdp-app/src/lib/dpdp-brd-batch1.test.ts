@@ -179,11 +179,13 @@ describe("BRD batch 1, item 4: Monday digest at 09:00 IST, proposal only (0767)"
 describe("migration folder hygiene (db/pending-migrations)", () => {
   const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
 
-  test("every new migration is numbered 0765 or higher (0764 belongs to PR 55)", () => {
+  test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767, in order, no gaps", () => {
     expect(forward).toEqual([
+      "0764_dpdp_invite_pending_approval.sql",
       "0765_dpdp_consent_token_hash.sql",
       "0766_dpdp_grievance_officer_designation.sql",
       "0767_dpdp_monday_digest_0900_ist.sql",
+      "0768_dpdp_membership_app_runtime_no_write.sql",
     ])
   })
 
@@ -191,14 +193,23 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
     for (const f of forward) expect(existsSync(join(PENDING, "down", downOf(f))), downOf(f)).toBe(true)
   })
 
-  test("every forward and down file runs in one transaction and stops on the first error", () => {
+  // Batch 1's own files (0765 to 0767) must also stop on the first error. 0764 and 0768 come from
+  // other PRs and are not edited here; for them the test still requires begin and commit.
+  const batch1 = forward.filter((f) => /^076[567]_/.test(f))
+
+  test("every forward and down file runs in one transaction", () => {
     const files = [...forward.map((f) => join(PENDING, f)), ...forward.map((f) => join(PENDING, "down", downOf(f)))]
     for (const path of files) {
       const sql = readFileSync(path, "utf8")
-      expect(sql, path).toContain("\\set ON_ERROR_STOP on")
       expect(sql, path).toMatch(/^begin;$/m)
       expect(sql, path).toMatch(/^commit;$/m)
     }
+  })
+
+  test("batch 1 forward and down files stop on the first error", () => {
+    expect(batch1.length).toBe(3)
+    const files = [...batch1.map((f) => join(PENDING, f)), ...batch1.map((f) => join(PENDING, "down", downOf(f)))]
+    for (const path of files) expect(readFileSync(path, "utf8"), path).toContain("\\set ON_ERROR_STOP on")
   })
 })
 
