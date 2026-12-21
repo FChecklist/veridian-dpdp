@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
-# filename order, then applies 0764, then runs the 0764 assertions.
+# filename order, then applies 0764 and 0765, then runs the 0764 assertions.
 #
 # This is a PARTIAL reconstruction, not the live build. The live sequence is the
 # global drizzle/ set in FChecklist/compliance-tracker. That folder has numbers
@@ -52,9 +52,16 @@ echo "applied $count reference files"
 
 up="$root/db/pending-migrations/0764_dpdp_invite_pending_approval.sql"
 down="$root/db/pending-migrations/down/0764_dpdp_invite_pending_approval.down.sql"
+up765="$root/db/pending-migrations/0765_dpdp_membership_app_runtime_no_write.sql"
+down765="$root/db/pending-migrations/down/0765_dpdp_membership_app_runtime_no_write.down.sql"
 
 echo "== 0764 up"
 apply_file "$up"
+
+# 0765 removes INSERT, UPDATE and DELETE on dpdp.membership from app_runtime (review
+# B5 MJ-6). It is applied after 0764 in both modes, as the owner applies it on the live project.
+echo "== 0765 up (app_runtime: no INSERT, UPDATE or DELETE on dpdp.membership)"
+apply_file "$up765"
 
 # Rollback GUARD check, in BOTH modes (B3-M2). Before this, it ran only in full
 # mode, so a lean run never proved that the down file stops on pending rows.
@@ -85,9 +92,16 @@ if [ "$mode" = "full" ]; then
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"
+  # 0765 down restores the 0415 grant (INSERT, UPDATE, DELETE); the check file fails if one is missing.
+  echo "== 0765 down (rollback round trip)"
+  psql_run -f "$down765"
+  psql_run -f "$here/0765_rollback_checks.sql"
   echo "== 0764 up again (idempotency: applied twice)"
   apply_file "$up"
   apply_file "$up"
+  echo "== 0765 up again (idempotency: applied twice)"
+  apply_file "$up765"
+  apply_file "$up765"
 fi
 
 echo "== 0764 assertions"

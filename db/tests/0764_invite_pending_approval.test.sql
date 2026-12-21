@@ -1,5 +1,5 @@
--- Assertions for migration 0764 (P07 DPDP, app 0.3.0).
--- Runs after the reference chain and db/pending-migrations/0764_*.sql, as the
+-- Assertions for migration 0764 and 0765 (P07 DPDP, app 0.3.1).
+-- Runs after the reference chain, db/pending-migrations/0764_*.sql and 0765_*.sql, as the
 -- superuser that built the schema. Each assertion raises an error when it
 -- fails, and psql stops at the first error (ON_ERROR_STOP).
 --
@@ -668,6 +668,65 @@ select zz_test.assert_true(
   position('pendown@x.test' in :'claims_14') = 0
   and (select e -> 'ownerEmail' from jsonb_array_elements(:'claims_14'::jsonb) e where e ->> 'orgId' = 'org_p') = 'null'::jsonb,
   'a pending owner e-mail is not in the platform owner listing; org_p shows ownerEmail null');
+
+-- ---------------------------------------------------------------------
+-- 15. app_runtime cannot write dpdp.membership directly (migration 0765,
+-- review B5 MJ-6). It keeps SELECT. The approval RPC still works when the
+-- session runs as app_runtime, because the RPC is SECURITY DEFINER.
+-- ---------------------------------------------------------------------
+select zz_test.assert_true(has_table_privilege('app_runtime', 'dpdp.membership', 'SELECT'),
+  'app_runtime keeps SELECT on dpdp.membership');
+select zz_test.assert_true(not has_table_privilege('app_runtime', 'dpdp.membership', 'INSERT')
+  and not has_table_privilege('app_runtime', 'dpdp.membership', 'UPDATE')
+  and not has_table_privilege('app_runtime', 'dpdp.membership', 'DELETE'),
+  'app_runtime has no INSERT, UPDATE or DELETE on dpdp.membership (0765)');
+-- Direct writes as app_runtime are refused with SQLSTATE 42501 (insufficient privilege).
+-- The pending row from section 13 is the target, so a write that did succeed would change it.
+set role app_runtime;
+select zz_test.assert_true((select count(*) from dpdp.membership) > 0,
+  'app_runtime can still read dpdp.membership');
+select zz_test.expect_sqlstate($q$update dpdp.membership set state = 'active' where id = 'm_pend13'$q$, '42501');
+select zz_test.expect_sqlstate($q$delete from dpdp.membership where id = 'm_pend13'$q$, '42501');
+select zz_test.expect_sqlstate($q$insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_x15', 'id_staff', 'org_a', 'staff', 'invited', 'active')$q$, '42501');
+reset role;
+select zz_test.assert_true(
+  (select state = 'pending' from dpdp.membership where id = 'm_pend13'),
+  'the pending row from section 13 is still pending after the refused writes');
+
+-- A pending staff member is approved by the owner while the session runs as app_runtime.
+insert into dpdp.identity (id, primary_email) values ('id_p15', 'pend15@x.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values ('ie_p15', 'id_p15', 'pend15@x.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_p15', 'id_p15', 'org_a', 'staff', 'invited', 'pending');
+select zz_test.as_user('owner@firm.test');
+set role app_runtime;
+select public.dpdp_approve_member('org_a', 'm_p15') ->> 'ok' as approved_15 \gset
+reset role;
+select zz_test.assert_true(:'approved_15' = 'true',
+  'the approve RPC works when the caller is app_runtime (SECURITY DEFINER writes the row)');
+select zz_test.assert_true((select state = 'active' from dpdp.membership where id = 'm_p15'),
+  'the approved person is now active');
+
+-- ---------------------------------------------------------------------
+-- 16. The AI link's job rows never show a PENDING assignee's e-mail (0764
+-- section 14, review B5 m-1). The link from section 13 has hide-emails OFF, so
+-- before this change a pending assignee's e-mail would have appeared. An ACTIVE
+-- assignee's e-mail still appears: that is the owner's choice when hide-emails is off.
+-- ---------------------------------------------------------------------
+insert into dpdp.identity (id, primary_email) values ('id_p16', 'pend16@x.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values ('ie_p16', 'id_p16', 'pend16@x.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_p16', 'id_p16', 'org_a', 'staff', 'invited', 'pending');
+select public.dpdp__instantiate_obligations('org_a', 'id_owner') as made_16 \gset
+create temp table t16 as
+  select o.id, row_number() over (order by o.id) as rn from dpdp.obligation o where o.org_id = 'org_a';
+select zz_test.assert_true((select count(*) from t16) >= 2, 'org_a has at least two obligations to assign');
+update dpdp.obligation set assigned_person_id = 'id_p16' where id = (select id from t16 where rn = 1);
+update dpdp.obligation set assigned_person_id = 'id_staff' where id = (select id from t16 where rn = 2);
+select zz_test.assert_true(
+  position('pend16@x.test' in public.dpdp_ai_link_jobs(:'ai_token_13')::text) = 0,
+  'a pending assignee e-mail is not in the AI link job rows');
+select zz_test.assert_true(
+  position('staff@firm.test' in public.dpdp_ai_link_jobs(:'ai_token_13')::text) > 0,
+  'an active assignee e-mail still shows in the job rows when hide-emails is off');
 
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;
