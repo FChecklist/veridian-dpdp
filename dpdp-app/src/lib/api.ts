@@ -728,7 +728,7 @@ export async function confirmOnlinePayment(resp: { razorpay_order_id: string; ra
   return { ok: false, error: `We are still waiting for Razorpay to confirm your payment. If money was taken it is safe and will show here shortly. Payment ID: ${resp.razorpay_payment_id}` }
 }
 
-/** Fires the invoice email (supabase/functions/dpdp-invoice-email) right after approval. Best-effort: a failure here never undoes the approval -- the Owner can re-send from the same row (idempotent per paymentId). */
+/** Fires the invoice email (supabase/functions/dpdp-invoice-email) right after approval. Best-effort: a failure here never undoes the approval. The app has NO re-send control: if this call fails, OwnerPaymentAdmin.tsx (line 56) shows a notice with the error text and the invoice must be sent another way (review B4-M1). The Edge Function records each send with the paymentId as its period key (dpdp-invoice-email/index.ts, dpdp_timer_record_email_send). */
 export async function sendInvoiceEmail(client: DpdpClient, paymentId: string): Promise<{ ok: boolean; error?: string }> {
   const token = await client.accessToken()
   if (!token) return { ok: false, error: "Not signed in" }

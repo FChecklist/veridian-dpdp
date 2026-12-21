@@ -322,6 +322,9 @@ async function sendReceipt(sb: SupabaseClient, paymentId: string, razorpayPaymen
       orgId: string; orgName: string; plan: "firm" | "institution"; interval: Interval; amountPaise: number; periodStart: string; confirmedAt: string
       ownerMembershipId: string | null; ownerIdentityId: string | null; ownerEmail: string | null
     } | null
+    // No active owner with a deliverable e-mail: the receipt is SKIPPED. Nothing is queued or
+    // recorded here, so it is lost unless someone sends it by hand (open owner decision:
+    // docs/invite-approval-deploy-order.md, "Receipts and invoices"). Comment only (review B4-M1).
     if (!d || !d.ownerEmail || !d.ownerMembershipId || !d.ownerIdentityId || !isDeliverableAddress(d.ownerEmail)) return
     const rendered = renderReceipt({ ...d, razorpayPaymentId })
     const out = buildOutbound("invoice", rendered.subject, { from: EMAIL_FROM })

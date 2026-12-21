@@ -610,5 +610,64 @@ set role authenticated;
 select zz_test.expect_sqlstate($q$select public.dpdp_invite_owner('org_c', 'capowner@x.test')$q$, '53400');
 reset role;
 
+-- ---------------------------------------------------------------------
+-- 12e. A revoked code is refused by the join even when its expiry is cleared
+--      (0764 section 3, review A4-I3). Section 12c revoked org_a's code. This
+--      test-only step clears its expiry, so only revoked_at can refuse the join.
+-- ---------------------------------------------------------------------
+update dpdp.org_invite set expires_at = null where org_id = 'org_a';
+select zz_test.as_user('revoked-join@x.test');
+set role authenticated;
+select zz_test.expect_sqlstate(format('select public.dpdp_join_org_via_invite(%L)', :'code_9b'), '22023');
+reset role;
+select zz_test.assert_true(not exists (select 1 from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
+  where i.primary_email = 'revoked-join@x.test'),
+  'a revoked code creates no membership, even with no expiry');
+
+-- ---------------------------------------------------------------------
+-- 13. The AI link's people list shows ACTIVE members only (0764 section 12,
+--     review B4-M2). A pending person is not listed, even with hide-emails off.
+-- ---------------------------------------------------------------------
+insert into dpdp.identity (id, primary_email) values ('id_pend13', 'pend13@x.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values ('ie_pend13', 'id_pend13', 'pend13@x.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_pend13', 'id_pend13', 'org_a', 'staff', 'invited', 'pending');
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_ai_link_create(0, false, 1, 'test link', 'org_a') ->> 'token' as ai_token_13 \gset
+reset role;
+select zz_test.assert_true(
+  not exists (select 1 from jsonb_array_elements(public.dpdp_ai_link_register(:'ai_token_13', 'people') -> 'data') e
+              where e ->> 'state' = 'pending'),
+  'the AI link people list has no pending member');
+select zz_test.assert_true(
+  not exists (select 1 from jsonb_array_elements(public.dpdp_ai_link_register(:'ai_token_13', 'people') -> 'data') e
+              where e ->> 'who' = 'pend13@x.test'),
+  'a pending member e-mail is not in the AI link people list');
+select zz_test.assert_true(
+  exists (select 1 from jsonb_array_elements(public.dpdp_ai_link_register(:'ai_token_13', 'people') -> 'data') e
+          where e ->> 'who' = 'owner@firm.test'),
+  'an active member is still listed (hide-emails off shows e-mails)');
+
+-- ---------------------------------------------------------------------
+-- 14. The platform owner listing never shows a PENDING owner's e-mail
+--     (0764 section 13, review A4-M3). org_p has only a pending owner and an
+--     awaiting-confirmation subscription, so it is listed with ownerEmail null.
+-- ---------------------------------------------------------------------
+insert into dpdp.organisation (id, name, slug, product) values ('org_p', 'Org P', 'org-p', 'firm');
+insert into dpdp.identity (id, primary_email) values ('id_pendown', 'pendown@x.test');
+insert into dpdp.identity_email (id, identity_id, email, is_primary) values ('ie_pendown', 'id_pendown', 'pendown@x.test', true);
+insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values ('m_pendown', 'id_pendown', 'org_p', 'owner', 'invited', 'pending');
+insert into dpdp.subscription (org_id, trial_ends_at, state, "interval", self_declared_at, self_declared_interval, self_declared_amount_paise)
+values ('org_p', (clock_timestamp() at time zone 'UTC'), 'awaiting_confirmation', 'year', (clock_timestamp() at time zone 'UTC'), 'year', 100000);
+insert into dpdp.platform_admin (email, note) values ('platform-admin-test@x.test', 'test fixture');
+select zz_test.as_user('platform-admin-test@x.test');
+set role authenticated;
+select public.dpdp_owner_pending_claims() as claims_14 \gset
+reset role;
+select zz_test.assert_true(
+  position('pendown@x.test' in :'claims_14') = 0
+  and (select e -> 'ownerEmail' from jsonb_array_elements(:'claims_14'::jsonb) e where e ->> 'orgId' = 'org_p') = 'null'::jsonb,
+  'a pending owner e-mail is not in the platform owner listing; org_p shows ownerEmail null');
+
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;
