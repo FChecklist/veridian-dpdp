@@ -6,11 +6,16 @@
 --   0426, column token_hash; hash rule as dpdp.email_token_hash in 0606).
 --   A stolen copy of the table then cannot be used to open anyone's link.
 --
--- STATUS: PROPOSED, NOT APPLIED. Do not run this against any database
---   until the writer that mints consent tokens (in compliance-tracker, not
---   in this repo) also stores token_hash. Until then, new links carry only
---   the plain token and would not be found by the readers below.
---   The owner runs this file. Run it in one transaction (below).
+-- STATUS: PROPOSED, NOT APPLIED. The owner runs this file, in one transaction (below).
+--   Fix round 2 (audit M1): the plain token is no longer kept. This file
+--   (a) clears the plain token on every existing row once its hash is stored,
+--   and (b) adds a trigger so a writer that still sends only the plain token
+--   (the minting code in compliance-tracker, not in this repo) has the hash
+--   computed and the plain value dropped before the row is written. The raw
+--   token is therefore never stored, so the early-apply hazard is gone too.
+--   The readers below return no token and log none.
+--   Cost: links already sent keep working (their hash is filled first), but
+--   the plain token cannot be read back from the database any more.
 -- =====================================================================
 \set ON_ERROR_STOP on
 begin;
@@ -31,14 +36,42 @@ revoke all on function dpdp.token_sha256(text) from public, anon, authenticated;
 
 -- 2. The column that holds the hash. It is nullable on purpose: a row
 --    written by the old writer has only the plain token until that writer
---    is switched. Nothing here clears the plain token (see the down file).
+--    is switched; the trigger in step 3b fills it. The plain token column
+--    must now allow null, because it is emptied below (it was NOT NULL).
 alter table dpdp.consent_token add column if not exists token_hash text;
+alter table dpdp.consent_token alter column token drop not null;
 
 -- 3. Fill the hash for every row that already exists, so links that were
---    sent before this change keep working. The plain token is not changed.
+--    sent before this change keep working.
 update dpdp.consent_token
    set token_hash = dpdp.token_sha256(token)
  where token_hash is null and token is not null;
+
+-- 3b. From here on the plain token is never stored. The trigger works out the
+--    hash from whatever plain token a writer sends, then throws the plain value
+--    away before the row is saved. It runs as the function owner so the writer
+--    does not need rights on dpdp.token_sha256 (which is not open to public).
+create or replace function dpdp.consent_token_keep_hash_only()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if new.token is not null then
+    new.token_hash := dpdp.token_sha256(new.token);
+    new.token := null;
+  end if;
+  return new;
+end
+$$;
+revoke all on function dpdp.consent_token_keep_hash_only() from public, anon, authenticated;
+drop trigger if exists consent_token_keep_hash_only on dpdp.consent_token;
+create trigger consent_token_keep_hash_only
+  before insert or update on dpdp.consent_token
+  for each row execute function dpdp.consent_token_keep_hash_only();
+
+-- 3c. Clear the plain token on the rows that exist now (their hash was filled in step 3).
+update dpdp.consent_token set token = null where token is not null;
 
 -- 4. One hash, one row. Same idea as email_token_token_hash_unique (0426).
 --    Rows with no hash yet (null) do not clash with each other.

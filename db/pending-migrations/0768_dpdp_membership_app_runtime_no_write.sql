@@ -23,6 +23,7 @@
 -- Rollback: db/pending-migrations/down/0768_dpdp_membership_app_runtime_no_write.down.sql
 -- restores the 0415 grant. The change is a revoke, so re-running this file is safe.
 
+\set ON_ERROR_STOP on
 begin;
 
 revoke insert, update, delete on dpdp.membership from app_runtime;

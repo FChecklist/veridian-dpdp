@@ -179,13 +179,14 @@ describe("BRD batch 1, item 4: Monday digest at 09:00 IST, proposal only (0767)"
 describe("migration folder hygiene (db/pending-migrations)", () => {
   const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
 
-  test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767, in order, no gaps", () => {
+  test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767 and the fix-round-2 file 0769, in order, no gaps", () => {
     expect(forward).toEqual([
       "0764_dpdp_invite_pending_approval.sql",
       "0765_dpdp_consent_token_hash.sql",
       "0766_dpdp_grievance_officer_designation.sql",
       "0767_dpdp_monday_digest_0900_ist.sql",
       "0768_dpdp_membership_app_runtime_no_write.sql",
+      "0769_dpdp_grievance_officer_target_30_days.sql",
     ])
   })
 
@@ -210,6 +211,68 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
     expect(batch1.length).toBe(3)
     const files = [...batch1.map((f) => join(PENDING, f)), ...batch1.map((f) => join(PENDING, "down", downOf(f)))]
     for (const path of files) expect(readFileSync(path, "utf8"), path).toContain("\\set ON_ERROR_STOP on")
+  })
+})
+
+describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-mail in events, stop on first error", () => {
+  test("M2 client: a given officer date more than 30 days after arrival is refused, exactly 30 days is kept", () => {
+    expect(grievanceOfficerDueOn("2026-11-10", "2026-12-10")).toBe("2026-12-10")
+    expect(() => grievanceOfficerDueOn("2026-11-10", "2026-12-11")).toThrow(RangeError)
+    expect(() => grievanceOfficerDueOn("2026-11-10", "2027-12-31")).toThrow(RangeError)
+  })
+
+  test("M2 client: logRequest never sends a grievance with a longer period", async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const client = { rpc: async (_fn: string, args: Record<string, unknown>) => { calls.push(args); return { data: { ref: "GR-3", dueOn: "x" }, error: null } } }
+    await expect(
+      logRequest(client as unknown as Parameters<typeof logRequest>[0], "org-1", { type: "grievance", receivedOn: "2026-01-09", summary: "Late reply", officerDueOn: "2027-12-31" }),
+    ).rejects.toThrow(RangeError)
+    expect(calls.length).toBe(0)
+  })
+
+  test("M2 mock: the offline server refuses an officer date more than 30 days out", () => {
+    const events: string[] = []
+    const h: IcpMockHost & { events: string[] } = { product: "institution", rows: [], eventsThisWeek: 0, events, log: (k) => { events.push(k) } }
+    const now = new Date("2026-11-11T10:00:00Z")
+    const bad = icpRpc(h, "dpdp_icp_request_log", { p: { type: "grievance", receivedOn: "2026-11-10", summary: "Fee receipt", officerDueOn: "2027-12-31" } }, true, now)!
+    expect(bad.error?.code).toBe("22023")
+  })
+
+  test("M2 database: 0769 sets officer_target_at from received_at + 30 days in a trigger, on insert and on update", () => {
+    const sql = pending("0769_dpdp_grievance_officer_target_30_days.sql")
+    expect(sql).toContain("new.received_at + interval '30 days'")
+    expect(sql).toContain("before insert or update of received_at, officer_target_at on dpdp.grievance")
+    expect(sql).not.toMatch(/officer_due_at\s*:?=/) // the 90-day statutory date is not touched
+  })
+
+  test("M1: 0765 clears the plain token and a trigger keeps it from being stored again", () => {
+    const sql = pending("0765_dpdp_consent_token_hash.sql")
+    expect(sql).toContain("alter column token drop not null")
+    expect(sql).toContain("update dpdp.consent_token set token = null where token is not null;")
+    expect(sql).toContain("new.token_hash := dpdp.token_sha256(new.token);")
+    expect(sql).toContain("new.token := null;")
+    expect(sql).toContain("before insert or update on dpdp.consent_token")
+    expect(sql).not.toContain("Nothing here clears the plain token")
+  })
+
+  test("M3: no event written by 0764 carries an e-mail address (the event table is hash-chained and cannot be rewritten at erasure)", () => {
+    const sql = pending("0764_dpdp_invite_pending_approval.sql")
+    const calls = sql.match(/dpdp__append_event\([^;]*;/g) ?? []
+    expect(calls.length).toBeGreaterThanOrEqual(9)
+    for (const c of calls) expect(c, c).not.toMatch(/v_email|v_owner_email|v_target_email|primary_email|v_label\s*\|\||v_owner\s*\|\|/)
+    // v_label is now a fixed role label, never read from dpdp.identity
+    expect(sql).not.toMatch(/select i\.primary_email into v_label/)
+  })
+
+  test("minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file", () => {
+    const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
+    expect(forward.length).toBe(6)
+    for (const f of forward) {
+      expect(pending(f), f).toContain("\\set ON_ERROR_STOP on")
+      // the setting must come before the transaction starts
+      const sql = pending(f)
+      expect(sql.indexOf("\\set ON_ERROR_STOP on"), f).toBeLessThan(sql.search(/^begin;$/m))
+    }
   })
 })
 

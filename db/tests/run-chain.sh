@@ -63,6 +63,21 @@ apply_file "$up"
 echo "== 0768 up (app_runtime: no INSERT, UPDATE or DELETE on dpdp.membership)"
 apply_file "$up768"
 
+# Fix round 2: 0765 (consent token stored as a hash only) and 0769 (30-day officer target set by the
+# database). The fixture first writes an "old" consent link that still holds its plain token, so the
+# assertions can prove that 0765 clears it. They are applied twice to prove they can be re-run.
+up765="$root/db/pending-migrations/0765_dpdp_consent_token_hash.sql"
+up769="$root/db/pending-migrations/0769_dpdp_grievance_officer_target_30_days.sql"
+echo "== 0765 and 0769 fixture (an old consent link with its plain token)"
+psql_run -f "$here/0765_pre_fixture.sql"
+echo "== 0765 up, 0769 up (each applied twice)"
+apply_file "$up765"
+apply_file "$up765"
+apply_file "$up769"
+apply_file "$up769"
+echo "== 0765 and 0769 assertions"
+psql_run -f "$here/0765_0769_assertions.sql"
+
 # Rollback GUARD check, in BOTH modes (B3-M2). Before this, it ran only in full
 # mode, so a lean run never proved that the down file stops on pending rows.
 # The fixture makes codes for the rollback to act on (one expired, one live).

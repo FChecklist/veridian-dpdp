@@ -54,6 +54,10 @@ export function grievanceOfficerDueOn(receivedOn: string, given?: string | null)
     if (!ISO_DAY.test(given) || Number.isNaN(Date.parse(`${given}T00:00:00Z`))) {
       throw new RangeError("officerDueOn must be a date in the form YYYY-MM-DD")
     }
+    // The target is a cap: a given date may be earlier than 30 days after arrival, never later (the database enforces the same, migration 0769).
+    if (Date.parse(`${given}T00:00:00Z`) > Date.parse(`${receivedOn}T00:00:00Z`) + GRIEVANCE_OFFICER_TARGET_DAYS * 86_400_000) {
+      throw new RangeError(`officerDueOn cannot be more than ${GRIEVANCE_OFFICER_TARGET_DAYS} days after receivedOn`)
+    }
     return given
   }
   // Work in UTC whole days so the result does not depend on the server's time zone.

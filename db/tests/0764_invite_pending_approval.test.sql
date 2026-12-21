@@ -728,5 +728,34 @@ select zz_test.assert_true(
   position('staff@firm.test' in public.dpdp_ai_link_jobs(:'ai_token_13')::text) > 0,
   'an active assignee e-mail still shows in the job rows when hide-emails is off');
 
+-- ---------------------------------------------------------------------
+-- 17. Erasure leaves no e-mail address in the event table (fix round 2, audit M3).
+-- dpdp.event rows are hash-chained and cannot be rewritten, so the events that 0764 writes
+-- must never carry an address in their text or actor label. Every e-mail address of
+-- every test person is checked against the events 0764 writes (the join, approve, decline,
+-- revoke, owner-invite and create-organisation events from the sections above).
+-- ---------------------------------------------------------------------
+select zz_test.assert_true(
+  (select count(*) from dpdp.event where kind in ('membership_requested', 'membership_approved', 'membership_declined', 'invite_revoked',
+     'owner_invite_accepted', 'owner_invite_withdrawn', 'owner_invite_sent', 'organisation_created', 'membership_named_in_role')) >= 3,
+  'the 0764 events exist, so the e-mail check below is not empty');
+select zz_test.assert_true(
+  (select count(*) from dpdp.event e join dpdp.identity i
+     on position(lower(i.primary_email) in lower(coalesce(e.summary, '') || ' ' || coalesce(e.actor_label, '') || ' ' || coalesce(e.detail, ''))) > 0
+   where e.kind in ('membership_requested', 'membership_approved', 'membership_declined', 'invite_revoked',
+     'owner_invite_accepted', 'owner_invite_withdrawn', 'owner_invite_sent', 'organisation_created', 'membership_named_in_role')) = 0,
+  'no event written by 0764 contains an e-mail address in its summary, detail or actor label');
+-- Erase the person who joined by invite code. Afterwards no event names them, and the link to their identity is gone.
+select i.id as erase_id from dpdp.identity i where i.primary_email = 'joiner@x.test' \gset
+select zz_test.assert_true(
+  (select count(*) from dpdp.event where actor_identity_id = :'erase_id') >= 1,
+  'before erasure at least one event is linked to the joiner');
+select zz_test.assert_true((dpdp.erase_person(:'erase_id', 'test') ->> 'ok') = 'true', 'erase_person succeeds for the joiner');
+select zz_test.assert_true(
+  (select count(*) from dpdp.event where actor_identity_id = :'erase_id') = 0
+  and (select count(*) from dpdp.event e
+        where position('joiner@x.test' in lower(coalesce(e.summary, '') || ' ' || coalesce(e.actor_label, '') || ' ' || coalesce(e.detail, ''))) > 0) = 0,
+  'after erasure no event is linked to the joiner and none contains the joiner e-mail address');
+
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;

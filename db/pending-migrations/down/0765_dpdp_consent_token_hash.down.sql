@@ -7,6 +7,9 @@
 --   * This does NOT drop token_hash or dpdp.token_sha256. The functions from
 --     0752 (dpdp_parent_consent_v2, dpdp_consent_withdraw) read token_hash,
 --     so dropping them would break those links.
+--   * The plain token was cleared by the forward file and cannot be restored,
+--     and this file leaves the keep-hash-only trigger in place. The plain-token
+--     readers below therefore find no link; run this only if you accept that.
 --   * Going back is only safe while every link still has its plain token.
 --     Once the writer stores only the hash and clears the plain token, the
 --     restored readers would not find those links. Do not run this then.

@@ -59,6 +59,7 @@
 -- dpdp__ai_link_job_rows from .../0610_dpdp_wo013_ai_work_link.sql (section 14, one condition added).
 -- dpdp_create_client_org (0755) is not changed.
 
+\set ON_ERROR_STOP on
 begin;
 
 -- ---------------------------------------------------------------------
@@ -209,8 +210,11 @@ begin
     values (v_m.id, v_identity, v_org_id, 'staff', 'invited', 'pending');
   end if;
 
-  perform public.dpdp__append_event(v_org_id, v_identity, v_email, 'membership_requested',
-    v_email || ' asked to join via an invite link (waiting for an owner to approve)', 'invited');
+  -- No e-mail address in the event text or the actor label (fix round 2, M3): event rows are hash-chained and
+  -- cannot be rewritten, so an address written here could never be erased. The person is linked only through
+  -- actor_identity_id, which dpdp.erase_person sets to null.
+  perform public.dpdp__append_event(v_org_id, v_identity, 'A person joining by invite link', 'membership_requested',
+    'A person asked to join via an invite link (waiting for an owner to approve), request ' || v_m.id, 'invited');
 
   return jsonb_build_object('ok', true, 'orgId', v_org_id, 'membershipId', v_m.id, 'alreadyMember', false, 'pending', true);
 end
@@ -290,10 +294,9 @@ begin
 
   update dpdp.membership set state = 'active' where id = v_t.id;
 
-  select i.primary_email into v_target_email from dpdp.identity i where i.id = v_t.identity_id;
-  select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
-  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'membership_approved',
-    'Owner approved ' || v_target_email || ' to join', 'approved');
+  -- Event text names the request id, never an e-mail address (see the join event above).
+  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, 'An owner', 'membership_approved',
+    'Owner approved join request ' || v_t.id, 'approved');
 
   return jsonb_build_object('ok', true, 'orgId', v_m.org_id, 'membershipId', v_t.id);
 end
@@ -323,10 +326,8 @@ begin
 
   update dpdp.membership set state = 'revoked', revoked_at = (clock_timestamp() at time zone 'UTC') where id = v_t.id;
 
-  select i.primary_email into v_target_email from dpdp.identity i where i.id = v_t.identity_id;
-  select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
-  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'membership_declined',
-    'Owner declined ' || v_target_email || ' joining', 'declined');
+  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, 'An owner', 'membership_declined',
+    'Owner declined join request ' || v_t.id, 'declined');
 
   return jsonb_build_object('ok', true, 'orgId', v_m.org_id, 'membershipId', v_t.id);
 end
@@ -363,8 +364,7 @@ begin
   get diagnostics v_n = row_count;
 
   if v_n > 0 then
-    select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
-    perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'invite_revoked',
+    perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, 'An owner', 'invite_revoked',
       'Owner revoked the invite link', 'revoked');
   end if;
 
@@ -418,7 +418,7 @@ begin
   if p_product is null or p_product not in ('firm', 'institution') then
     raise exception 'product must be ''firm'' or ''institution''' using errcode = '22023';
   end if;
-  select i.primary_email into v_label from dpdp.identity i where i.id = v_identity;
+  v_label := 'The accountant partner';  -- a role label, not the e-mail address (erasure cannot rewrite event rows)
 
   v_base := trim(both '-' from regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'));
   if v_base = '' then
@@ -445,7 +445,7 @@ begin
   set assigned_person_id = v_identity
   from dpdp.obligation_template t
   where t.id = o.template_id and o.org_id = v_org_id and t.role_tag = 'CAPARTNER';
-  perform public.dpdp__append_event(v_org_id, v_identity, v_label, 'membership_named_in_role', 'Named ' || v_label || ' as CA partner');
+  perform public.dpdp__append_event(v_org_id, v_identity, v_label, 'membership_named_in_role', 'Named the creating member as CA partner');
 
   if v_owner <> '' then
     v_owner_identity := public.dpdp__find_or_create_identity(v_owner);
@@ -454,7 +454,7 @@ begin
     -- No can_sign here: it is granted at acceptance.
     insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state)
     values (v_owner_membership_id, v_owner_identity, v_org_id, 'owner', 'invited', 'pending');
-    perform public.dpdp__append_event(v_org_id, v_identity, v_label, 'membership_named_in_role', 'Invited ' || v_owner || ' as owner (no access until they accept)');
+    perform public.dpdp__append_event(v_org_id, v_identity, v_label, 'membership_named_in_role', 'Invited an owner (no access until they accept), membership ' || v_owner_membership_id);
   end if;
 
   return jsonb_build_object('ok', true, 'orgId', v_org_id, 'slug', v_slug, 'jobs', v_jobs, 'ownerMembershipId', v_owner_membership_id);
@@ -518,9 +518,8 @@ begin
     raise exception 'There is no current owner invitation for you in that organisation' using errcode = '42501';
   end if;
 
-  select i.primary_email into v_email from dpdp.identity i where i.id = v_identity;
-  perform public.dpdp__append_event(p_org_id, v_identity, v_email, 'owner_invite_accepted',
-    v_email || ' accepted the owner invitation', 'accepted');
+  perform public.dpdp__append_event(p_org_id, v_identity, 'A new owner', 'owner_invite_accepted',
+    'An owner invitation was accepted, membership ' || v_id, 'accepted');
 
   return jsonb_build_object('ok', true, 'orgId', p_org_id, 'membershipId', v_id);
 end
@@ -562,10 +561,8 @@ begin
 
   update dpdp.membership set state = 'revoked', revoked_at = (clock_timestamp() at time zone 'UTC') where id = v_t.id;
 
-  select i.primary_email into v_target_email from dpdp.identity i where i.id = v_t.identity_id;
-  select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
-  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'owner_invite_withdrawn',
-    'Owner withdrew the owner invitation sent to ' || v_target_email, 'withdrawn');
+  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, 'An owner', 'owner_invite_withdrawn',
+    'Owner withdrew owner invitation ' || v_t.id, 'withdrawn');
 
   return jsonb_build_object('ok', true, 'orgId', v_m.org_id, 'membershipId', v_t.id);
 end
@@ -646,9 +643,8 @@ begin
     values (v_id, v_identity, v_m.org_id, 'owner', 'invited', 'pending', v_now);
   end if;
 
-  select i.primary_email into v_owner_email from dpdp.identity i where i.id = v_m.identity_id;
-  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, v_owner_email, 'owner_invite_sent',
-    'Owner invited ' || v_email || ' as an owner (waiting for them to accept, 14 days)', 'invited');
+  perform public.dpdp__append_event(v_m.org_id, v_m.identity_id, 'An owner', 'owner_invite_sent',
+    'Owner invited a person as an owner (waiting for them to accept, 14 days), membership ' || v_id, 'invited');
 
   return jsonb_build_object('ok', true, 'orgId', v_m.org_id, 'membershipId', v_id, 'expiresAt', v_now + interval '14 days');
 end
