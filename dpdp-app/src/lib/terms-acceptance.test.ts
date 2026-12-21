@@ -194,9 +194,9 @@ describe("what is stored, and the Refund page", () => {
     const refund = readApp("public/refund/index.html").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
     expect(refund).toContain("Cancellation and Refund Policy")
     expect(refund).toContain("You can cancel any time.")
-    // the page states its exceptions and its route to a refund; the box is just "I agree to the Terms and the Refund Policy."
-    expect(refund).toContain("except where a payment was taken twice or by mistake")
-    expect(refund).toContain("How to ask for a refund")
+    // the page states the owner-approved non-refund wording (21 Dec 2026); the box is just "I agree to the Terms and the Refund Policy."
+    expect(refund).toContain("Payments are non-refundable once confirmed.")
+    expect(refund).toContain("contact support with your order reference")
     expect(BOX_K3.text).not.toMatch(/refund(s|ed)?\b.*\b(no|not|never)\b|\b(no|not|never)\b.*refund/i)
     expect(readApp("public/terms/index.html")).toContain('href="/refund/"')
   })
