@@ -4,6 +4,15 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; owner decision on the pending-owner receipt recorded
+
+`not released`: not merged, not deployed, not applied to any database. Apply migrations 0764 and 0768 before this app goes live (`docs/invite-approval-deploy-order.md`).
+
+- Changed: the app_runtime write-revoke migration is renumbered from 0765 to 0768 (`db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql`, its down file, `db/tests/0768_rollback_checks.sql`, and the references in `db/tests/run-chain.sh`, the 0764 tests and the docs). Numbers 0765 to 0767 are reserved for PR 56 under the owner's approval. The SQL body of 0768 is unchanged.
+- Decided, not built: finding MJ-5. Owner decision of 21 Dec 2026: when an organisation's only owner is still pending, the payment receipt goes to that pending owner now (option b). This version does not build it. The recipient is chosen in `dpdp_timer_invoice_details` (0764 section 10), which picks ACTIVE owners only. Changing that function is a schema change, and it was not made. Until it is, `supabase/functions/dpdp-pay/index.ts:325` still skips the receipt when the only owner is pending.
+- Version records (all 0.3.2): `dpdp-app/public/version.json`, `dpdp-app/package.json`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/src/lib/public-surface.mjs`, the page footers, `dpdp-app/src/lib/release-0-2-2.test.ts` and `KNOWLEDGE-MAP.md`.
+- Tests: no new test in 0.3.2, because no code path changed for MJ-5. No CI job runs the `dpdp-pay` Edge Function code: no workflow in `.github/workflows` refers to `dpdp-pay`.
+
 ## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
 
 `not released`: not merged, not deployed, not applied to any database. Round 6 answers two independent audits (DPDP-A5 and DPDP-B5), both FAIL on head 080b17cd. Apply migrations 0764 and 0768 before this app goes live (`docs/invite-approval-deploy-order.md`).

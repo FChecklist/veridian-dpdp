@@ -1,4 +1,4 @@
--- Migration 0768 (P07 DPDP, app 0.3.1). Apply AFTER 0764, in the same release.
+-- Migration 0768 (P07 DPDP, app 0.3.2). Apply AFTER 0764, in the same release.
 -- Status: NOT APPLIED. The owner applies it to the live database only after
 -- approving the PR. Nothing in this file runs on its own.
 --

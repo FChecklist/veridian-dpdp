@@ -1,4 +1,4 @@
--- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.1).
+-- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.2).
 -- Restores the function bodies that 0657, 0609 (renamed by 0734), 0660, 0720, 0735 and 0610 defined.
 -- It does not restore the app_runtime grants that 0768 removes: roll 0768 back with its own down file.
 -- NOT RUN anywhere. Run by the owner only, on the live project, with approval.

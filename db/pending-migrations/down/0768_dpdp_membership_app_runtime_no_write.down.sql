@@ -1,4 +1,4 @@
--- Rollback for 0768_dpdp_membership_app_runtime_no_write.sql (P07 DPDP, app 0.3.1).
+-- Rollback for 0768_dpdp_membership_app_runtime_no_write.sql (P07 DPDP, app 0.3.2).
 -- Restores the grant that 0415 gave app_runtime on dpdp.membership:
 -- SELECT, INSERT, UPDATE and DELETE. It changes no row.
 --

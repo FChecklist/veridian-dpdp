@@ -1,4 +1,4 @@
--- Migration 0764 (P07 DPDP, security fix). Project P07 DPDP, app version 0.3.1.
+-- Migration 0764 (P07 DPDP, security fix). Project P07 DPDP, app version 0.3.2.
 -- Proposed change ID: CHG-P07-20261220-001. Status: NOT APPLIED. The owner applies it
 -- to the live database only after approving the PR. Nothing in this file runs
 -- on its own.

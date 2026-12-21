@@ -1,4 +1,4 @@
--- Assertions for migration 0764 and 0768 (P07 DPDP, app 0.3.1).
+-- Assertions for migration 0764 and 0768 (P07 DPDP, app 0.3.2).
 -- Runs after the reference chain, db/pending-migrations/0764_*.sql and 0768_*.sql, as the
 -- superuser that built the schema. Each assertion raises an error when it
 -- fails, and psql stops at the first error (ON_ERROR_STOP).

@@ -2,6 +2,17 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; receipt decision recorded
+
+`not released`: not merged, not deployed. Apply migrations 0764 and 0768 before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: the app_runtime write-revoke migration is renumbered from 0765 to 0768. Its SQL body is unchanged: app_runtime still loses INSERT, UPDATE and DELETE on `dpdp.membership`, and SELECT stays.
+- what: owner decision of 21 Dec 2026 (finding MJ-5): when an organisation's only owner is pending, the payment receipt is sent to that pending owner now. NOT built in 0.3.2. The recipient is chosen inside `dpdp_timer_invoice_details` (0764 section 10, ACTIVE owners only); changing it is a schema change, which was not made. Until then, `supabase/functions/dpdp-pay/index.ts:325` still skips the receipt when the only owner is pending.
+- where: `db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/0768_rollback_checks.sql`; `db/tests/run-chain.sh`; `docs/invite-approval-deploy-order.md`; the 0764 test file headers.
+- version: 0.3.2 in `public/version.json`, `package.json`, `functions/api/status/_health.ts`, `src/lib/public-surface.mjs`, the page footers, `src/lib/release-0-2-2.test.ts` and `KNOWLEDGE-MAP.md`.
+- tests: no new test. No CI job runs `supabase/functions/dpdp-pay` (no workflow refers to it). The database checks in `db/tests/0764_invite_pending_approval.test.sql` run in `dpdp-db-invite-tests` (lean on each pull request; full only when started by hand). The app checks run in the `dpdp-app` workflow.
+- not changed (open): the MJ-5 build (above); owner-invitation trust (owner action: Supabase Auth e-mail confirmation).
+
 ## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
 
 `not released`: not merged, not deployed. Round 6 of the DPDP-A5 and DPDP-B5 audits (both FAIL on head 080b17cd). Needs migrations 0764 and 0768 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
