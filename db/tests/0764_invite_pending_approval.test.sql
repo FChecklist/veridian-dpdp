@@ -1,5 +1,5 @@
--- Assertions for migration 0764 and 0765 (P07 DPDP, app 0.3.1).
--- Runs after the reference chain, db/pending-migrations/0764_*.sql and 0765_*.sql, as the
+-- Assertions for migration 0764 and 0768 (P07 DPDP, app 0.3.1).
+-- Runs after the reference chain, db/pending-migrations/0764_*.sql and 0768_*.sql, as the
 -- superuser that built the schema. Each assertion raises an error when it
 -- fails, and psql stops at the first error (ON_ERROR_STOP).
 --
@@ -670,7 +670,7 @@ select zz_test.assert_true(
   'a pending owner e-mail is not in the platform owner listing; org_p shows ownerEmail null');
 
 -- ---------------------------------------------------------------------
--- 15. app_runtime cannot write dpdp.membership directly (migration 0765,
+-- 15. app_runtime cannot write dpdp.membership directly (migration 0768,
 -- review B5 MJ-6). It keeps SELECT. The approval RPC still works when the
 -- session runs as app_runtime, because the RPC is SECURITY DEFINER.
 -- ---------------------------------------------------------------------
@@ -679,7 +679,7 @@ select zz_test.assert_true(has_table_privilege('app_runtime', 'dpdp.membership',
 select zz_test.assert_true(not has_table_privilege('app_runtime', 'dpdp.membership', 'INSERT')
   and not has_table_privilege('app_runtime', 'dpdp.membership', 'UPDATE')
   and not has_table_privilege('app_runtime', 'dpdp.membership', 'DELETE'),
-  'app_runtime has no INSERT, UPDATE or DELETE on dpdp.membership (0765)');
+  'app_runtime has no INSERT, UPDATE or DELETE on dpdp.membership (0768)');
 -- Direct writes as app_runtime are refused with SQLSTATE 42501 (insufficient privilege).
 -- The pending row from section 13 is the target, so a write that did succeed would change it.
 set role app_runtime;

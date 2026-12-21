@@ -4,11 +4,11 @@ Newest first. One entry per release: version, release date, then what / why / wh
 
 ## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
 
-`not released`: not merged, not deployed. Round 6 of the DPDP-A5 and DPDP-B5 audits (both FAIL on head 080b17cd). Needs migrations 0764 and 0765 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+`not released`: not merged, not deployed. Round 6 of the DPDP-A5 and DPDP-B5 audits (both FAIL on head 080b17cd). Needs migrations 0764 and 0768 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
 
 - what: the AI link's job rows (`dpdp__ai_link_job_rows`, 0764 section 14) never show a PENDING assignee's e-mail. With hide-emails off, an ACTIVE assignee's e-mail still shows (the owner's setting, `0720_dpdp_ai_link_hide_emails_default.sql:13`).
-- what: app_runtime loses INSERT, UPDATE and DELETE on `dpdp.membership` (migration 0765; SELECT stays). No app or Edge Function code writes the table directly, and every writer is a SECURITY DEFINER function (the scan is described in the PR description).
-- where: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (one transaction; section 7 header corrected; section 14 added); its down file (step 4d restores the 0610 job-row body); `db/pending-migrations/0765_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/run-chain.sh` (applies 0765 in both modes and round-trips it in full mode); `db/tests/0765_rollback_checks.sql`; `docs/invite-approval-deploy-order.md`.
+- what: app_runtime loses INSERT, UPDATE and DELETE on `dpdp.membership` (migration 0768; SELECT stays). No app or Edge Function code writes the table directly, and every writer is a SECURITY DEFINER function (the scan is described in the PR description).
+- where: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (one transaction; section 7 header corrected; section 14 added); its down file (step 4d restores the 0610 job-row body); `db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/run-chain.sh` (applies 0768 in both modes and round-trips it in full mode); `db/tests/0768_rollback_checks.sql`; `docs/invite-approval-deploy-order.md`.
 - version: `public/version.json`, `package.json`, `functions/api/status/_health.ts`, `src/lib/public-surface.mjs`, the page footers and `src/lib/release-0-2-2.test.ts` (pinned to 0.3.1).
 - not changed (open): receipts when the only owner is pending (`dpdp-pay/index.ts:325`; owner decision); owner-invitation trust (owner action: Supabase Auth e-mail confirmation).
 - tests: `db/tests/0764_invite_pending_approval.test.sql` sections 15 and 16. The counts are in the 0.3.0 tests line below, at the 0.3.1 head.

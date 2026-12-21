@@ -37,7 +37,7 @@
 --  9. The AI link's job rows (section 14) never show a PENDING assignee's e-mail.
 --     Before, the e-mail showed when hide-emails was off, whatever the assignee's state.
 --
--- Not in this file: migration 0765 (db/pending-migrations/0765_*.sql) removes
+-- Not in this file: migration 0768 (db/pending-migrations/0768_*.sql) removes
 -- INSERT, UPDATE and DELETE on dpdp.membership from app_runtime. Apply it after this file.
 --
 -- Rules followed: public schema only, SECURITY DEFINER, search_path = '',

@@ -1,4 +1,4 @@
--- Migration 0765 (P07 DPDP, app 0.3.1). Apply AFTER 0764, in the same release.
+-- Migration 0768 (P07 DPDP, app 0.3.1). Apply AFTER 0764, in the same release.
 -- Status: NOT APPLIED. The owner applies it to the live database only after
 -- approving the PR. Nothing in this file runs on its own.
 --
@@ -20,7 +20,7 @@
 -- Tests in db/tests/0764_invite_pending_approval.test.sql (section 15) check both
 -- the denial and that the approval RPC still works as app_runtime.
 --
--- Rollback: db/pending-migrations/down/0765_dpdp_membership_app_runtime_no_write.down.sql
+-- Rollback: db/pending-migrations/down/0768_dpdp_membership_app_runtime_no_write.down.sql
 -- restores the 0415 grant. The change is a revoke, so re-running this file is safe.
 
 begin;
