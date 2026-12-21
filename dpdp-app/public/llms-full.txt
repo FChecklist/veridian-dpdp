@@ -298,7 +298,7 @@ You are an independent partner. You are not our employee, agent or representativ
 - The percentage is taken on the amount we confirm.
 - You earn nothing on an organisation you own or belong to.
 - A sign-up counts while your status is active. If your status is paused or ended when a payment is confirmed, no commission is created for that payment.
-- Payments are non-refundable once confirmed. If a payment is taken but the service is not delivered, contact support with your order reference, and we will resolve it as set out in these terms.
+- Payments are non-refundable once confirmed. If a payment is taken but the service is not delivered, contact support with your order reference, and it will be resolved as set out in these terms.
 ### When and how you are paid
 - A commission becomes payable 30 days after we confirm the client's payment.
 - We pay once a month, on the 10th, for everything that became payable before the end of the month before. If the 10th is not a working day, we pay on the next working day.
