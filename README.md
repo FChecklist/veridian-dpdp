@@ -16,6 +16,7 @@ Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge
 - `scripts/` DPDP scripts (`scripts/dpdp/`, `dpdp-inbox-placement.ts`, `verify/ai-link/simulate-dpdp-external-ai.mjs`).
 - `.github/workflows/` dpdp-app-ci (runs on PR/push, no secrets), deploy / live-smoke / site-health (manual only).
 - `db/reference-migrations-from-compliance-tracker/` read-only copies of DPDP migrations (see its README).
+- `db/pending-migrations/` proposed DPDP migrations, NOT applied by anything in this repo; each has a down file in `down/`. Batch 1 (0.3.0): `0765` consent-link token stored as a hash, `0766` Grievance Officer designation, `0767` Monday digest at 09:00 IST (marked DO NOT APPLY). Numbers start at 0765 because PR 55 uses 0764.
 - `docs/` DPDP product notes and the extraction plan.
 - `docs/TESTING-HISTORY.md` testing history, 18 Oct to 17 Dec 2026.
 
@@ -48,4 +49,4 @@ The older Next.js DPDP side (`src/app/dpdp*`, `src/app/api/dpdp`, `src/lib/servi
 
 See [KNOWLEDGE-MAP.md](KNOWLEDGE-MAP.md) for what this repository is for and what the other repositories are for (updated 14 Nov 2026).
 
-Version history is in [CHANGELOG.md](CHANGELOG.md) (current version 0.1.0).
+Version history is in [CHANGELOG.md](CHANGELOG.md) (current version 0.3.0, not released yet; the released site is 0.2.10, see the changelog).
