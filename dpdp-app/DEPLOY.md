@@ -65,7 +65,7 @@ Pages detects `bun.lock` and installs with bun. `wrangler.toml` in this director
 pins the output directory.
 
 ### B. GitHub Actions deploy (`.github/workflows/dpdp-app-deploy.yml`)
-In `FChecklist/compliance-tracker`, this workflow runs on every push to `main` that touches `dpdp-app/**`. In `veridian-dpdp` the copy runs only when started by hand (`workflow_dispatch`), so merging a PR here deploys nothing. Before the owner deploys 0.3.0, apply migration 0764 (see `docs/invite-approval-deploy-order.md`). The workflow is a **no-op until**
+In `FChecklist/compliance-tracker`, this workflow runs on every push to `main` that touches `dpdp-app/**`. In `veridian-dpdp` the copy runs only when started by hand (`workflow_dispatch`), so merging a PR here deploys nothing. Before the owner deploys 0.3.1, apply migrations 0764 and 0765 (see `docs/invite-approval-deploy-order.md`). The workflow is a **no-op until**
 these exist in the repository settings:
 
 | Kind | Name | Where from |
