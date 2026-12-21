@@ -4,6 +4,12 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.4.0 - not released yet (MINOR) - BRD batch 1
+
+- Not deployed, not released. Details, file references and what is not done: dpdp-app/CHANGELOG.md, 0.4.0 entry.
+- Four BRD items in the database and app code: consent-link token stored as a hash, Grievance Officer designation, 30-day internal target for grievances, and a proposal to move the Monday digest to 09:00 IST (`db/pending-migrations/0767`, marked DO NOT APPLY).
+- Version pins moved to 0.4.0 in package.json, public/version.json, the health route, the footer on every served page and KNOWLEDGE-MAP.md.
+
 ## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; owner decision on the pending-owner receipt recorded
 
 `not released`: not merged, not deployed, not applied to any database. Apply migrations 0764 and 0768 before this app goes live (`docs/invite-approval-deploy-order.md`).

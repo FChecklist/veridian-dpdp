@@ -1,5 +1,5 @@
 import type { IcpItem, IcpItemInput, IcpStage, IcpStatus } from "@/lib/icp"
-import type { BreachInput, BreachUpdate, ErasureInput, EvidenceInput, EvidencePack, ProveOverview, RequestInput, RequestOutcome } from "@/lib/icp-prove"
+import { grievanceOfficerDueOn, type BreachInput, type BreachUpdate, type ErasureInput, type EvidenceInput, type EvidencePack, type ProveOverview, type RequestInput, type RequestOutcome } from "@/lib/icp-prove"
 import type { GroupAnswerKind, ObligationRow, ViewerContext } from "@/lib/dpdp-onepage/view-model"
 import type { DpdpClient, RpcError } from "./client"
 import type {
@@ -184,8 +184,15 @@ export async function updateBreach(client: DpdpClient, orgId: string, breachId: 
   const { error } = await client.rpc("dpdp_icp_breach_update", { p_org_id: orgId, p_breach_id: breachId, p: input })
   if (error) throw new RpcFailure(error)
 }
+// Project: DPDP (P07)   Version: 0.3.0   Change ID: CHG-DPDP-20261221-001   Date: 2026-12-21
+// logRequest: a grievance always goes to the database with an officer target date (30 days after it arrived when the caller gives none). BRD batch 1, item 3.
 export async function logRequest(client: DpdpClient, orgId: string, input: RequestInput): Promise<{ ref: string; dueOn: string }> {
-  const { data, error } = await client.rpc("dpdp_icp_request_log", { p_org_id: orgId, p: input })
+  // "Today" in India (UTC+5:30) when the caller gives no arrival date, so the 30 days start on the right day.
+  const istToday = new Date(Date.now() + 19_800_000).toISOString().slice(0, 10)
+  const p: RequestInput = input.type === "grievance"
+    ? { ...input, officerDueOn: grievanceOfficerDueOn(input.receivedOn ?? istToday, input.officerDueOn) }
+    : input
+  const { data, error } = await client.rpc("dpdp_icp_request_log", { p_org_id: orgId, p })
   if (error) throw new RpcFailure(error)
   return data as { ref: string; dueOn: string }
 }

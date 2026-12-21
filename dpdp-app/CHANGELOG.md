@@ -2,6 +2,32 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.4.0 - not released yet (MINOR) - BRD batch 1 (change CHG-DPDP-20261221-001, 21 Dec 2026)
+
+`released` is not set. This entry does not say that anything has been deployed, migrated or tested on a live system. Nothing in this batch was run against any database.
+
+**Why.** The owner approved, on 21 Dec 2026, the first batch of the gaps between the DPDP BRD and this product (review: audit-reports `DPDP-BRD-GAP.md`, section 5 P1 items 9, 6, 7 and 1). Four small items: (1) a consent-link token is stored as a hash, not as the plain token, (2) the Grievance Officer has a designation, (3) a grievance gets a 30-day internal target when the caller gives none, (4) the Monday digest is proposed to move to 09:00 IST.
+
+**What.**
+- **Item 3, grievance officer target (app code, tested).** `dpdp-app/src/lib/icp-prove.ts:41` `GRIEVANCE_OFFICER_TARGET_DAYS = 30`; `:47` `grievanceOfficerDueOn(receivedOn, given)`: the caller's date when given, else receivedOn plus 30 days, and a malformed date throws. `dpdp-app/src/lib/api.ts:189-196` `logRequest` adds `officerDueOn` to the grievance request it sends. `dpdp-app/src/lib/icp-prove-mock.ts:175` and `:183` return it from the offline mock. The 90-day date stays the statutory clock.
+- **Item 1, consent token as a hash (proposed migration 0765).** `db/pending-migrations/0765_dpdp_consent_token_hash.sql`: defines `dpdp.token_sha256` (same rule as `dpdp.email_token_hash` in 0606), adds `consent_token.token_hash`, fills it for existing rows (`:40`), adds a unique index (`:45`), and switches the two readers that looked links up by plain token (`:51` preview, `:106` single answer) to the hash. Single use is unchanged (`:128`, `acted_at`). The plain token is NOT cleared in this batch (see Not done).
+- **Item 2, Grievance Officer designation (proposed migration 0766).** `db/pending-migrations/0766_dpdp_grievance_officer_designation.sql:14`: an optional `designation` column with a 2 to 120 character rule.
+- **Item 4, Monday digest at 09:00 IST (proposed migration 0767, DO NOT APPLY).** `db/pending-migrations/0767_dpdp_monday_digest_0900_ist.sql:16` (marked), `:28` moves `dpdp-monday-digest` to `30 3 * * 1` (03:30 UTC Monday = 09:00 IST); `:32` moves `dpdp-monday-retry` to `30 4,6,9 * * 1`. The retries must move with the digest, or the 01:30 UTC retry would send the digest at 07:00 IST.
+- **Down files** for all three: `db/pending-migrations/down/0765_dpdp_consent_token_hash.down.sql` (puts back the two plain-token readers; keeps the hash column because 0752 reads it), `down/0766_...down.sql:12` (drops the column), `down/0767_...down.sql:10` and `:14` (restore `30 0 * * 1` and `30 1,3,6 * * 1`).
+- **Version 0.4.0** in `dpdp-app/package.json`, `dpdp-app/public/version.json`, `dpdp-app/src/lib/public-surface.mjs`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/scripts/site-health.mjs`, the footer line on every served page, and `KNOWLEDGE-MAP.md:15`. `dpdp-app/src/lib/release-0-2-2.test.ts` pins are moved to 0.4.0 with them.
+
+**Tests.** `dpdp-app/src/lib/dpdp-brd-batch1.test.ts` covers the 30-day helper (including month, year and leap-day rollover and malformed dates), the `logRequest` wiring, the mock, the text of the three migrations and their down files (including that 0767 moves the retries too), and the 0.4.0 pins. These tests have not run yet: the first run is the CI run on the PR.
+
+**Not verified.** The SQL is not run against Postgres. The reader functions in 0765 are copies of the reference copies in `db/reference-migrations-from-compliance-tracker/` (0725 and 0609), which were taken on 3 Nov 2026; the live database may hold newer versions. `dpdp.token_sha256` is called by 0752 but is not defined anywhere in this repo.
+
+**Not done (listed so they are not mistaken for done).**
+- The writer that mints consent tokens is in compliance-tracker, not in this repo. It must store `token_hash` before 0765 is applied, or new links will not be found.
+- Clearing the plain token from existing rows (an irreversible step) is left for a later owner decision.
+- The display of the Grievance Officer designation: no screen or function in this repo shows a tenant's officer from the database (the AI-link payload in `db/reference-migrations-from-compliance-tracker/0720_dpdp_ai_link_hide_emails_default.sql:194` is built by a function that lives in compliance-tracker). The VERIDIAN contact page names the company officer; its designation is an owner fact that was not supplied.
+- The grievance officer target is only stored once compliance-tracker's `dpdp_icp_request_log` reads `p.officerDueOn`. Today the database ignores the extra key.
+- Migration numbering: `db/reference-migrations-from-compliance-tracker/README.md` says the numbers belong to one global sequence owned by compliance-tracker. The 0765 to 0767 numbers follow the owner's instruction and need that owner's confirmation.
+- Version: PR 55 (0.3.2) merges first; this batch is rebased on it and moved from 0.3.0 to 0.4.0 (MINOR). Migrations 0765 to 0767 stay reserved for this PR (0768 is PR 55's).
+
 ## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; receipt decision recorded
 
 `not released`: not merged, not deployed. Apply migrations 0764 and 0768 before this app goes live: see `docs/invite-approval-deploy-order.md`.
