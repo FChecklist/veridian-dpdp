@@ -95,10 +95,15 @@ begin
   )
   select array_agg(distinct nm order by nm) into v_all from closure;
 
-  if v_direct is distinct from (select array_agg(x order by x) from unnest(v_expected_direct) x) then
+  -- Sort both sides the same way before comparing. proname has the "C" collation but the expected lists carry the database
+  -- collation, so on a database built with en_US.utf8 (the CI service container) the two orders can differ. Equal sets must compare equal.
+  v_direct := (select array_agg(x order by x collate "C") from unnest(v_direct) x);
+  v_all := (select array_agg(x order by x collate "C") from unnest(v_all) x);
+
+  if v_direct is distinct from (select array_agg(x order by x collate "C") from unnest(v_expected_direct) x) then
     raise exception 'ASSERT FAILED: the functions that write dpdp.membership are not the expected 15. Found: %. Add any new one to Part 3 of this file.', v_direct;
   end if;
-  if v_all is distinct from (select array_agg(x order by x) from unnest(v_expected_direct || v_expected_callers) x) then
+  if v_all is distinct from (select array_agg(x order by x collate "C") from unnest(v_expected_direct || v_expected_callers) x) then
     raise exception 'ASSERT FAILED: the write paths (direct writers plus their callers) are not the expected 20. Found: %', v_all;
   end if;
   -- Every one of them is SECURITY DEFINER (that is why the revoke is safe).
