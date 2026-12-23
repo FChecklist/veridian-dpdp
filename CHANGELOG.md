@@ -4,6 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.3.0 - 23 Dec 2026 (MINOR, not deployed)
+
+- Owner UX decision OD-10, option A: "Where it is kept", "Who looks after it?" and "Where the original is kept" are a dropdown of the usual answer plus "Other (write it)"; the stored text keeps the same shape. Five other fields stay typed pending an owner decision. Details: dpdp-app/CHANGELOG.md, 0.3.0 entry. No migration; payments stay off.
+
 ## 0.2.10 - 17 Dec 2026 (PATCH)
 
 - Version bump for the current head of main (59c3fa9). Details: dpdp-app/CHANGELOG.md, 0.2.10 entry. Wording and guard changes only; payments stay off.
