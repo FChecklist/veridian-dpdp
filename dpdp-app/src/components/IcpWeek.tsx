@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react"
 import { applyIcpRules, confirmIcpItems, fetchIcpRegister, fetchIcpStatus, retireIcpItem, saveIcpItem, signOffIcpStage, startIcpRegister } from "@/lib/api"
 import type { DpdpClient } from "@/lib/client"
 import { ProvePanel } from "./ProvePanel"
+import { ChoiceOrText } from "./ChoiceOrText"
+import { USUAL } from "@/lib/usual-answers"
 import {
   AGREEMENT_LABEL, BASIS_LABEL, KIND_LABEL, KIND_LABEL_PLURAL, PRINCIPAL_LABEL, SENSITIVITY_LABEL, STAGES, STAGE_INFO, STATUS_WORD,
   looksLikePerson, retentionLine, weekLine,
@@ -123,6 +125,7 @@ function Register(p: {
   const [kind, setKind] = useState<IcpKind>("data_set")
   const [name, setName] = useState("")
   const [where, setWhere] = useState("")
+  const [round, setRound] = useState(0)
   const [retiring, setRetiring] = useState<{ id: string; reason: string } | null>(null)
   const bad = name.trim() !== "" && looksLikePerson(name)
   const kinds = (["data_set", "system", "vendor", "person_group"] as IcpKind[]).filter((k) => p.items.some((i) => i.kind === k))
@@ -177,11 +180,12 @@ function Register(p: {
         </div>
       ))}
       {p.canEdit && (
-        <form className="flex gap-2 flex-wrap items-end" onSubmit={(e) => { e.preventDefault(); if (!bad && name.trim()) { p.onAdd({ kind, name: name.trim(), ...(where.trim() ? { whereHeld: where.trim() } : {}) }); setName(""); setWhere("") } }} aria-label="Add a line to your register">
+        <form className="flex gap-2 flex-wrap items-end" onSubmit={(e) => { e.preventDefault(); if (!bad && name.trim()) { p.onAdd({ kind, name: name.trim(), ...(where.trim() ? { whereHeld: where.trim() } : {}) }); setName(""); setWhere(""); setRound((n) => n + 1) } }} aria-label="Add a line to your register">
           <label style={{ fontSize: 13 }}>What is it?<br />
             <select value={kind} onChange={(e) => setKind(e.target.value as IcpKind)} style={field} aria-label="What kind of line">{(Object.keys(KIND_LABEL) as IcpKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
           <label style={{ fontSize: 13 }}>Name<br /><input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. Student admission files" style={{ ...field, width: 240 }} aria-label="Name of the line" /></label>
-          <label style={{ fontSize: 13 }}>Where it is kept (optional)<br /><input value={where} onChange={(e) => setWhere(e.target.value)} maxLength={160} placeholder="e.g. School ERP" style={{ ...field, width: 220 }} aria-label="Where it is kept" /></label>
+          {/* OD-10: "Where it is kept (optional)" is the usual answer or "Other (write it)". `round` starts the dropdown afresh after each line is added. */}
+          <div style={{ fontSize: 13 }}><ChoiceOrText key={round} label="Where it is kept (optional)"ownLabel="Your own words for the place it is kept" value={where} onChange={setWhere} usual={USUAL.whereHeld} maxLength={160} style={{ ...field, width: 220 }} /></div>
           <button type="submit" disabled={p.busy || bad || !name.trim()} className="font-bold text-white rounded-lg" style={btn}>Add to register</button>
           {bad && <span role="alert" style={{ fontSize: 13, color: "#8a1c1c" }}>That looks like a person&apos;s contact. Name the kind of data or the system instead.</span>}
         </form>
@@ -215,8 +219,9 @@ function Editor({ item, busy, onSave }: { item: IcpItem; busy: boolean; onSave: 
   })
   return (
     <div role="group" aria-label={`Classify ${item.name}`} className="grid gap-3 mt-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", fontSize: 13 }}>
-      <label>Where it is kept<br /><input style={field} value={whereHeld} maxLength={160} onChange={(e) => setWhere(e.target.value)} /></label>
-      <label>Who looks after it? (a role, not a name)<br /><input style={field} value={holder} maxLength={120} onChange={(e) => setHolder(e.target.value)} placeholder="e.g. Admissions office" /></label>
+      {/* OD-10: the usual answer or "Other (write it)"; the same one line of text is saved, so older lines still open with their own words. */}
+      <ChoiceOrText label="Where it is kept" ownLabel="Your own words for the place it is kept" value={whereHeld} onChange={setWhere} usual={USUAL.whereHeld} maxLength={160} style={field} />
+      <ChoiceOrText label="Who looks after it? (a role, not a name)" ownLabel="Your own words for the role that looks after it" value={holder} onChange={setHolder} usual={USUAL.holderLabel} maxLength={120} style={field} />
       {personal && <>
         <label>Whose data is it?<br /><select style={field} value={principalType} onChange={(e) => setPrincipal(e.target.value as PrincipalType | "")}><option value="">Choose…</option>{(Object.keys(PRINCIPAL_LABEL) as PrincipalType[]).map((k) => <option key={k} value={k}>{PRINCIPAL_LABEL[k]}</option>)}</select></label>
         <label>Is it children&apos;s data (under 18)?<br /><select style={field} value={children} onChange={(e) => setChildren(e.target.value as "" | "yes" | "no")}><option value="">Choose…</option><option value="yes">Yes, children</option><option value="no">No, adults only</option></select></label>

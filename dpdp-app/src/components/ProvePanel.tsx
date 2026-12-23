@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { addEvidence, closeErasure, closeRequest, fetchEvidencePack, fetchProveOverview, logBreach, logErasure, logRequest, signOffIcpStage, updateBreach, withdrawEvidence } from "@/lib/api"
 import type { DpdpClient } from "@/lib/client"
 import { looksLikePerson } from "@/lib/icp"
+import { USUAL } from "@/lib/usual-answers"
+import { ChoiceOrText } from "./ChoiceOrText"
 import {
   EVIDENCE_LABEL, EVIDENCE_NOTE, OUTCOME_LABEL, PROVE_PROMISE, REQUEST_LABEL, TRIGGER_LABEL, VIA_LABEL, niceDate, packToHtml, sha256Hex, shortHash,
   type ArrivedVia, type BreachWire, type ErasureTrigger, type EvidenceKind, type ProveOverview, type RequestOutcome, type RequestType,
@@ -108,6 +110,7 @@ function Evidence({ ov, disabled, forItem, clearItem, onAdd, onWithdraw, onNothi
   const [kind, setKind] = useState<EvidenceKind>("policy")
   const [title, setTitle] = useState("")
   const [reference, setReference] = useState("")
+  const [round, setRound] = useState(0)
   const [on, setOn] = useState("")
   const [file, setFile] = useState<{ name: string; size: number; sha: string } | null>(null)
   const [hashing, setHashing] = useState(false)
@@ -125,7 +128,7 @@ function Evidence({ ov, disabled, forItem, clearItem, onAdd, onWithdraw, onNothi
     e.preventDefault()
     if (!ready) return
     onAdd({ kind: k as EvidenceKind, title: title.trim(), ...(reference.trim() ? { reference: reference.trim() } : {}), ...(file ? { filename: file.name, sha256: file.sha, sizeBytes: file.size } : {}), ...(on ? { evidenceOn: on } : {}), ...(forItem ? { itemId: forItem.id } : {}) })
-    setTitle(""); setReference(""); setOn(""); setFile(null)
+    setTitle(""); setReference(""); setOn(""); setFile(null); setRound((n) => n + 1)
   }
   return (
     <Box id="icp-evidence-h" title={`Records you hold${ov.counts.evidenceThisWeek ? ` · ${ov.counts.evidenceThisWeek} this week` : ""}`}>
@@ -138,7 +141,8 @@ function Evidence({ ov, disabled, forItem, clearItem, onAdd, onWithdraw, onNothi
         <label>The file (optional; it stays on your device)<br /><input type="file" onChange={(e) => void pick(e.target.files?.[0])} aria-label="Choose the file" /></label>
         {hashing && <span>Working out the fingerprint…</span>}
         {file && <span data-testid="icp-fingerprint">Fingerprint: <code>{shortHash(file.sha)}</code> ({file.name})</span>}
-        <label>Where the original is kept<br /><input style={{ ...field, width: "100%" }} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} placeholder="e.g. Admin office, cabinet 3" aria-label="Where the original is kept" /></label>
+        {/* OD-10: the usual answer or "Other (write it)"; the same one line of text is saved as the reference. `round` starts it afresh after each record. */}
+        <ChoiceOrText key={round} label="Where the original is kept" ownLabel="Your own words for the place of the original" value={reference} onChange={setReference} usual={USUAL.evidenceReference} maxLength={200} style={{ ...field, width: "100%" }} />
         <label>Date of the record (optional)<br /><input type="date" style={field} value={on} onChange={(e) => setOn(e.target.value)} aria-label="Date of the record" /></label>
         {bad && <span role="alert" style={{ color: "#8a1c1c" }}>That looks like a person&apos;s e-mail or phone number. Describe the record without it.</span>}
         <div className="flex gap-2 flex-wrap"><button type="submit" disabled={disabled || !ready} className="font-bold text-white rounded-lg" style={btn}>Record it</button>
