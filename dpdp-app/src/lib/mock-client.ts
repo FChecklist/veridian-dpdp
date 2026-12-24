@@ -947,14 +947,14 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_answers_all": {
           const org = orgOf(args?.p_org_id)
           const who = org && viewerIn(org, me)
-          if (!org || !who) return fail("Organisation not found", "P0002")
+          if (!org || !who) return fail("Organisation not found")
           if (fn === "dpdp_answers_mine") return ok(answerItems(org, me))
           if (fn === "dpdp_answers_submit") {
             const saved = saveAnswers(org, me, args?.p_answers)
             save(state)
             return ok({ ok: true, saved })
           }
-          if (who.kind === "staff" || who.kind === "parent") return fail("Only the people who see the whole organisation can change this", "42501")
+          if (who.kind === "staff") return fail("Only the people who see the whole organisation can change this")
           return ok(answerLines(org).flatMap((x) => Object.entries(state.answers?.[org.id]?.[x.id] ?? {})
             .map(([email, a]) => ({ itemId: x.id, name: x.name, membershipId: `m-${org.id}-${email}`, holds: a.holds, whereText: a.where }))))
         }
