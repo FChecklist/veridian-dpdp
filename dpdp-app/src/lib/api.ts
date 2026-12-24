@@ -948,3 +948,15 @@ export async function saveOfficer(client: DpdpClient, orgId: string, officer: { 
   const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation ?? null })
   if (error) throw new RpcFailure(error)
 }
+
+// Publish and unpublish the public page (drizzle/0778). The database refuses publishing while the owner's switch is off.
+export async function publishPage(client: DpdpClient, orgId: string): Promise<{ slug: string; version: number }> {
+  const { data, error } = await client.rpc("dpdp_publish_page", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return data as { slug: string; version: number }
+}
+
+export async function unpublishPage(client: DpdpClient, orgId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_unpublish_page", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+}

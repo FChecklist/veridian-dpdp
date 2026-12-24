@@ -5,7 +5,7 @@
  *
  * DOES NOT PROVE: any database rule, role or token (the mock stands in), any e-mail, or the Cloudflare routing of /o/<slug>.
  * The three tests are separate worlds: the mock cannot carry a client the firm adds to that client's own sign-in.
- * The app has NO publish button, so publishing is not driven here; the public page is only rendered from the saved words.
+ * Publish is pressed with the public-page switch off (mock), so only the refusal is seen here; the public page is then rendered from the saved words.
  */
 import { expect, test, type Page } from "@playwright/test"
 import { serveClientPage } from "../src/lib/client-page"
@@ -69,6 +69,11 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await page.getByLabel("Policy text", { exact: true }).fill(policy)
   await page.getByRole("button", { name: "Save policy", exact: true }).click()
   await expect(page.getByText("Saved as version 1.")).toBeVisible()
+  const section = page.getByRole("region", { name: "DPDP policy" })
+  await section.getByRole("button", { name: "Publish public page", exact: true }).click()
+  await expect(section.getByRole("status").filter({ hasText: "Public pages are not switched on yet" })).toBeVisible()
+  await section.getByRole("button", { name: "Unpublish public page", exact: true }).click()
+  await expect(section.getByRole("status").filter({ hasText: "The public page is not published." })).toBeVisible()
 
   await page.getByRole("button", { name: "Start from the library" }).click()
   await expect(page.getByRole("status").filter({ hasText: "added from the library" })).toBeVisible()

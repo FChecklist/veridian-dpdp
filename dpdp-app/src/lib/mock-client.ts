@@ -870,6 +870,14 @@ export function createMockClient(scenario?: string): DpdpClient {
           save(state)
           return ok({ ok: true })
         }
+        // drizzle 0778. The mock keeps the public-page switch off, as the database starts: publishing is refused.
+        case "dpdp_publish_page":
+        case "dpdp_unpublish_page": {
+          const org = orgOf(args?.p_org_id)
+          const kind = org ? viewerIn(org, me)?.kind : undefined
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          return fn === "dpdp_publish_page" ? fail("Public pages are not switched on yet") : ok({ ok: true })
+        }
         case "dpdp_set_contact_kind": {
           // drizzle 0773. The mock keeps no contact types.
           return ok({ ok: true })
