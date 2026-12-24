@@ -498,6 +498,16 @@ function Page({
   const { org, viewer: v, rows } = page
   const viewer = viewerContext(v)
   const createClient = async (c: NewClient) => { await createClientOrg(client, c.name, c.product, c.ownerEmail) }
+  // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
+  // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.
+  const [ownFirmId, setOwnFirmId] = useState<string | null>(null)
+  const mayBeOwnFirm = viewer.kind === "owner" && org.product === "firm" && clients.length === 0
+  useEffect(() => {
+    if (!mayBeOwnFirm) return
+    let cancelled = false
+    fetchOrgSetup(client, org.id).then((s) => { if (!cancelled && !s.setUpBy) setOwnFirmId(org.id) }, () => {})
+    return () => { cancelled = true }
+  }, [client, org.id, mayBeOwnFirm])
 
   // Same branching, in the same order, as src/app/dpdp/(app)/home/page.tsx
   // on main, which is the source of truth for who sees which screen first
@@ -570,7 +580,7 @@ function Page({
       <TestModeBanner client={client} orgId={org.id} isOwner={viewer.kind === "owner"} />
       <DeviceCopy savedAt={copyInfo.savedAt} offline={copyInfo.offline} pending={copyInfo.pending} email={email} />
       <div className="max-w-[1240px] mx-auto px-5 pt-3 flex justify-end items-center gap-3 flex-wrap" style={{ fontSize: 12.5, color: "var(--dpdp-ink3)" }}>
-        {clients.length > 0 && view === "page" && (
+        {(clients.length > 0 || ownFirmId === org.id) && view === "page" && (
           // WO-DPDP-010 §3 "CA firm view": DpdpShell's "🧾 My clients (N)"
           // entry, shown for ANY identity named CA manager/partner on at
           // least one client org, whatever their role in the current one.
@@ -630,7 +640,8 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
   if (error) return <ErrorScreen message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} onSignOut={onSignOut} />
   if (!areas || !setup) return <Loading />
   // The Grievance Officer can be named at the first visit too (drizzle/0777).
-  const officer = <OfficerForm client={client} orgId={org.id} />
+  // The space below keeps "Save officer" clear of the fixed billing button at the lower left (DPDP-083).
+  const officer = <div style={{ paddingBottom: 80 }}><OfficerForm client={client} orgId={org.id} /></div>
   if (setup.setUpBy && !setup.ownerConfirmedAt) {
     return (
       <>
