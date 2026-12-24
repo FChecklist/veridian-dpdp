@@ -923,3 +923,28 @@ export async function clearMyNominee(client: DpdpClient): Promise<RightResult> {
   if (error) throw new RpcFailure(error)
   return data as RightResult
 }
+
+// Project: DPDP (P07)   Change ID: CHG-DPDP-20261224-001   Date: 2026-12-24
+// The client's own policy text and Grievance Officer (drizzle/0776, 0777). The server decides who may; staff are refused.
+export type PolicyState = { text: string; versions: Array<{ version: number; savedOn: string }> }
+export type OfficerState = { name: string | null; email: string | null; designation: string | null }
+
+export async function fetchPolicy(client: DpdpClient, orgId: string): Promise<PolicyState> {
+  const { data, error } = await client.rpc("dpdp_policy_state", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return data as PolicyState
+}
+export async function savePolicy(client: DpdpClient, orgId: string, text: string): Promise<number> {
+  const { data, error } = await client.rpc("dpdp_save_policy", { p_org_id: orgId, p_text: text })
+  if (error) throw new RpcFailure(error)
+  return (data as { version: number }).version
+}
+export async function fetchOfficer(client: DpdpClient, orgId: string): Promise<OfficerState> {
+  const { data, error } = await client.rpc("dpdp_officer_state", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return data as OfficerState
+}
+export async function saveOfficer(client: DpdpClient, orgId: string, officer: { name: string; email: string; designation?: string }): Promise<void> {
+  const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation || null })
+  if (error) throw new RpcFailure(error)
+}

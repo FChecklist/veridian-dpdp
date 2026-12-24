@@ -16,7 +16,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { FACTS, HIDDEN_PAGES, PRIVATE_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, parseHeadersFile, parseRobots, renderSitemap, resolveHeaders } from "./public-surface.mjs"
+import { CLIENT_PAGES, FACTS, HIDDEN_PAGES, PRIVATE_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, parseHeadersFile, parseRobots, renderSitemap, resolveHeaders } from "./public-surface.mjs"
 import {
   AI_SURFACES,
   FORBIDDEN_PATTERNS,
@@ -29,6 +29,7 @@ import {
   publicSurfaceFiles,
   scanWall,
 } from "../../scripts/check-two-doors.mjs"
+import { renderClientPage } from "./client-page"
 
 const APP = resolve(import.meta.dir, "../..")
 const read = (rel: string) => readFileSync(join(APP, rel), "utf8")
@@ -243,5 +244,23 @@ describe("(e) same content for machines and people", () => {
         expect(surfaceSource(rel), `${rel} names ${h.prefix}`).not.toContain(h.prefix)
       }
     }
+  })
+})
+
+describe("the client page /o/<slug> (DPDP-043)", () => {
+  const html = renderClientPage({ name: "Fixture Traders", policy: { text: "Our policy.", version: 1, savedOn: "2026-12-24" }, officer: { name: "Fixture Officer", email: "officer@fixture.test", designation: null } })
+  test("is the one listed client route, served by a Function that exists", () => {
+    expect(CLIENT_PAGES.map((p) => p.prefix)).toEqual(["/o/"])
+    for (const p of CLIENT_PAGES) expect(read(p.fn)).toContain("serveClientPage")
+  })
+  test("its output passes the wall, names no private address, and carries no AI instruction", () => {
+    expect(scanWall(html)).toEqual([])
+    expect(findAppHost(html)).toEqual([])
+    expect(findAiInstructions(html, { aiSurface: true })).toEqual([])
+    expect(html).toContain('content="noindex, nofollow"')
+  })
+  test("while unapproved, no public surface links to it and the sitemap has no client page", () => {
+    for (const rel of publicSurfaceFiles()) expect(surfaceSource(rel), rel).not.toMatch(/href="(https:\/\/[^"/]+)?\/o\//)
+    expect(renderSitemap(SITEMAP_PAGES.map((p) => ({ path: p.path, lastmod: "2026-12-24" })))).not.toContain("/o/")
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
-import { fetchMyAccount, saveProfile } from "@/lib/api"
+import { fetchMyAccount, saveOfficer, saveProfile } from "@/lib/api"
 import type { MyAccountPayload, ProfileProgress } from "@/lib/rpc-types"
 
 // "Complete your profile": a calm card with a progress figure. Every field is optional and nothing waits on it; a value that does not fit is
@@ -46,10 +46,18 @@ export function ProfileCard({ client, orgId }: { client: DpdpClient; orgId: stri
     }
     try {
       const r = await saveProfile(client, body, orgId)
+      // One entry fills both places: the officer record too (drizzle/0777), when both name and e-mail are there.
+      const officerName = draft.dpoName ?? (stored.dpoName as string | undefined)
+      const officerEmail = draft.dpoEmail ?? (stored.dpoEmail as string | undefined)
+      let officerNote: string | null = null
+      if (!isFirm && (draft.dpoName !== undefined || draft.dpoEmail !== undefined) && officerName?.trim() && officerEmail?.trim()) {
+        try { await saveOfficer(client, orgId, { name: officerName, email: officerEmail }) } catch (err) { officerNote = err instanceof Error ? err.message : String(err) }
+      }
       setProgress(r.profile)
       setDraft({})
       setDeclared(null)
       setNote(r.ignored.length > 0 ? `Saved. We left out ${r.ignored.length === 1 ? "one value" : `${r.ignored.length} values`} that did not look right; you can try again any time.` : r.note ?? "Saved. Thank you.")
+      if (officerNote) setNote(officerNote)
       setAccount(await fetchMyAccount(client, orgId))
     } catch (err) {
       setNote(err instanceof Error ? err.message : String(err))
