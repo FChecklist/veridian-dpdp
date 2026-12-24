@@ -217,6 +217,10 @@ select zz_wp.ok((select m.state = 'active' and m.level = 'staff' and m.joined_vi
                  where i.primary_email = 'wp-named@fixture.test' and m.org_id = 'wp_org'), '3.14 the named person got a membership row through the helper');
 select zz_wp.ok((select first_visit_seen_at is not null from dpdp.membership where id = 'm_wp_owner'), '3.14 the owner first_visit_seen_at was written');
 
+select zz_wp.ok((zz_wp.as_app('wp-owner@fixture.test', format('select public.dpdp_complete_owner_first_visit(%L, %L::jsonb)', 'wp_org',
+    json_build_array(json_build_object('area', :'wp_area', 'na', true))::text)) ->> 'ok') = 'true', '3.14 the does-not-apply branch succeeds');
+update dpdp.obligation set state = 'open' where org_id = 'wp_org' and state = 'not_applicable';
+
 -- 3.15 dpdp_assign_person (INSERT via dpdp__find_or_create_membership).
 select o.id as wp_ob from dpdp.obligation o where o.org_id = 'wp_org' and o.state not in ('closed', 'submitted', 'not_applicable') order by o.id limit 1 \gset
 select zz_wp.ok((zz_wp.as_app('wp-owner@fixture.test', format('select public.dpdp_assign_person(%L, %L)', :'wp_ob', 'wp-assigned@fixture.test')) ->> 'ok') = 'true', '3.15 dpdp_assign_person succeeds as app_runtime');
@@ -250,20 +254,27 @@ select zz_wp.app_must_fail('wp-owner@fixture.test', $q$select public.dpdp__find_
 select zz_wp.app_must_fail('wp-owner@fixture.test', $q$select dpdp.erase_person('id_wp_staff', 'test')$q$, '42501');
 select zz_wp.ok((select count(*) from dpdp.membership where id = 'm_wp_staff' and state = 'active') = 1, '4.x the refused helper calls changed nothing');
 
--- ---- Finding F-2 (printed, not failed) ------------------------------------------------------------------------------
--- Which of the paths above wrote an e-mail address into dpdp.event (hash-chained, cannot be rewritten at erasure)?
--- D-EVENT: old rows are report-only; rows added after the decision are checked. This is the list for the audit brief.
+-- ---- 0771 (finding F-2): the History rows written by the seven redefined functions carry no e-mail address ---------------
 do $$
 declare
-  v_kinds text;
+  v_kinds constant text[] := array['membership_first_visit_acknowledged', 'membership_said_not_me', 'organisation_owner_confirmed',
+    'membership_named_in_role', 'obligation_not_my_job', 'obligation_assigned', 'ai_draft_confirmed', 'organisation_created'];
+  v_missing text;
+  v_bad text;
+  v_other text;
 begin
-  select string_agg(distinct e.kind, ', ' order by e.kind) into v_kinds
-  from dpdp.event e
+  select string_agg(k, ', ') into v_missing from unnest(v_kinds) k
+  where not exists (select 1 from dpdp.event e where e.kind = k and e.occurred_at >= (select at from zz_wp.run_started));
+  if v_missing is not null then raise exception 'ASSERT FAILED: no History row was written for: %, so the e-mail check proves nothing', v_missing; end if;
+  select string_agg(distinct e.kind, ', ') into v_bad from dpdp.event e
+  where e.occurred_at >= (select at from zz_wp.run_started) and e.kind = any (v_kinds)
+    and position('@' in coalesce(e.summary, '') || ' ' || coalesce(e.actor_label, '') || ' ' || coalesce(e.detail, '')) > 0;
+  if v_bad is not null then raise exception 'ASSERT FAILED: these History kinds still contain an e-mail address: %', v_bad; end if;
+  -- Writers outside F-2's list are reported, not failed.
+  select string_agg(distinct e.kind, ', ' order by e.kind) into v_other from dpdp.event e
   where e.occurred_at >= (select at from zz_wp.run_started)
     and position('@' in coalesce(e.summary, '') || ' ' || coalesce(e.actor_label, '') || ' ' || coalesce(e.detail, '')) > 0;
-  if v_kinds is not null then
-    raise notice 'FINDING F-2: these History event kinds, written by the paths tested above, contain an e-mail address: %', v_kinds;
-  end if;
+  if v_other is not null then raise notice 'OPEN: other History kinds still contain an e-mail address: %', v_other; end if;
 end $$;
 
 drop schema zz_wp cascade;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0770 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0771 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -127,6 +127,12 @@ down770="$root/db/pending-migrations/down/0770_dpdp_event_append_only.down.sql"
 echo "== 0770 up (dpdp.event is append-only for the app roles)"
 apply_file "$up770"
 apply_file "$up770"
+# 0771: seven functions stop writing e-mail addresses into new History rows. Applied twice.
+up771="$root/db/pending-migrations/0771_dpdp_events_without_email.sql"
+down771="$root/db/pending-migrations/down/0771_dpdp_events_without_email.down.sql"
+echo "== 0771 up (no e-mail address in new History rows)"
+apply_file "$up771"
+apply_file "$up771"
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -171,6 +177,9 @@ if [ "$mode" = "full" ]; then
   psql_run -f "$down770"
   psql_run -f "$here/0770_rollback_checks.sql"
   apply_file "$up770"
+  echo "== 0771 down, then up again (rollback round trip)"
+  psql_run -f "$down771"
+  apply_file "$up771"
   echo "== 0764 up again (idempotency: applied twice)"
   apply_file "$up"
   apply_file "$up"
