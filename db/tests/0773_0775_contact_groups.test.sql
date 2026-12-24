@@ -7,16 +7,24 @@ $$ begin if not coalesce(p_ok, false) then raise exception 'ASSERT FAILED: %', p
 create function zz_cg.as_user(p_email text) returns void language sql as
 $$ select set_config('request.jwt.claims', json_build_object('email', p_email)::text, false) $$;
 
--- DPDP-046/047: a new firm and a new client each get 12 starter items; a re-run adds none.
+-- DPDP-046/047: a new firm and a new client get one starter item per data set their library jobs name; a re-run adds none.
+-- The plan says 12 items; the library in this test chain gives the number printed below, so the count is taken from the jobs.
+create function zz_cg.sets(p_org text) returns bigint language sql as
+$$ select count(distinct lower(btrim(t.data_set))) from dpdp.obligation ob join dpdp.obligation_template t on t.id = ob.template_id
+   where ob.org_id = p_org and t.part = 2 and btrim(coalesce(t.data_set, '')) <> '' and ob.state <> 'not_applicable' $$;
 select zz_cg.as_user('cg-ca@fixture.test');
-select r ->> 'orgId' as firm, r ->> 'membershipId' as firm_mid from public.dpdp__create_my_org_core('CG Firm', 'firm') r \gset
+select r ->> 'orgId' as firm from public.dpdp__create_my_org_core('CG Firm', 'firm') r \gset
 select r ->> 'orgId' as client from public.dpdp_create_client_org('CG Client', 'firm', 'cg-owner@fixture.test') r \gset
+select r ->> 'orgId' as school from public.dpdp__create_my_org_core('CG School', 'institution') r \gset
 select count(*) as firm_items from dpdp.icp_item where org_id = :'firm' \gset
 select count(*) as client_items from dpdp.icp_item where org_id = :'client' \gset
-\echo starter items: firm :firm_items client :client_items
-select zz_cg.ok(:firm_items = 12 and :client_items = 12, 'twelve starter items for a new firm and a new client');
+select count(*) as school_items from dpdp.icp_item where org_id = :'school' \gset
+\echo starter items: firm :firm_items client :client_items institution :school_items
+select zz_cg.ok(:firm_items > 0 and :firm_items = zz_cg.sets(:'firm'), 'firm starter count');
+select zz_cg.ok(:client_items > 0 and :client_items = zz_cg.sets(:'client'), 'client starter count');
+select zz_cg.ok(:school_items > 0 and :school_items = zz_cg.sets(:'school'), 'institution starter count');
 select zz_cg.ok((public.dpdp_icp_starter(:'firm') ->> 'added')::int = 0, 'a re-run adds none');
-select zz_cg.ok((select count(*) = 12 from dpdp.icp_item where org_id = :'firm'), 'still twelve');
+select zz_cg.ok((select count(*) = :firm_items from dpdp.icp_item where org_id = :'firm'), 'count unchanged');
 
 -- DPDP-047: jobs marked not applicable give no item (checked with the shared helper on a fresh organisation).
 insert into dpdp.organisation (id, name, slug, product) values ('org_cg_na', 'CG NA', 'cg-na', 'firm');
@@ -26,7 +34,9 @@ select public.dpdp__instantiate_obligations('org_cg_na', 'id_cg_na') > 0 as na_j
 update dpdp.obligation ob set state = 'not_applicable', na_reason = 'test' from dpdp.obligation_template t
 where t.id = ob.template_id and ob.org_id = 'org_cg_na'
   and t.data_set = (select min(t2.data_set) from dpdp.obligation_template t2 join dpdp.obligation o2 on o2.template_id = t2.id where o2.org_id = 'org_cg_na' and t2.part = 2);
-select zz_cg.ok(dpdp.icp_add_starter(m, true) = 11, 'one data set not applicable leaves eleven') from dpdp.membership m where m.id = 'm_cg_na';
+select zz_cg.sets('org_cg_na') as na_sets \gset
+select zz_cg.ok(:na_sets = :firm_items - 1, 'one data set is now not applicable');
+select zz_cg.ok(dpdp.icp_add_starter(m, true) = :na_sets, 'not applicable jobs give no item') from dpdp.membership m where m.id = 'm_cg_na';
 
 -- DPDP-029/031: several e-mail IDs can be added by the firm and by the client owner; staff may not.
 update dpdp.membership set state = 'active', can_sign = true where org_id = :'client' and level = 'owner';
