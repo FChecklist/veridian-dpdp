@@ -56,7 +56,7 @@ import { autoSignals, bareAddress, classify, extractMessageIds, readTag, type Cl
 export const MAX_BODY_CHARS = 1_000_000
 export const MAX_TEXT_CHARS = 64_000
 export const EXCERPT_CHARS = 4096
-export const DEFAULT_LEGAL_RESPONSE_DAYS = 90
+export const DEFAULT_LEGAL_RESPONSE_DAYS = 14
 
 export type RpcResult = { data: unknown; error: { message: string; code?: string } | null }
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<RpcResult>
@@ -145,15 +145,15 @@ export function withNoticeLines(text: string, lines: string[] | undefined): stri
 }
 
 /**
- * DPDP_LEGAL_RESPONSE_DAYS: a whole number of days from 1 to 365, otherwise 90.
- * THE NUMBER IS THE OWNER'S AND COUNSEL'S TO CONFIRM. This code makes no legal assertion; it only turns the
- * configured number into a due date on the ticket so nothing sits unnoticed.
+ * DPDP_LEGAL_RESPONSE_DAYS: a whole number of days from 1 to 14, otherwise 14.
+ * The Privacy Notice promises a reply within 14 days (owner's decision), so a setting may only make the
+ * window shorter, never longer. It becomes the reply date on the ticket.
  */
 export function parseLegalDays(raw: string | undefined | null): number {
   const s = (raw ?? "").trim()
   if (!/^\d{1,3}$/.test(s)) return DEFAULT_LEGAL_RESPONSE_DAYS
   const n = Number(s)
-  return n >= 1 && n <= 365 ? n : DEFAULT_LEGAL_RESPONSE_DAYS
+  return n >= 1 && n <= DEFAULT_LEGAL_RESPONSE_DAYS ? n : DEFAULT_LEGAL_RESPONSE_DAYS
 }
 
 // ---------------------------------------------------------------------------
@@ -508,7 +508,7 @@ export function renderNotification(mail: InboundMail, o: Outcome, outbound: Outb
     `Class:         ${CLASS_LABEL[o.cls]}   (${o.reason})`,
     `Ticket:        ${o.ticket}${o.duplicate ? "   (this delivery was already recorded)" : ""}`,
   ]
-  if (o.dueAt) lines.push(`Respond by:    ${formatIst(new Date(o.dueAt))}   (the window is set by DPDP_LEGAL_RESPONSE_DAYS; confirm the number with counsel)`)
+  if (o.dueAt) lines.push(`Respond by:    ${formatIst(new Date(o.dueAt))}   (reply date: the Privacy Notice promises a reply within 14 days)`)
   lines.push(
     `From:          ${mail.fromName && mail.replyAddress ? `${mail.fromName} <${mail.replyAddress}>` : mail.replyAddress || "(unknown)"}`,
     `To:            ${mail.recipients.find((a) => parseRecipient(a).ours) ?? mail.recipients[0] ?? "(unknown)"}`,

@@ -186,4 +186,100 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
       "0766_dpdp_grievance_officer_designation.sql",
       "0767_dpdp_monday_digest_0900_ist.sql",
       "0768_dpdp_membership_app_runtime_no_write.sql",
-, "0795_dpdp_officer_appointment_choice.sql",
+      "0769_dpdp_grievance_officer_target_30_days.sql", "0770_dpdp_event_append_only.sql", "0771_dpdp_events_without_email.sql", "0772_dpdp_owner_invite_state.sql", "0773_dpdp_contact_kind.sql", "0774_dpdp_icp_starter_at_creation.sql", "0775_dpdp_recipient_groups.sql", "0776_dpdp_policy_text.sql", "0777_dpdp_save_officer.sql", "0778_dpdp_public_page.sql", "0779_dpdp_icp_item_answer.sql", "0780_dpdp_answer_link.sql", "0781_dpdp_my_clients_pending_since.sql", "0782_dpdp_decision_record.sql", "0783_dpdp_decision_email.sql", "0784_dpdp_own_history.sql", "0785_dpdp_answer_undo.sql", "0786_dpdp_email_log.sql",
+      "0787_dpdp_reply_14_days.sql", "0790_dpdp_public_page_approval.sql", "0793_dpdp_icp_starter_all_12.sql", "0795_dpdp_officer_appointment_choice.sql",
+    ])
+  })
+
+  test("every forward migration has a down file of the same name", () => {
+    for (const f of forward) expect(existsSync(join(PENDING, "down", downOf(f))), downOf(f)).toBe(true)
+  })
+
+  // Batch 1's own files (0765 to 0767) must also stop on the first error. 0764 and 0768 come from
+  // other PRs and are not edited here; for them the test still requires begin and commit.
+  const batch1 = forward.filter((f) => /^076[567]_/.test(f))
+
+  test("every forward and down file runs in one transaction", () => {
+    const files = [...forward.map((f) => join(PENDING, f)), ...forward.map((f) => join(PENDING, "down", downOf(f)))]
+    for (const path of files) {
+      const sql = readFileSync(path, "utf8")
+      expect(sql, path).toMatch(/^begin;$/m)
+      expect(sql, path).toMatch(/^commit;$/m)
+    }
+  })
+
+  test("batch 1 forward and down files stop on the first error", () => {
+    expect(batch1.length).toBe(3)
+    const files = [...batch1.map((f) => join(PENDING, f)), ...batch1.map((f) => join(PENDING, "down", downOf(f)))]
+    for (const path of files) expect(readFileSync(path, "utf8"), path).toContain("\\set ON_ERROR_STOP on")
+  })
+})
+
+describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-mail in events, stop on first error", () => {
+  test("M2 client: a given officer date more than 30 days after arrival is refused, exactly 30 days is kept", () => {
+    expect(grievanceOfficerDueOn("2026-11-10", "2026-12-10")).toBe("2026-12-10")
+    expect(() => grievanceOfficerDueOn("2026-11-10", "2026-12-11")).toThrow(RangeError)
+    expect(() => grievanceOfficerDueOn("2026-11-10", "2027-12-31")).toThrow(RangeError)
+  })
+
+  test("M2 client: logRequest never sends a grievance with a longer period", async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const client = { rpc: async (_fn: string, args: Record<string, unknown>) => { calls.push(args); return { data: { ref: "GR-3", dueOn: "x" }, error: null } } }
+    await expect(
+      logRequest(client as unknown as Parameters<typeof logRequest>[0], "org-1", { type: "grievance", receivedOn: "2026-01-09", summary: "Late reply", officerDueOn: "2027-12-31" }),
+    ).rejects.toThrow(RangeError)
+    expect(calls.length).toBe(0)
+  })
+
+  test("M2 mock: the offline server refuses an officer date more than 30 days out", () => {
+    const events: string[] = []
+    const h: IcpMockHost & { events: string[] } = { product: "institution", rows: [], eventsThisWeek: 0, events, log: (k) => { events.push(k) } }
+    const now = new Date("2026-11-11T10:00:00Z")
+    const bad = icpRpc(h, "dpdp_icp_request_log", { p: { type: "grievance", receivedOn: "2026-11-10", summary: "Fee receipt", officerDueOn: "2027-12-31" } }, true, now)!
+    expect(bad.error?.code).toBe("22023")
+  })
+
+  test("M2 database: 0769 sets officer_target_at from received_at + 30 days in a trigger, on insert and on update", () => {
+    const sql = pending("0769_dpdp_grievance_officer_target_30_days.sql")
+    expect(sql).toContain("new.received_at + interval '30 days'")
+    expect(sql).toContain("before insert or update of received_at, officer_target_at on dpdp.grievance")
+    expect(sql).not.toMatch(/officer_due_at\s*:?=/) // the 90-day statutory date is not touched
+  })
+
+  test("M1: 0765 clears the plain token and a trigger keeps it from being stored again", () => {
+    const sql = pending("0765_dpdp_consent_token_hash.sql")
+    expect(sql).toContain("alter column token drop not null")
+    expect(sql).toContain("update dpdp.consent_token set token = null where token is not null;")
+    expect(sql).toContain("new.token_hash := dpdp.token_sha256(new.token);")
+    expect(sql).toContain("new.token := null;")
+    expect(sql).toContain("before insert or update on dpdp.consent_token")
+    expect(sql).not.toContain("Nothing here clears the plain token")
+  })
+
+  test("M3: no event written by 0764 carries an e-mail address (the event table is hash-chained and cannot be rewritten at erasure)", () => {
+    const sql = pending("0764_dpdp_invite_pending_approval.sql")
+    const calls = sql.match(/dpdp__append_event\([^;]*;/g) ?? []
+    expect(calls.length).toBeGreaterThanOrEqual(9)
+    for (const c of calls) expect(c, c).not.toMatch(/v_email|v_owner_email|v_target_email|primary_email|v_label\s*\|\||v_owner\s*\|\|/)
+    // v_label is now a fixed role label, never read from dpdp.identity
+    expect(sql).not.toMatch(/select i\.primary_email into v_label/)
+  })
+
+  test("minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file", () => {
+    const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
+    expect(forward.length).toBe(27) // 0764-0787, 0790, 0793, 0795
+    for (const f of forward) {
+      expect(pending(f), f).toContain("\\set ON_ERROR_STOP on")
+      // the setting must come before the transaction starts
+      const sql = pending(f)
+      expect(sql.indexOf("\\set ON_ERROR_STOP on"), f).toBeLessThan(sql.search(/^begin;$/m))
+    }
+  })
+})
+
+describe("version 0.5.0 is pinned the same everywhere", () => {
+  test("package.json and public/version.json say 0.5.0", () => {
+    expect(JSON.parse(read("dpdp-app/package.json")).version).toBe("0.5.0")
+    expect(JSON.parse(read("dpdp-app/public/version.json")).version).toBe("0.5.0")
+  })
+})

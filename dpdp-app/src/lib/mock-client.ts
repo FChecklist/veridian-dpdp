@@ -1255,8 +1255,8 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (!["access", "correction", "erasure"].includes(kind)) return ok({ ok: false, reason: "Choose what you are asking for." })
           if (kind === "correction" && !details) return ok({ ok: false, reason: "Please say what is wrong and what it should be." })
           const ref = `D-2026-${String(mockRights.requests.length + 1).padStart(4, "0")}`
-          mockRights.requests.unshift({ ref, kind, state: "open", receivedAt: "2026-10-15T09:00:00Z", dueAt: "2026-11-14T09:00:00Z" })
-          return ok({ ok: true, ref, dueAt: "2026-11-14T09:00:00Z" })
+          mockRights.requests.unshift({ ref, kind, state: "open", receivedAt: "2026-10-15T09:00:00Z", dueAt: "2026-10-29T09:00:00Z" })
+          return ok({ ok: true, ref, dueAt: "2026-10-29T09:00:00Z" })
         }
         case "dpdp_set_my_nominee": {
           const name = String(args?.p_name ?? "").trim()
