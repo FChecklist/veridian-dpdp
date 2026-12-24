@@ -66,9 +66,9 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
         <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--dpdp-ink)" }}>📄 DPDP policy</h2>
         <p style={{ margin: "4px 0 8px" }}>Draft. This is your organisation&rsquo;s own text. Saving it does not publish it.</p>
         <form onSubmit={submit}>
-          <label>Policy text
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ display: "block", width: "100%", marginTop: 3, padding: 8, borderRadius: 8, border: "1px solid var(--dpdp-line)" }} />
-          </label>
+          {/* The label sits beside the box, not around it: a wrapped textarea's own text would become part of its name. */}
+          <label htmlFor="dpdp-policy-text">Policy text</label>
+          <textarea id="dpdp-policy-text" value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ display: "block", width: "100%", marginTop: 3, padding: 8, borderRadius: 8, border: "1px solid var(--dpdp-line)" }} />
           <button type="submit" disabled={busy} style={{ marginTop: 8, background: "var(--dpdp-v)", color: "#fff", borderRadius: 8, padding: "7px 14px", fontWeight: 600, fontSize: 13 }}>Save policy</button>
         </form>
         {note && <p role="status" style={{ margin: "6px 0 0", fontSize: 12.5 }}>{note}</p>}
