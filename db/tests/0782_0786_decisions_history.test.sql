@@ -19,8 +19,11 @@ select zz_dh.as_user('dh-ca@fixture.test');
 select public.dpdp__create_my_org_core('DH Firm', 'firm') ->> 'orgId' as firm \gset
 select public.dpdp_create_client_org('DH Client', 'firm', 'dh-owner@fixture.test') ->> 'orgId' as client \gset
 update dpdp.membership set state = 'active', can_sign = true where org_id = :'client' and level = 'owner';
-select id as job from dpdp.obligation where org_id = :'client' order by id limit 1 \gset
-select id as job2 from dpdp.obligation where org_id = :'client' order by id offset 1 limit 1 \gset
+-- ids are random: a role-tagged job would make this person a coordinator or CA instead of staff.
+select o.id as job from dpdp.obligation o join dpdp.obligation_template t on t.id = o.template_id
+  where o.org_id = :'client' and coalesce(t.role_tag, '') not in ('OWNER', 'CAPARTNER', 'CAMGR', 'Grievance Officer (responsible for DPDP policy)', 'DPDP coordinator') order by o.id limit 1 \gset
+select o.id as job2 from dpdp.obligation o join dpdp.obligation_template t on t.id = o.template_id
+  where o.org_id = :'client' and coalesce(t.role_tag, '') not in ('OWNER', 'CAPARTNER', 'CAMGR', 'Grievance Officer (responsible for DPDP policy)', 'DPDP coordinator') order by o.id offset 1 limit 1 \gset
 select zz_dh.as_user('dh-owner@fixture.test');
 select public.dpdp_assign_person(:'job', 'dh-staff@fixture.test');
 select public.dpdp_assign_person(:'job2', 'dh-other@fixture.test');

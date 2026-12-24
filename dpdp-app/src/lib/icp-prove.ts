@@ -106,7 +106,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 export type EvidencePack = {
   what: string; organisation: string | null; generatedAt: string; weekStart: string
   status: { done: number; total: number; percent: number }
-  register: { kind: string; name: string; whereHeld: string | null; principalType: string | null; children: boolean | null; lawfulBasis: string | null; retentionDays: number | null; retentionNote: string | null; flags: { text: string }[] }[]
+  register: { disposition?: string | null; dispositionLink?: string | null; kind: string; name: string; whereHeld: string | null; principalType: string | null; children: boolean | null; lawfulBasis: string | null; retentionDays: number | null; retentionNote: string | null; flags: { text: string }[] }[]
   retiredLines: number; evidence: EvidenceWire[]; totals?: { evidence: number; breaches: number; erasures: number }; truncated?: boolean
   notices: { docKind: string; version: string; releasedOn: string | null; state: string }[]
   consent: { campaigns: number; linksIssued: number; linksAnswered: number; answersGiven: number; answersRefusedOrWithdrawn: number }
