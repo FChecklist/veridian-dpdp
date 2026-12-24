@@ -41,7 +41,7 @@ describe("the standard sentences", () => {
     expect(main).toContain(`<h1 class="chooser-title">${HERO_TITLE}</h1>`)
     expect(TAGLINE).toBe("Discover, Decide, Do")
     expect(main).toContain(`<span class="hm-eyebrow">${TAGLINE}</span>`)
-    expect(HOME_COPY.lead).toBe("DPDP is not only an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.")
+    expect(HOME_COPY.lead).toBe("DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.")
     expect(HOME_COPY.lead2).toBe("VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.")
     for (const s of [HOME_COPY.h1, HOME_COPY.lead, HOME_COPY.lead2]) expect(ownText(main)).toContain(s)
   })

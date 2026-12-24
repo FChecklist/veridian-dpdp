@@ -15,7 +15,7 @@ export const TAGLINE = "Discover, Decide, Do"
 export const HOME_COPY = {
   eyebrow: TAGLINE,
   h1: HERO_TITLE,
-  lead: "DPDP is not only an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.",
+  lead: "DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.",
   lead2: "VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.",
   cta: { label: "Become a partner firm", href: "/partner/" },
   cta2: { label: "See how it works", href: "#how" },
