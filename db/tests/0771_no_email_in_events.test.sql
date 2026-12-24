@@ -11,6 +11,7 @@
 do $$
 declare
   v_expected constant text[] := array[
+    'dpdp.icp_add_starter',
     'dpdp.apply_email_action',
     'dpdp.billing_unsubscribe',
     'dpdp.unsubscribe',
@@ -59,7 +60,6 @@ declare
     'public.dpdp_icp_request_log',
     'public.dpdp_icp_retire_item',
     'public.dpdp_icp_save_item',
-    'public.dpdp_icp_starter',
     'public.dpdp_invite_owner',
     'public.dpdp_join_org_via_invite',
     'public.dpdp_locked_answer_grievance',
