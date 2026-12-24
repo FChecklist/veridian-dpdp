@@ -10,11 +10,8 @@
 --   5. UPDATE and DELETE on dpdp.event, tried as each role that has a login-style role in this database.
 --      anon and authenticated must be refused (always checked). app_runtime and service_role are the app's own roles.
 --
--- FINDING F-1 (see the PR): in the chain this repo can rebuild, nothing REFUSES an UPDATE or DELETE on dpdp.event
--- for app_runtime (its own organisation's rows) or service_role (all rows): both hold the table grant and no
--- trigger or rule blocks them. A change is detectable afterwards (check 4) but not prevented.
--- By default this file REPORTS that with a WARNING and carries on, so the other checks stay visible in CI.
--- To make it fail instead (use this once a guard exists), run it with:   psql -v event_write_guard_required=1 -f ...
+-- Migration 0770 removes UPDATE, DELETE and TRUNCATE on dpdp.event from app_runtime and service_role, so a write
+-- by either is a failure of this file. It also proves that erasure and organisation removal still work.
 -- Test database only. Made-up fixtures only (e-mail addresses are on the reserved .test domain).
 \set ON_ERROR_STOP on
 
@@ -164,33 +161,52 @@ begin
   end loop;
 end $$;
 
--- 5b. The app's own roles. Refused is the goal (D-EVENT). If a write goes through, F-1 is reported (or fails, when strict).
--- psql sets :{?event_write_guard_required} to TRUE only when the run was started with -v event_write_guard_required=...
-select set_config('zz.strict_guard', (:{?event_write_guard_required})::text, false);
+-- 5b. The app's own roles (0770): UPDATE, DELETE and TRUNCATE are all refused with 42501.
 do $$
 declare
   r text;
+  q text;
+  v_out text;
   v_org text := 'org_evchain';
   v_target text := (select id from zz_chain.seeded where org_id = 'org_evchain' order by occurred_at limit 1);
-  v_strict boolean := current_setting('zz.strict_guard', true) = 'true';
-  v_upd text;
-  v_del text;
-  v_open text := '';
 begin
   foreach r in array array['app_runtime', 'service_role'] loop
-    v_upd := zz_chain.write_outcome(r, v_org, format('update dpdp.event set summary = %L where id = %L', 'x', v_target));
-    v_del := zz_chain.write_outcome(r, v_org, format('delete from dpdp.event where id = %L', v_target));
-    if v_upd = 'allowed' or v_del = 'allowed' then
-      v_open := v_open || format(' [%s: UPDATE %s, DELETE %s]', r, v_upd, v_del);
+    foreach q in array array[
+      format('update dpdp.event set summary = %L where id = %L', 'x', v_target),
+      format('delete from dpdp.event where id = %L', v_target),
+      'truncate dpdp.event'] loop
+      v_out := zz_chain.write_outcome(r, v_org, q);
+      if v_out <> 'refused:42501' then
+        raise exception 'ASSERT FAILED: % was not refused for % (got %)', q, r, v_out;
+      end if;
+    end loop;
+    if not (has_table_privilege(r, 'dpdp.event', 'SELECT') and has_table_privilege(r, 'dpdp.event', 'INSERT')) then
+      raise exception 'ASSERT FAILED: % lost SELECT or INSERT on dpdp.event', r;
     end if;
   end loop;
-  if v_open <> '' then
-    if v_strict then
-      raise exception 'ASSERT FAILED (strict): dpdp.event can be changed by the app''s roles:%', v_open;
-    else
-      raise warning 'FINDING F-1: dpdp.event is NOT write-protected in this chain. These writes were accepted (and rolled back by this test):% . D-EVENT is therefore a rule of behaviour, not a database guarantee. The hash check detects a change afterwards but does not prevent it.', v_open;
-    end if;
-  end if;
+end $$;
+
+-- 5c. The two writes that must keep working, inside a sub-step that is always rolled back: erasure clears the actor
+-- link, and removing an organisation (as service_role, which has no DELETE on dpdp.event) still removes its events.
+do $$
+declare
+  v_ok boolean := false;
+begin
+  begin
+    insert into dpdp.organisation (id, name, slug, product) values ('org_evdel', 'Org EV Delete Fixture', 'org-ev-delete-fixture', 'firm');
+    insert into dpdp.identity (id, primary_email) values ('id_evdel', 'evdel@fixture.test');
+    perform public.dpdp__append_event('org_evdel', 'id_evdel', 'A member', 'note_added', 'fixture');
+    perform dpdp.erase_person('id_evdel', 'test');
+    v_ok := exists (select 1 from dpdp.event where org_id = 'org_evdel' and actor_identity_id is null);
+    set local role service_role;
+    delete from dpdp.organisation where id = 'org_evdel';
+    reset role;
+    v_ok := v_ok and not exists (select 1 from dpdp.event where org_id = 'org_evdel');
+    raise exception 'zz_undo';
+  exception when others then
+    if sqlerrm <> 'zz_undo' then raise; end if;
+  end;
+  if not v_ok then raise exception 'ASSERT FAILED: erasure or organisation removal no longer reaches dpdp.event'; end if;
 end $$;
 
 drop function zz_chain.write_outcome(text, text, text);

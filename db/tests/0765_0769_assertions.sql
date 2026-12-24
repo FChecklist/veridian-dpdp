@@ -1,6 +1,6 @@
 -- Assertions for 0765 (consent token stored as a hash only) and 0769 (grievance officer
 -- target of 30 days set by the database). Run after 0765_pre_fixture.sql and both migrations.
--- Each check raises an error when it fails; "C:\\Users\\Dell\\AppData\\Local\\snip\\bin\\snip.exe" run -- psql stops at the first one.
+-- Each check raises an error when it fails; psql stops at the first one.
 \set ON_ERROR_STOP on
 
 -- ---- 0765 -------------------------------------------------------------------

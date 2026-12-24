@@ -141,8 +141,7 @@ reset role;
 -- 4. The owner sees the request and approves it. Then the person has access.
 -- ---------------------------------------------------------------------
 -- Row lookups run as the superuser that built the schema, so they see every row.
--- dpdp.membership has no row-level security (0415:585-596 and the comment at
--- 0415:621-629 list it without RLS), so nothing hides rows from these lookups.
+-- (dpdp.membership has row-level security since 0721, with a policy that lets app_runtime do everything; the superuser is not subject to it.)
 select (m.id) as joiner_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
   where i.primary_email = 'joiner@x.test' \gset
 select zz_test.as_user('owner@firm.test');
