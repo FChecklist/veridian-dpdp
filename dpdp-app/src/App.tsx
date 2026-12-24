@@ -640,7 +640,8 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
   if (error) return <ErrorScreen message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} onSignOut={onSignOut} />
   if (!areas || !setup) return <Loading />
   // The Grievance Officer can be named at the first visit too (drizzle/0777).
-  const officer = <OfficerForm client={client} orgId={org.id} />
+  // The space below keeps "Save officer" clear of the fixed billing button at the lower left (DPDP-083).
+  const officer = <div style={{ paddingBottom: 80 }}><OfficerForm client={client} orgId={org.id} /></div>
   if (setup.setUpBy && !setup.ownerConfirmedAt) {
     return (
       <>
