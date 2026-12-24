@@ -13,13 +13,13 @@ import { serveClientPage } from "../src/lib/client-page"
 const STORE = "dpdp-mock-state-v4"
 const BOX_K2 = "I have read and agree to the Terms & Conditions and the Privacy Policy."
 
-// Every test fails on a script error, a console error or a failed request. /api/ is left out: those are Cloudflare functions vite preview does not serve.
+// Every test fails on a script error, a console error or a failed request. /api/ and /functions/ are left out: server functions that vite preview does not serve.
 let errors: string[] = []
 test.beforeEach(({ page }) => {
   errors = []
   page.on("pageerror", (e) => errors.push(e.message))
   page.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text()) })
-  page.on("response", (r) => { if (r.status() >= 400 && !new URL(r.url()).pathname.startsWith("/api/")) errors.push(`${r.status()} ${new URL(r.url()).pathname}`) })
+  page.on("response", (r) => { if (r.status() >= 400 && !/^\/(api|functions)\//.test(new URL(r.url()).pathname)) errors.push(`${r.status()} ${new URL(r.url()).pathname}`) })
 })
 test.afterEach(() => expect(errors).toEqual([]))
 
