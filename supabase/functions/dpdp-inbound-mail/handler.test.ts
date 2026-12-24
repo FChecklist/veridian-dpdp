@@ -254,7 +254,7 @@ describe("body handling", () => {
 })
 
 describe("a grievance to a tagged address", () => {
-  test("recorded with a 90-day due date, acknowledged, and the operator told -- in that order", async () => {
+  test("recorded with a 14-day due date, acknowledged, and the operator told -- in that order", async () => {
     const h = harness()
     const res = await h.run(payload())
     expect(res.status).toBe(200)
@@ -267,7 +267,7 @@ describe("a grievance to a tagged address", () => {
     const insert = h.calls[1].args
     expect(insert).toMatchObject({
       p_class: "grievance", p_from_addr: "asha@example.org", p_subject: "Complaint about my account", p_message_id: "<m1@example.org>",
-      p_due_days: 90, p_ref: REF, p_to_addr: replyToAddress("grievance", REF), p_classifier_reason: "tag:grv", p_matched_outbound_ref: null,
+      p_due_days: 14, p_ref: REF, p_to_addr: replyToAddress("grievance", REF), p_classifier_reason: "tag:grv", p_matched_outbound_ref: null,
       p_raw_forwarded: false, p_wants_ack: true, p_received_at: NOW.toISOString(),
     })
     expect(h.calls[0].args).toEqual({ p_ref: REF, p_message_ids: [] })
@@ -416,7 +416,7 @@ describe("each class through the pipeline", () => {
       const perMessage = c.cls === "grievance" || c.cls === "data_request"
       expect(body).toMatchObject({ ticket: c.ticket, class: c.cls, notified: perMessage ? "sent" : "digest", ack: c.legal ? "sent" : "not_applicable" })
       const insert = h.calls.find((x) => x.fn === "dpdp_mail_insert_inbound")!.args
-      expect(insert.p_due_days).toBe(c.legal ? 90 : null)
+      expect(insert.p_due_days).toBe(c.legal ? 14 : null)
       expect(insert.p_wants_ack).toBe(c.legal)
       expect(h.sent.filter((m) => m.to === OPERATOR).length).toBe(perMessage ? 1 : 0)
       expect(h.calls.some((x) => x.fn === "dpdp_mail_mark_notified")).toBe(perMessage)
@@ -451,7 +451,7 @@ describe("escalation: a legal request is ticketed, due-dated and acknowledged wh
     expect(res.status).toBe(200)
     expect(await bodyOf(res)).toMatchObject({ ok: true, ticket: "D-2026-0001", class: "data_request", rule: "escalation", ack: "sent", notified: "sent" })
     const insert = h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args
-    expect(insert).toMatchObject({ p_class: "data_request", p_due_days: 90, p_wants_ack: true, p_ref: REF })
+    expect(insert).toMatchObject({ p_class: "data_request", p_due_days: 14, p_wants_ack: true, p_ref: REF })
     expect(String(insert.p_classifier_reason)).toMatch(/^tag:mon; escalated keyword:data_request:"/)
     const [ack, notice] = h.sent
     expect(ack.to).toBe("asha@example.org")
@@ -472,7 +472,7 @@ describe("escalation: a legal request is ticketed, due-dated and acknowledged wh
     }))
     expect(await bodyOf(res)).toMatchObject({ ticket: "G-2026-0001", class: "grievance", rule: "escalation", ack: "sent", notified: "sent" })
     const insert = h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args
-    expect(insert).toMatchObject({ p_class: "grievance", p_due_days: 90, p_wants_ack: true, p_matched_outbound_ref: "m8n4p2qrs5" })
+    expect(insert).toMatchObject({ p_class: "grievance", p_due_days: 14, p_wants_ack: true, p_matched_outbound_ref: "m8n4p2qrs5" })
     expect(String(insert.p_classifier_reason)).toBe('thread:invoice(message_id:m8n4p2qrs5); escalated keyword:grievance:"complain"')
     expect(h.sent[0].subject).toBe("[VERIDIAN DPDP · GRIEVANCE] We received your message (ticket G-2026-0001)")
   })
@@ -519,7 +519,7 @@ describe("escalation: a legal request is ticketed, due-dated and acknowledged wh
     const res = await h.run(monday({ subject: "Automatic reply: [VERIDIAN DPDP · Monday] Acme: DPDP this week", headers: { "auto-submitted": "auto-replied" }, auto_submitted: "auto-replied", text: "Please delete my data." }))
     expect(await bodyOf(res)).toMatchObject({ ticket: "D-2026-0001", class: "data_request", rule: "escalation", ack: "sent", notified: "sent" })
     expect(h.sent.map((m) => m.to)).toEqual(["asha@example.org", OPERATOR])
-    expect(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args).toMatchObject({ p_wants_ack: true, p_due_days: 90 })
+    expect(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args).toMatchObject({ p_wants_ack: true, p_due_days: 14 })
     expect(String(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args.p_classifier_reason)).toMatch(/^auto:Auto-Submitted=auto-replied, auto-reply style subject; escalated keyword:data_request:/)
     // Our own acknowledgement is still stamped so a compliant responder will not answer it.
     expect(h.sent[0].headers).toMatchObject({ "Auto-Submitted": "auto-replied", "X-Auto-Response-Suppress": "All", "X-Veridian-Origin": "acknowledgement" })
@@ -606,7 +606,7 @@ describe("auto mail: logged, never announced, never acknowledged", () => {
     expect(await bodyOf(res)).toMatchObject({ class: "grievance", rule: "tag", ack: "sent", notified: "sent" })
     expect(h.sent.map((m) => m.to)).toEqual(["asha@example.org", OPERATOR])
     expect(h.sent[1].text).toContain("Acknowledgement: sent to the sender")
-    expect(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args).toMatchObject({ p_wants_ack: true, p_due_days: 90 })
+    expect(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args).toMatchObject({ p_wants_ack: true, p_due_days: 14 })
     // The acknowledgement itself is stamped so that a compliant responder will not answer it.
     expect(h.sent[0].headers).toMatchObject({ "Auto-Submitted": "auto-replied", "X-Auto-Response-Suppress": "All", "X-Veridian-Origin": "acknowledgement" })
     expect(String(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args.p_classifier_reason)).toContain("auto-mail headers ignored for a legal tag")
@@ -616,7 +616,7 @@ describe("auto mail: logged, never announced, never acknowledged", () => {
     const res = await h.run(payload({ envelope_to: replyToAddress("data_request", REF), message_id: "<unsub@example.org>", subject: "", text: "", headers: { "auto-submitted": "auto-generated", precedence: "bulk" } }))
     expect(await bodyOf(res)).toMatchObject({ ok: true, class: "data_request", rule: "tag", notified: "sent", ack: "sent" })
     const insert = h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args
-    expect(insert).toMatchObject({ p_class: "data_request", p_due_days: 90, p_wants_ack: true, p_matched_outbound_ref: REF })
+    expect(insert).toMatchObject({ p_class: "data_request", p_due_days: 14, p_wants_ack: true, p_matched_outbound_ref: REF })
     expect(h.sent.map((m) => m.to)).toEqual(["asha@example.org", OPERATOR])
     expect(h.sent[0].subject).toContain("DATA REQUEST")
     expect(h.sent[1].subject).toContain("DATA REQUEST")
@@ -727,7 +727,7 @@ describe("who is never acknowledged", () => {
     expect(hourly.sent.map((m) => m.to)).toEqual([OPERATOR])
     expect(hourly.sent[0].text).toContain("Acknowledgement: NOT sent -- the overall limit of 30 acknowledgements in one hour was reached; answer this sender by hand")
     // The ticket is still due-dated: the clock runs whether or not an acknowledgement went out.
-    expect(hourly.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args.p_due_days).toBe(90)
+    expect(hourly.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args.p_due_days).toBe(14)
     expect(hourly.sent[0].text).toContain("Respond by:")
   })
   test("ackBlocker is null for an ordinary sender", () => {
@@ -795,7 +795,7 @@ describe("a message the Worker cut short (item: truncated + too little of the pe
     const res = await h.run(payload({ envelope_to: MON, subject: "Re: [VERIDIAN DPDP · Monday] Acme: DPDP this week", text: "ok", truncated: true, message_id: "<trunc1@example.org>" }))
     expect(await bodyOf(res)).toMatchObject({ ok: true, ticket: "R-2026-0001", class: "review", rule: "escalation", ack: "sent", notified: "digest" })
     const insert = h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args
-    expect(insert).toMatchObject({ p_class: "review", p_due_days: 90, p_wants_ack: true })
+    expect(insert).toMatchObject({ p_class: "review", p_due_days: 14, p_wants_ack: true })
     expect(String(insert.p_classifier_reason)).toBe("tag:mon; the message was cut short and too little of the person's own text was read to classify it")
     expect(h.sent.map((m) => m.to)).toEqual(["asha@example.org"]) // the operator's per-message notice is gone; the digest lists the ticket
   })
@@ -840,7 +840,7 @@ describe("nothing is lost: degraded paths", () => {
     const res = await h.run(payload({ envelope_to: MAILBOX, text: "delete my data" }))
     expect(await bodyOf(res)).toMatchObject({ ok: true, class: "review", ticket: "R-2026-0001", notified: "sent" })
     const insert = h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args
-    expect(insert).toMatchObject({ p_class: "review", p_raw_forwarded: true, p_due_days: 90 })
+    expect(insert).toMatchObject({ p_class: "review", p_raw_forwarded: true, p_due_days: 14 })
     expect(String(insert.p_classifier_reason)).toContain("classifier-error:regex exploded")
     const notice = h.sent.find((m) => m.to === OPERATOR)!
     expect(notice.subject).toBe("[CLASSIFIER FAILED R-2026-0001] Complaint about my account")
