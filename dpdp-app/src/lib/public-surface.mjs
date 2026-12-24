@@ -445,6 +445,10 @@ const PROOF_PAGE = {
 }
 if (FACTS.proof.enabled) PUBLIC_PAGES.push(PROOF_PAGE)
 
+/** One client's read-only page, served by a Pages Function (functions/o/[slug].ts), DPDP-042. DRAFT, not owner-approved (DPDP-045):
+ * off unless CLIENT_PAGES_ENABLED is "on", noindex, in no sitemap or llms file, linked from no public surface. */
+export const CLIENT_PAGES = [{ prefix: "/o/", source: null, fn: "functions/o/[slug].ts" }]
+
 /** Built but hidden: noindex meta + X-Robots-Tag, no canonical, not in the
  * sitemap or llms*.txt, linked from nowhere. Not a private prefix. */
 export const HIDDEN_PAGES = FACTS.proof.enabled ? [] : [{ prefix: PROOF_PAGE.path, source: PROOF_PAGE.source }]

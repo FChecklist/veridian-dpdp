@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0775 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0778 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -159,6 +159,13 @@ down775="$root/db/pending-migrations/down/0775_dpdp_recipient_groups.down.sql"
 echo "== 775 up"
 apply_file "$up775"
 apply_file "$up775"
+# 0776 to 0778: policy text, Grievance Officer, public page. Applied twice.
+pp=(0776_dpdp_policy_text 0777_dpdp_save_officer 0778_dpdp_public_page)
+for m in "${pp[@]}"; do
+  echo "== $m up"
+  apply_file "$root/db/pending-migrations/$m.sql"
+  apply_file "$root/db/pending-migrations/$m.sql"
+done
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -249,4 +256,17 @@ psql_run -f "$here/0773_0775_contact_groups.test.sql"
 echo "== starter back-fill dry run (DPDP-048): counts only, nothing committed"
 psql_run -f "$root/db/backfill/icp_starter_backfill_dryrun.sql"
 psql_run -c "do \$\$ begin if exists (select 1 from dpdp.icp_item where org_id = 'org_bf') then raise exception 'ASSERT FAILED: the dry run wrote rows'; end if; end \$\$"
+echo "== 0776 to 0778: policy, officer, public page (DPDP-032, 034, 036, 038, 040, 041, 042)"
+psql_run -f "$here/0776_0778_policy_officer_page.test.sql"
+echo "== officer back-fill dry run (DPDP-039): counts only"
+dry="$(psql "$db_url" -v ON_ERROR_STOP=1 -f "$root/db/backfill/officer_backfill_dryrun.sql")"
+echo "$dry"
+if echo "$dry" | grep -q '@'; then echo "FAIL: the dry run printed an address"; exit 1; fi
+echo "== 0778, 0777, 0776 down, then up again (both modes, over the test rows)"
+for m in 0778_dpdp_public_page 0777_dpdp_save_officer 0776_dpdp_policy_text; do
+  psql_run -f "$root/db/pending-migrations/down/$m.down.sql"
+done
+psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_public_page(text)') is not null or to_regclass('dpdp.public_page_switch') is not null then raise exception 'ASSERT FAILED: 0778 down left something'; end if; end \$\$"
+for m in "${pp[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
+psql_run -c "do \$\$ begin if exists (select 1 from dpdp.public_page_switch where enabled) then raise exception 'ASSERT FAILED: switch on after re-apply'; end if; end \$\$"
 echo "PASS: all assertion files ($mode)"

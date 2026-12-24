@@ -1,54 +1,92 @@
-// Port of veridian-dpdp.html's vPolicy() -- every version, current vs
-// replaced, fingerprint shown instead of a file (WO §1: "No document
-// storage... never the file"). Upload is not wired yet (needs client-side
-// hashing before any server action can run) -- read-only for now, flagged
-// rather than silently faked with a non-functional button.
-export type PolicyVersion = { id: string; filename: string; uploadedAt: Date; uploadedBy: string; sha256: string; current: boolean }
+/**
+ * Project: DPDP (P07)   Change ID: CHG-DPDP-20261224-001   Date: 2026-12-24
+ * Purpose: the client's own DPDP policy text. Every save is a new version (drizzle 0776); nothing here publishes it.
+ * A policy FILE is never uploaded: only its name and fingerprint are recorded as evidence of kind "policy".
+ * Shows nothing when the server refuses (staff) or does not have the functions yet. DRAFT wording, not owner-approved.
+ */
+import "./dpdp-onepage-tokens.css"
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react"
+import type { DpdpClient } from "@/lib/client"
+import { addEvidence, fetchPolicy, savePolicy, type PolicyState } from "@/lib/api"
+import { OfficerForm } from "../OfficerForm"
 
-export function PolicySection({ versions }: { versions: PolicyVersion[] }) {
+async function fingerprint(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: string }) {
+  const [state, setState] = useState<PolicyState | null>(null)
+  const [text, setText] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchPolicy(client, orgId).then(
+      (s) => { if (!cancelled) { setState(s); setText(s.text) } },
+      () => { /* not allowed, or an older database: no section */ },
+    )
+    return () => { cancelled = true }
+  }, [client, orgId])
+
+  if (!state) return null
+
+  async function run(work: () => Promise<string>) {
+    setBusy(true)
+    setNote(null)
+    try {
+      setNote(await work())
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    void run(async () => {
+      const n = await savePolicy(client, orgId, text)
+      setState(await fetchPolicy(client, orgId))
+      return `Saved as version ${n}.`
+    })
+  }
+  function recordFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    void run(async () => {
+      await addEvidence(client, orgId, { kind: "policy", title: "DPDP policy file", filename: file.name, sha256: await fingerprint(file), sizeBytes: file.size })
+      return "Recorded the policy file's fingerprint."
+    })
+  }
+
   return (
-    <div className="dpdp-onepage">
-      <div className="max-w-[1240px] mx-auto px-5 pb-8">
-        <div className="mb-3 flex items-baseline gap-3">
-          <span style={{ fontFamily: "Sora, sans-serif", fontSize: 20, fontWeight: 700, color: "var(--dpdp-ink)" }}>📄 DPDP policy</span>
-          <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>optional · every version kept</span>
-        </div>
-        <div className="rounded-[22px] border p-[14px_18px]" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-          {!versions.length ? (
-            <p style={{ margin: 0, fontSize: 13 }}>
-              <b>No privacy policy uploaded yet.</b> Companies and firms need one under today&rsquo;s law — SPDI R4 ⚡ required today.
-            </p>
-          ) : (
-            <div className="overflow-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr>
-                    {["Version", "File", "Uploaded", "By", "Fingerprint", "Status"].map((h) => (
-                      <th key={h} className="text-left" style={{ fontSize: 12, fontWeight: 600, color: "var(--dpdp-ink3)", padding: 12, borderBottom: "1px solid var(--dpdp-line)" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...versions].reverse().map((v, i) => (
-                    <tr key={v.id} style={v.current ? { background: "#F7FBF8" } : undefined}>
-                      <td className="text-center" style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>v{versions.length - i}</td>
-                      <td style={{ fontWeight: 600, padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>{v.filename}</td>
-                      <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>{v.uploadedAt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}</td>
-                      <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 12.5, color: "var(--dpdp-ink2)" }}>{v.uploadedBy}</td>
-                      <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 12.5, color: "var(--dpdp-ink2)", fontFamily: "monospace" }}>{v.sha256.slice(0, 12)}</td>
-                      <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>
-                        {v.current
-                          ? <span className="rounded-lg" style={{ fontSize: 12, fontWeight: 700, padding: "3px 11px", color: "var(--dpdp-g)", border: "1.6px solid var(--dpdp-g)", background: "#fff" }}>Current</span>
-                          : <span className="rounded-lg" style={{ fontSize: 12, fontWeight: 700, padding: "3px 11px", background: "var(--dpdp-cL)", color: "var(--dpdp-c)" }}>Replaced</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+    <section aria-label="DPDP policy" className="dpdp-onepage">
+      <div className="max-w-[1240px] mx-auto px-5 pb-8" style={{ fontSize: 13.5, color: "var(--dpdp-ink2)" }}>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--dpdp-ink)" }}>📄 DPDP policy</h2>
+        <p style={{ margin: "4px 0 8px" }}>Draft. This is your organisation&rsquo;s own text. Saving the text or the officer does not publish it or change a published page.</p>
+        <form onSubmit={submit}>
+          {/* The label sits beside the box, not around it: a wrapped textarea's own text would become part of its name. */}
+          <label htmlFor="dpdp-policy-text">Policy text</label>
+          <textarea id="dpdp-policy-text" value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ display: "block", width: "100%", marginTop: 3, padding: 8, borderRadius: 8, border: "1px solid var(--dpdp-line)" }} />
+          <button type="submit" disabled={busy} style={{ marginTop: 8, background: "var(--dpdp-v)", color: "#fff", borderRadius: 8, padding: "7px 14px", fontWeight: 600, fontSize: 13 }}>Save policy</button>
+        </form>
+        {note && <p role="status" style={{ margin: "6px 0 0", fontSize: 12.5 }}>{note}</p>}
+        {state.versions.length === 0 ? (
+          <p>No policy text saved yet.</p>
+        ) : (
+          <ul aria-label="Saved versions">
+            {state.versions.map((v, i) => (
+              <li key={v.version}>Version {v.version}, saved {new Date(v.savedOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}{i === 0 ? " (current)" : ""}</li>
+            ))}
+          </ul>
+        )}
+        <label style={{ display: "block", marginTop: 8 }}>Record the policy file (optional)
+          <input type="file" disabled={busy} onChange={recordFile} style={{ display: "block", marginTop: 3 }} />
+        </label>
+        <p style={{ margin: "4px 0 0", fontSize: 12 }}>The file stays on your device. Only its name and fingerprint are recorded.</p>
       </div>
-    </div>
+      <OfficerForm client={client} orgId={orgId} />
+    </section>
   )
 }

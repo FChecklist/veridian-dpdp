@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
@@ -15,6 +15,8 @@ import { OwnerAccountsAdmin } from "./components/OwnerAccountsAdmin"
 import { TestModeBanner } from "./components/TestModeBanner"
 import { ProfileCard } from "./components/ProfileCard"
 import { OnePageView } from "./components/onepage/OnePageView"
+import { OfficerForm } from "./components/OfficerForm"
+import { PolicySection } from "./components/onepage/PolicySection"
 import { FirstVisitWizard } from "./components/onepage/FirstVisitWizard"
 import { RoleWelcome } from "./components/onepage/RoleWelcome"
 import { NotMeWaiting } from "./components/onepage/NotMeWaiting"
@@ -361,7 +363,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     }
     setPhase({ name: "no-membership", busy: true, error: null })
     try {
-      await openAccount(client, {
+      const opened = await openAccount(client, {
         accountType: product, orgName: name,
         professionalBody: extra.professionalBody, registrationNo: extra.registrationNo,
         referralCode: landing.referralCode ?? recallReferral(), partnerCode: landing.partnerCode ?? recallPartner(),
@@ -370,6 +372,10 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       })
       // Everything else on the opening page is optional and never blocks: a failure here is not a reason to stop the sign-up.
       if (Object.keys(extra.profile).length > 0 || extra.practitionerDeclared) {
+        const { dpoName, dpoEmail } = extra.profile
+        if (dpoName && dpoEmail && opened.orgId) {
+          try { await saveOfficer(client, opened.orgId, { name: dpoName, email: dpoEmail }) } catch { /* the profile below still keeps them */ }
+        }
         try { await saveProfile(client, { ...extra.profile, ...(extra.practitionerDeclared ? { practitionerDeclared: true } : {}) }) } catch { /* the profile card offers it again */ }
       }
     } catch (e) {
@@ -521,8 +527,6 @@ function Page({
   } else if (view === "clients") {
     body = <CaClients clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} />
   } else {
-    // PolicySection (the policy upload) is the one WO-010 section still
-    // without an RPC; everything else on the page is wired.
     body = (
       <>
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboard rows={rows} />}
@@ -546,6 +550,7 @@ function Page({
         />
         <div id="ai-link-settings"><AiWorkLink client={client} orgId={org.id} onMade={refetch} /></div>
         <AuditLogPanel client={client} orgId={org.id} email={email} />
+        {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
         {viewer.kind !== "staff" && <History client={client} page={page} />}
       </>
     )
@@ -616,20 +621,28 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
 
   if (error) return <ErrorScreen message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} onSignOut={onSignOut} />
   if (!areas || !setup) return <Loading />
+  // The Grievance Officer can be named at the first visit too (drizzle/0777).
+  const officer = <OfficerForm client={client} orgId={org.id} />
   if (setup.setUpBy && !setup.ownerConfirmedAt) {
     return (
+      <>
       <OwnerReview
         orgName={org.name} caEmail={setup.setUpBy.email} rows={rows} refetch={refetch}
         onConfirm={async () => { await ownerConfirmSetup(client, org.id) }}
       />
+      {officer}
+      </>
     )
   }
   return (
+    <>
     <FirstVisitWizard
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
       onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments) }}
       payNote={<PackNudge client={client} orgId={org.id} />}
     />
+    {officer}
+    </>
   )
 }
 

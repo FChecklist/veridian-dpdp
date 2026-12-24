@@ -254,6 +254,8 @@ type State = {
   orgs: Record<string, OrgState>
   spentTokens: string[]; consentAnswered: boolean; consent?: Record<string, { answers: Record<string, "yes" | "no" | "withdrawn">; guardian?: { name: string; relation: string } }>; unsubscribed: boolean; draftConfirmed: boolean; aiLinks: number
   aiWorkLinkSeq: number; aiActionUndone: boolean
+  policies?: Record<string, Array<{ text: string; savedOn: string }>>
+  officers?: Record<string, { name: string | null; email: string | null; designation: string | null }>
   /** Sales Partner lifecycle preview (drizzle/0674): the signed-in person's own profile. The real arithmetic lives in Postgres. */
   partner?: MockPartner
   partnerTdsPercent?: number | null
@@ -789,6 +791,39 @@ export function createMockClient(scenario?: string): DpdpClient {
           row.by = email
           row.isGroup = false
           log(org, "obligation_assigned", `Assigned "${row.what}" to ${email}`)
+          save(state)
+          return ok({ ok: true })
+        }
+        // drizzle 0776 and 0777: the policy text and the Grievance Officer. Owner or CA only, as on the server.
+        case "dpdp_policy_state":
+        case "dpdp_save_policy":
+        case "dpdp_officer_state":
+        case "dpdp_save_officer": {
+          const org = orgOf(args?.p_org_id)
+          const kind = org ? viewerIn(org, me)?.kind : undefined
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          const id = String(args?.p_org_id)
+          const saved = ((state.policies ??= {})[id] ??= [])
+          if (fn === "dpdp_policy_state") return ok({ text: saved[saved.length - 1]?.text ?? "", versions: saved.map((v, i) => ({ version: i + 1, savedOn: v.savedOn })).reverse() })
+          if (fn === "dpdp_officer_state") return ok((state.officers ??= {})[id] ?? { name: null, email: null, designation: null })
+          if (fn === "dpdp_save_policy") {
+            const text = String(args?.p_text ?? "").trim()
+            if (text.length < 20 || text.length > 50000) return fail("The policy text must be 20 to 50000 characters")
+            saved.push({ text, savedOn: new Date().toISOString().slice(0, 10) })
+            log(org, "policy_saved", `Saved version ${saved.length} of the DPDP policy text`)
+            save(state)
+            return ok({ ok: true, version: saved.length })
+          }
+          const name = String(args?.p_name ?? "").trim()
+          const email = String(args?.p_email ?? "").trim().toLowerCase()
+          if (name.length < 2) return fail("Type the officer's name (2 to 120 characters)")
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("That e-mail address does not look right")
+          if (/[?&#%]/.test(email)) return fail("That e-mail address does not look right")
+          const old = (state.officers ??= {})[id]
+          const sent = args?.p_designation as string | null | undefined
+          const same = old?.email === email && old?.name?.toLowerCase() === name.toLowerCase()
+          state.officers[id] = { name, email, designation: sent == null ? (same ? old.designation : null) : sent.trim() || null }
+          log(org, "officer_saved", "Saved the Grievance Officer details")
           save(state)
           return ok({ ok: true })
         }

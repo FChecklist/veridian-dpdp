@@ -78,3 +78,4 @@ export declare function renderSitemap(entries: ReadonlyArray<{ path: string; las
 export declare function parseRobots(text: string): { groups: RobotsGroup[]; sitemaps: string[] }
 export declare function parseHeadersFile(text: string): HeaderRule[]
 export declare function resolveHeaders(rules: readonly HeaderRule[], path: string): Record<string, string>
+export declare const CLIENT_PAGES: Array<{ prefix: string; source: null; fn: string }>

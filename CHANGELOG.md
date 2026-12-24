@@ -6,6 +6,7 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
+- Added, DRAFT and not owner-approved (DPDP-032 to 044): versioned client policy text, Grievance Officer save, publish and unpublish, and a public page `/o/<slug>` that is off unless `CLIENT_PAGES_ENABLED=on`. A database switch, off when applied and settable only by the platform owner, also blocks publishing and the public read; publishing pins the version shown. Migrations 0776 to 0778 are not applied anywhere.
 - what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
 - why: both lines bumped from the same base, so one version above both is needed.
 - where: every version pin (package.json, public/version.json, health route, public-surface.mjs, site-health.mjs, page footers, version tests, KNOWLEDGE-MAP.md).

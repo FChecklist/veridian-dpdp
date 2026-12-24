@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { IcpMockHost } from "./icp-mock"
 import { icpRpc } from "./icp-mock"
+import { renderClientPage } from "./client-page"
 import { GRIEVANCE_OFFICER_TARGET_DAYS, grievanceOfficerDueOn } from "./icp-prove"
 
 const APP = join(import.meta.dir, "..", "..")
@@ -176,5 +177,19 @@ describe("DPDP-014: the published words keep 14 days to reply and 90 days to res
       })
     }
     expect(bad).toEqual([])
+  })
+})
+
+// DPDP-044: the client page (/o/<slug>) keeps the same two times and no 30-day target.
+describe("grievance wording on the client page", () => {
+  const promise = "We reply within 14 days. We resolve issues through mutual discussion within 90 days."
+  const page = renderClientPage({ name: "Fixture", policy: null, officer: { name: "Fixture Officer", email: "officer@fixture.test", designation: null } })
+  const keepsThePromise = (html: string) => html.includes(promise) && !/\b30[ -]days?\b|\bthirty days\b|one month/i.test(html)
+  test("says 14 days and 90 days, with no 30-day target", () => {
+    expect(keepsThePromise(page)).toBe(true)
+  })
+  test("negative check: the same rule fails without the 90-day sentence, or with a 30-day one", () => {
+    expect(keepsThePromise(page.replace(" We resolve issues through mutual discussion within 90 days.", ""))).toBe(false)
+    expect(keepsThePromise(page + "We resolve within 30 days.")).toBe(false)
   })
 })
