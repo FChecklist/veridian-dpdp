@@ -45,12 +45,25 @@ insert into dpdp.platform_admin (email, note) values ('j-platform@fixture.test',
 select zz_j.as_user('j-platform@fixture.test');
 set role authenticated;
 select public.dpdp_set_public_pages(true);
+-- The switch alone is not enough: the platform owner also approves this client (0790).
+select zz_j.as_user('j-owner@fixture.test');
+select zz_j.ok(not (public.dpdp_page_approval_state(:'client') ->> 'approved')::boolean, 'waiting for approval');
+select zz_j.as_user('j-platform@fixture.test');
+select public.dpdp_set_public_page_approval(:'client', true);
 select zz_j.as_user('j-owner@fixture.test');
 select public.dpdp_publish_page(:'client');
 select zz_j.as_user('');
 set role anon;
 select zz_j.ok(p ->> 'name' = 'Journey Client' and p -> 'officer' ->> 'email' = 'j-officer@fixture.test' and p -> 'policy' ->> 'text' like 'Journey policy text%', 'public page')
   from public.dpdp_public_page(:'slug') p;
+reset role;
+-- Revoking hides the page at once.
+select zz_j.as_user('j-platform@fixture.test');
+set role authenticated;
+select public.dpdp_set_public_page_approval(:'client', false);
+select zz_j.as_user('');
+set role anon;
+select zz_j.ok(public.dpdp_public_page(:'slug') is null, 'revoked page is hidden');
 reset role;
 -- 6. Discovery: the weekly timer picks the employee, records a dry-run e-mail and issues the link; the answer is given without sign-in.
 select identity_id as staff_identity from dpdp.membership where id = :'staff' \gset
