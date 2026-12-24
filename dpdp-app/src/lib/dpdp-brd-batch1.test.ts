@@ -149,16 +149,16 @@ describe("BRD batch 1, item 2: grievance officer designation (0766)", () => {
   })
 })
 
-describe("BRD batch 1, item 4: Monday digest at 09:00 IST, proposal only (0767)", () => {
+describe("BRD batch 1, item 4: Monday digest just after 09:00 IST, proposal only (0767)", () => {
   const FORWARD = "0767_dpdp_monday_digest_0900_ist.sql"
 
   test("the file says it is a proposal and must not be applied", () => {
     expect(pending(FORWARD)).toContain("DO NOT APPLY")
   })
 
-  test("the digest moves to 03:30 UTC Monday (09:00 IST) and the retries move with it", () => {
+  test("the digest moves to 03:35 UTC Monday (09:05 IST) and the retries move with it", () => {
     const sql = pending(FORWARD)
-    expect(sql).toContain("schedule := '30 3 * * 1'")
+    expect(sql).toContain("schedule := '35 3 * * 1'")
     expect(sql).toContain("jobname = 'dpdp-monday-digest'")
     expect(sql).toContain("schedule := '30 4,6,9 * * 1'")
     expect(sql).toContain("jobname = 'dpdp-monday-retry'")

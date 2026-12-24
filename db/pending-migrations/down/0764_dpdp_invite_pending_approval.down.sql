@@ -1,5 +1,7 @@
 -- Rollback for 0764_dpdp_invite_pending_approval.sql (P07 DPDP, app 0.3.2).
--- Restores the function bodies that 0657, 0609 (renamed by 0734), 0660, 0720, 0735 and 0610 defined.
+-- Restores the three invite-code functions to the LIVE bodies (read 2026-12-24; they use
+-- code_hash and dpdp.payout_dec), and the other functions to the bodies of 0609 (renamed by
+-- 0734), 0660, 0720, 0735 and 0610. The live encryption objects are left in place.
 -- It does not restore the app_runtime grants that 0768 removes: roll 0768 back with its own down file.
 -- NOT RUN anywhere. Run by the owner only, on the live project, with approval.
 --
@@ -40,7 +42,7 @@ $$;
 delete from dpdp.org_invite
 where expires_at is not null and expires_at <= (clock_timestamp() at time zone 'UTC');
 
--- Step 1: restore the 0657 bodies (no expiry, join makes an ACTIVE staff row).
+-- Step 1: restore the live bodies (no expiry, join makes an ACTIVE staff row).
 create or replace function public.dpdp_my_org_invite_link(p_org_id text default null)
 returns jsonb
 language plpgsql security definer
@@ -58,7 +60,7 @@ begin
     raise exception 'Not a member of this organisation' using errcode = '42501';
   end if;
 
-  select oi.code into v_code from dpdp.org_invite oi where oi.org_id = v_m.org_id;
+  select dpdp.payout_dec(oi.code) into v_code from dpdp.org_invite oi where oi.org_id = v_m.org_id;
   if v_code is not null then
     return jsonb_build_object('code', v_code);
   end if;
@@ -69,7 +71,7 @@ begin
     for v_i in 1..8 loop
       v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
     end loop;
-    exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
+    exit when not exists (select 1 from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code));
     if v_try >= 10 then
       raise exception 'Could not generate an invite link, try again' using errcode = 'P0001';
     end if;
@@ -77,7 +79,8 @@ begin
 
   insert into dpdp.org_invite (org_id, code) values (v_m.org_id, v_code)
   on conflict (org_id) do nothing;
-  select oi.code into v_code from dpdp.org_invite oi where oi.org_id = v_m.org_id;
+  -- A concurrent first call may have won the insert: read back whichever code stuck.
+  select dpdp.payout_dec(oi.code) into v_code from dpdp.org_invite oi where oi.org_id = v_m.org_id;
 
   return jsonb_build_object('code', v_code);
 end
@@ -102,7 +105,7 @@ begin
     raise exception 'An invite link is required' using errcode = '22023';
   end if;
 
-  select oi.org_id into v_org_id from dpdp.org_invite oi where upper(oi.code) = v_code;
+  select oi.org_id into v_org_id from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code);
   if v_org_id is null then
     raise exception 'That invite link is not valid' using errcode = '22023';
   end if;
@@ -126,7 +129,7 @@ begin
 end
 $$;
 
--- Step 2: restore the 0657 Monday-digest helper (no expiry handling).
+-- Step 2: restore the live Monday-digest helper (no expiry handling).
 create or replace function public.dpdp_timer_ensure_link_codes(p_org_id text)
 returns void
 language plpgsql security definer
@@ -153,7 +156,7 @@ begin
         v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
       end loop;
       exit when not exists (select 1 from dpdp.referral r where r.code = v_code);
-      exit when v_try >= 10;
+      exit when v_try >= 10; -- best-effort: this identity gets no code this run, tried again next Monday
     end loop;
     if v_try < 10 then
       insert into dpdp.referral (identity_id, code, consented_at, state)
@@ -170,7 +173,7 @@ begin
       for v_i in 1..8 loop
         v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
       end loop;
-      exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
+      exit when not exists (select 1 from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code));
       exit when v_try >= 10;
     end loop;
     if v_try < 10 then
