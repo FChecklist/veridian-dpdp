@@ -51,7 +51,7 @@ Columns: row | line in dpdp-brd-batch1.test.ts | test name | class | what the te
 32 | 248 | M1: 0765 clears the plain token and a trigger keeps it from being stored again | database-run | reads SQL file text | db/tests/0765_0769_assertions.sql 'the plain token of an existing row was not cleared', 'a new row stored the plain token', 'an update stored a plain token', 'some row still holds a plain token'
 33 | 258 | M3: no event written by 0764 carries an e-mail address (the event table is hash-chained and cannot be rewritten at erasure) | database-run | reads SQL file text | db/tests/0764_invite_pending_approval.test.sql section 17 'no event written by 0764 contains an e-mail address in its summary, detail or actor label'. Not covered: older functions still write e-mail into events (FINDING F-2, found by db/tests/0768_write_paths.test.sql)
 34 | 267 | minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file | text-only | reads SQL file text | looks for the ON_ERROR_STOP line only; no SQL is run for this claim
-35 | 280 | package.json and public/version.json say 0.4.0 | text-only | reads two JSON files | version numbers only; no SQL
+35 | 280 | package.json and public/version.json say 0.5.0 | text-only | reads two JSON files | version numbers only; no SQL
 -----
 What the map shows, in plain words:
   - Only the checks marked database-run have a Postgres 16 run behind them. All the others (the app-code checks, the file-listing checks and every down-file check) prove nothing about the database.
