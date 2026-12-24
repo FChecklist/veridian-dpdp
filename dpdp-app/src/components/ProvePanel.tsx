@@ -238,7 +238,7 @@ function Requests({ ov, disabled, onLog, onClose }: { ov: ProveOverview; disable
   const needSummary = type === "grievance"
   return (
     <Box id="icp-requests-h" title={`Requests and grievances${ov.counts.requestsOpen ? ` · ${ov.counts.requestsOpen} open` : ""}`}>
-      <p style={hint}>A person can ask to see, correct or delete their data, name someone to act for them, or complain. Reply within {REPLY_DAYS} days. Resolve it within 90 days at most. Log only the kind of request and the date: never the person&apos;s name or what they asked.</p>
+      <p style={hint}>A person can ask to see, correct or delete their data, name someone to act for them, or complain. Reply within {REPLY_DAYS} days. Resolve it within 90 days. Log only the kind of request and the date: never the person&apos;s name or what they asked.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (!bad && (!needSummary || summary.trim().length >= 3)) { onLog({ type, arrivedVia: via, ...(on ? { receivedOn: on } : {}), ...(needSummary ? { summary: summary.trim() } : {}) }); setSummary(""); setOn("") } }} aria-label="Log a request" className="grid gap-2" style={{ fontSize: 13 }}>
         <label>What is it?<br /><select style={field} value={type} onChange={(e) => setType(e.target.value as RequestType)} aria-label="Kind of request">{(Object.keys(REQUEST_LABEL) as RequestType[]).map((x) => <option key={x} value={x}>{REQUEST_LABEL[x]}</option>)}</select></label>
         <label>How did it arrive?<br /><select style={field} value={via} onChange={(e) => setVia(e.target.value as ArrivedVia)} aria-label="How it arrived">{(Object.keys(VIA_LABEL) as ArrivedVia[]).map((x) => <option key={x} value={x}>{VIA_LABEL[x]}</option>)}</select></label>
@@ -252,7 +252,7 @@ function Requests({ ov, disabled, onLog, onClose }: { ov: ProveOverview; disable
         {ov.requests.map((r) => (
           <li key={r.ref} data-request={r.ref} style={{ margin: "0 0 8px" }}>
             <b>{r.ref}</b> · {REQUEST_LABEL[r.type]} · {r.receivedOn ? `received ${niceDate(r.receivedOn)}` : "received date not recorded"} {r.receivedOn ? ` · reply by ${niceDate(replyDueOn(r.receivedOn))}` : ""} · resolve by {niceDate(r.dueOn)}
-            {r.state === "answered" ? ` · answered${r.outcome ? `: ${OUTCOME_LABEL[r.outcome as RequestOutcome] ?? r.outcome}` : ""}` : r.pastDue ? <span style={late}> · past its date</span> : r.receivedOn && replyIsLate(r.receivedOn, todayIst()) ? <span style={late}> · open, past its reply date if not yet replied</span> : " · open"}
+            {r.state === "answered" ? ` · answered${r.outcome ? `: ${OUTCOME_LABEL[r.outcome as RequestOutcome] ?? r.outcome}` : ""}` : r.pastDue ? <span style={late}> · past its date</span> : r.receivedOn && replyIsLate(r.receivedOn, todayIst()) ? <span style={late}> · open, reply date passed: check a reply was sent</span> : " · open"}
             {r.state === "open" && <ReplyPicker disabled={disabled} onPick={(o) => onClose(r.ref, o)} />}
           </li>
         ))}

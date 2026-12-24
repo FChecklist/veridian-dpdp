@@ -37,7 +37,7 @@ export function MyData({ client, onClose }: { client: DpdpClient; onClose: () =>
     try {
       const r = await requestMyRight(client, kind, details)
       if (r.ok) {
-        setMessage(`Received. Your reference is ${r.ref ?? "on its way"}. We reply within ${REPLY_DAYS} days.`)
+        setMessage(`Received. Your reference is ${r.ref ?? "on its way"}. A reply from VERIDIAN is due within ${REPLY_DAYS} days.`)
         setDetails("")
         await load()
       } else setMessage(r.reason)
@@ -103,7 +103,7 @@ export function MyData({ client, onClose }: { client: DpdpClient; onClose: () =>
                 <h3 style={{ fontWeight: 700, marginTop: 16 }}>Your requests</h3>
                 <ul style={{ lineHeight: 1.6, paddingLeft: 18, listStyle: "disc" }}>
                   {data.requests.map((r) => (
-                    <li key={r.ref}>{r.ref}: {KIND_LABEL[r.kind]}, {r.state === "open" ? `open, we reply by ${day(replyDueOn(r.receivedAt))}` : "answered"}</li>
+                    <li key={r.ref}>{r.ref}: {KIND_LABEL[r.kind]}, {r.state === "open" ? `open, reply due by ${day(replyDueOn(r.receivedAt))}` : "answered"}</li>
                   ))}
                 </ul>
               </>

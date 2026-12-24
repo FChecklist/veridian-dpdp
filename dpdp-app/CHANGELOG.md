@@ -2,7 +2,8 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+## 0.5.0 - Changed (CHG-DPDP-20261224-005): plain wording from the 24 Dec 2026 audit on screens, e-mail text, help cards and the home page; database messages and History lines through proposed migration 0797 (not applied anywhere). Not deployed.
+- not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
 - Grievance Officer appointment type is chosen by the user, never pre-set (change CHG-DPDP-20261224-002, owner decision; no version bump; migration 0795 not applied, not deployed). The officer form, profile card and opening page start empty; `dpdp_save_officer` refuses a new officer without it. Apply 0795 before deploying this app build.
 

@@ -23,7 +23,7 @@ test.describe("Answers", () => {
     await mine.getByRole("checkbox").nth(1).check()
     await mine.getByRole("button", { name: "Submit" }).click()
     await expect(mine.getByRole("status")).toHaveText("Your answers are saved.")
-    await expect(page.getByTestId("client-dashboard").getByText("Lines held")).toBeVisible()
+    await expect(page.getByTestId("client-dashboard").getByText("Data items held")).toBeVisible()
   })
 
   test("the e-mail link: refused for someone else, works once, and the firm dashboard shows it", async ({ page }) => {
@@ -47,6 +47,6 @@ test.describe("Answers", () => {
     await signedInAs(page, "partner@example.test")
     await page.goto("/app/")
     await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
-    await expect(page.getByTestId("firm-dashboard").getByText("With answers")).toBeVisible()
+    await expect(page.getByTestId("firm-dashboard").getByText("Clients with answers")).toBeVisible()
   })
 })

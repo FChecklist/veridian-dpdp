@@ -16,7 +16,7 @@ export function AppointmentModeSelect({ value, onChange, style, required, disabl
         <option value="">Choose one</option>
         <option value="board_resolution">Board resolution</option>
         <option value="office_order">Office order</option>
-        <option value="outsourced">Outsourced</option>
+        <option value="outsourced">Outsourced to an outside person or firm</option>
       </select>
     </label>
   )

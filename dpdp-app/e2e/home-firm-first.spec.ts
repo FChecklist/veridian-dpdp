@@ -9,7 +9,7 @@ test.describe("home page: firm first", () => {
   test("the central message, Discover / Decide / Do, and the two hero buttons", async ({ page }) => {
     await page.goto("/")
     await expect(page.getByRole("heading", { level: 1, name: HERO_TITLE, exact: true })).toBeVisible()
-    await expect(page.getByText("DPDP is not an IT problem. It is regular data hygiene", { exact: false })).toBeVisible()
+    await expect(page.getByText("DPDP is not only an IT job. It is regular data hygiene", { exact: false })).toBeVisible()
     for (const w of ["Discover", "Decide", "Do"]) await expect(page.getByRole("listitem").filter({ hasText: w }).first()).toBeVisible()
     await expect(page.getByText("It is not a one-time job. It is weekly work.")).toBeVisible()
     const become = page.getByRole("link", { name: "Become a partner firm", exact: true }).first()

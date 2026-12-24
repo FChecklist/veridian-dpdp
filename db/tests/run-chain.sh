@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793 and 0795 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795 and 0797 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -351,6 +351,14 @@ echo "== 0795 down, then up again"
 psql_run -f "$root/db/pending-migrations/down/$am.down.sql"
 psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_save_officer(text,text,text,text)') is null or to_regprocedure('public.dpdp_save_officer(text,text,text,text,text)') is not null then raise exception 'ASSERT FAILED: 0795 down'; end if; end \$\$"
 apply_file "$root/db/pending-migrations/$am.sql"
+# 0797: wording only. Applied after every function it rewords; the journey below runs with it.
+w="$root/db/pending-migrations/0797_dpdp_plain_wording.sql"
+echo "== 0797 up (twice), down, up again"
+apply_file "$w"
+apply_file "$w"
+psql_run -f "$root/db/pending-migrations/down/0797_dpdp_plain_wording.down.sql"
+apply_file "$w"
+psql_run -f "$here/0797_plain_wording.test.sql"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

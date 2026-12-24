@@ -6,6 +6,9 @@ import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { firmRow } from "@/lib/dashboard-rules"
 
+// Plain words for the stored invite state. Invitations are only recorded so far, never sent.
+const OWNER_INVITE_LABEL: Record<string, string> = { created: "Not sent yet", queued: "Not sent yet", sent: "Sent", delivered: "Delivered", failed: "Could not be sent" }
+
 // WO-DPDP-010 §3 "CA firm view", ported from src/app/dpdp/(app)/ca-clients/
 // page.tsx (copy verbatim) onto dpdp_my_clients, plus the two things WO-011
 // §4 lists that the Next.js page never had: a "Where it is" column (the
@@ -222,7 +225,7 @@ export function CaClients({
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>
                         <b style={{ fontFamily: "Sora, sans-serif", fontSize: 15, color: "var(--dpdp-ink)" }}>{c.org.name}</b>
                         <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{c.org.product === "institution" ? "School" : "Company or firm"}{c.setUpByMe ? " · you set it up" : ""}</div>
-                        {c.ownerInviteState && <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{`Owner invite: ${c.ownerInviteState}`}</div>}
+                        {c.ownerInviteState && <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{`Owner invite: ${OWNER_INVITE_LABEL[c.ownerInviteState] ?? "Not sent yet"}`}</div>}
                       </td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}>{c.caSub === "partner" ? "CA partner" : "CA manager"}</td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}><div>{c.done} of {c.total} done ({pct}%)</div>

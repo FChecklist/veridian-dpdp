@@ -15,7 +15,7 @@ export const TAGLINE = "Discover, Decide, Do"
 export const HOME_COPY = {
   eyebrow: TAGLINE,
   h1: HERO_TITLE,
-  lead: "DPDP is not an IT problem. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can look to their CA, CS or auditor to confirm it.",
+  lead: "DPDP is not only an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.",
   lead2: "VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.",
   cta: { label: "Become a partner firm", href: "/partner/" },
   cta2: { label: "See how it works", href: "#how" },
@@ -37,7 +37,7 @@ export const HOME_COPY = {
     title: "It is not a one-time job. It is weekly work.",
     text: "Discover, Decide and Do come round every week. Like the books and the accounts, data needs regular hygiene. IT cannot do it alone. A system that stands apart from the IT team keeps it going. VERIDIAN is that system. It is built for the firm, and the firm brings it to the client.",
   },
-  whyTitle: "How CA, CS and audit firms can help to Discover. Decide. Do.",
+  whyTitle: "How CA, CS and audit firms can help clients to Discover. Decide. Do.",
   whyLead: "DPDP asks clients for regular care of the personal data they hold. Many clients may look for a trusted professional to guide and confirm it.",
   why: [
     { title: "The duties come round regularly", text: "Notices, consents, requests and records are not a one-time filing. They need a steady routine." },

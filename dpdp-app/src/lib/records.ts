@@ -40,7 +40,7 @@ export function buildDataMap(items: IcpItem[], answers: AnswerRow[], evidence: E
     const where = [...new Set([i.whereHeld, ...held.map((a) => a.whereText)].filter(Boolean))].join(" · ")
     const done = [
       ...evidence.filter((e) => e.itemId === i.id).map((e) => `Record: ${e.title}`),
-      ...erasures.filter((e) => e.itemId === i.id).map((e) => `Deletion ${e.state === "done" ? "done" : e.state === "open" ? "open" : "not needed"}: ${e.scope}`),
+      ...erasures.filter((e) => e.itemId === i.id).map((e) => `Deletion ${e.state === "done" ? "done" : e.state === "open" ? "still open" : "not needed"}: ${e.scope}`),
     ].join(" · ")
     return { id: i.id, what: i.name, who: who || "Not said", where: where || "Not said", done: done || "Nothing recorded", decision: decisionText(i.disposition, i.dispositionLink) }
   })

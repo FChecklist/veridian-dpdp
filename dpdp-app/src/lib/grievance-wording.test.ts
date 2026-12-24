@@ -193,14 +193,14 @@ describe("14 days to reply: what the app computes and shows", () => {
 
   test("My data says 14 days and works the date out from the day of arrival", () => {
     const s = src("components/MyData.tsx")
-    expect(s).toContain("We reply within ${REPLY_DAYS} days.")
+    expect(s).toContain("A reply from VERIDIAN is due within ${REPLY_DAYS} days.")
     expect(s).toContain("replyDueOn(r.receivedAt)")
     expect(s).not.toContain("r.dueAt")
   })
 
   test("the request list shows a 14-day reply date and keeps the 90-day date as the resolve date", () => {
     const s = src("components/ProvePanel.tsx")
-    expect(s).toContain("Reply within {REPLY_DAYS} days. Resolve it within 90 days at most.")
+    expect(s).toContain("Reply within {REPLY_DAYS} days. Resolve it within 90 days.")
     expect(s).toContain("reply by ${niceDate(replyDueOn(r.receivedOn))}")
     expect(s).toContain("resolve by {niceDate(r.dueOn)}")
   })

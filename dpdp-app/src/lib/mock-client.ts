@@ -622,7 +622,7 @@ export function createMockClient(scenario?: string): DpdpClient {
       }
       case "dpdp_parent_consent": {
         const answer = String(args?.p_answer ?? "")
-        if (answer !== "yes" && answer !== "no") return ok({ ok: false, reason: "That is not an answer this link can record." })
+        if (answer !== "yes" && answer !== "no") return ok({ ok: false, reason: "That answer cannot be saved. Reload the page and try again." })
         if (token !== MOCK_TOKENS.parent) return ok({ ok: false, reason: "This link is not valid or has expired" })
         if (state.consentAnswered) return ok({ ok: false, reason: "This link has already been used. Nothing has changed." })
         state.consentAnswered = true
@@ -845,7 +845,7 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_save_officer": {
           const org = orgOf(args?.p_org_id)
           const kind = org ? viewerIn(org, me)?.kind : undefined
-          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
           const id = String(args?.p_org_id)
           const saved = ((state.policies ??= {})[id] ??= [])
           if (fn === "dpdp_policy_state") return ok({ text: saved[saved.length - 1]?.text ?? "", versions: saved.map((v, i) => ({ version: i + 1, savedOn: v.savedOn })).reverse() })
@@ -877,7 +877,7 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_page_approval_state": {
           const org = orgOf(args?.p_org_id)
           const kind = org ? viewerIn(org, me)?.kind : undefined
-          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
           return ok({ approved: state.pageApprovals?.[String(args?.p_org_id)] === true })
         }
         case "dpdp_set_public_page_approval": {
@@ -892,7 +892,7 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_unpublish_page": {
           const org = orgOf(args?.p_org_id)
           const kind = org ? viewerIn(org, me)?.kind : undefined
-          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
           return fn === "dpdp_publish_page" ? fail("Public pages are not switched on yet") : ok({ ok: true })
         }
         case "dpdp_set_contact_kind": {
@@ -1094,7 +1094,7 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (!org?.ownerInviteState) return fail("Not a member of this organisation")
           const changed = org.ownerInviteState === "created"
           org.ownerInviteState = "queued"
-          if (changed) log(org, "owner_invite_queued", "Owner invitation queued")
+          if (changed) log(org, "owner_invite_queued", "Saved an owner invitation (not sent yet)")
           save(state)
           return ok({ ok: true, inviteState: org.ownerInviteState, changed })
         }

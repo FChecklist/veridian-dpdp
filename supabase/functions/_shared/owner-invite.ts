@@ -10,7 +10,7 @@ export type OwnerInviteSender = (m: OwnerInviteMessage) => Promise<"recorded" | 
 export function renderOwnerInvite(d: OwnerInviteDue, appUrl: string): { subject: string; text: string } {
   return {
     subject: `You were added by ${d.firmName}`,
-    text: `${d.firmName} added you as the owner of ${d.orgName} on VERIDIAN AI DPDP.\n\nSign in with this e-mail address to accept: ${appUrl}\n\nThe invitation lasts 14 days.`,
+    text: `${d.firmName} added you as the owner of ${d.orgName} on VERIDIAN AI DPDP.\n\nSign in with this e-mail address to accept: ${appUrl}\n\nThe invitation ends 14 days after you were added.`,
   }
 }
 

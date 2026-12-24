@@ -54,7 +54,7 @@ test("firm sign-up, first client and the queued owner invitation", async ({ page
   await page.getByLabel("Owner’s email", { exact: true }).fill("journey-owner@client.example")
   await page.getByRole("button", { name: "Add a client", exact: true }).click()
   await expect(page.getByText("Journey Client Ltd")).toBeVisible()
-  await expect(page.getByText("Owner invite: queued")).toBeVisible()
+  await expect(page.getByText("Owner invite: Not sent yet")).toBeVisible()
 })
 
 test("client owner: confirm, officer, policy, register, decision, own history, data map, dashboard, public page text", async ({ page }) => {
@@ -72,7 +72,7 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await page.getByRole("button", { name: "Save policy", exact: true }).click()
   await expect(page.getByText("Saved as version 1.")).toBeVisible()
   const section = page.getByRole("region", { name: "DPDP policy" })
-  await expect(section.getByText("Waiting for approval. The public page cannot be published yet.")).toBeVisible()
+  await expect(section.getByText("This public page is not approved yet, so it cannot be published.")).toBeVisible()
   await section.getByRole("button", { name: "Publish public page", exact: true }).click()
   await expect(section.getByRole("status").filter({ hasText: "Public pages are not switched on yet" })).toBeVisible()
   await section.getByRole("button", { name: "Unpublish public page", exact: true }).click()
@@ -86,7 +86,7 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await mine.getByRole("checkbox").nth(0).check()
   await mine.getByRole("button", { name: "Submit" }).click()
   await expect(mine.getByRole("status")).toHaveText("Your answers are saved.")
-  await expect(page.getByTestId("client-dashboard").getByText("Lines held")).toBeVisible()
+  await expect(page.getByTestId("client-dashboard").getByText("Data items held")).toBeVisible()
 
   await page.getByRole("button", { name: "Decide: keep a note of what to delete or move" }).click()
   const first = page.getByRole("region", { name: "Decide" }).getByRole("listitem").nth(0)
@@ -129,5 +129,5 @@ test("discovery answers by the e-mail link, then the firm dashboard shows them",
   }, STORE)
   await page.goto("/app/")
   await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
-  await expect(page.getByTestId("firm-dashboard").getByText("With answers")).toBeVisible()
+  await expect(page.getByTestId("firm-dashboard").getByText("Clients with answers")).toBeVisible()
 })
