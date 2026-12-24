@@ -6,6 +6,8 @@ import type { GroupAnswerKind } from "@/lib/dpdp-onepage/view-model"
 import { answersToSend, answerWords, canSave, guardianProblem, isSimpleConsent, purposesOf, unanswered, withdrawable, type Guardian } from "@/lib/consent-page"
 import { Card } from "./Screens"
 import { GuidedError } from "@/components/GuidedError"
+import { AnswerForm } from "@/components/AnswerForm"
+import { applyAnswerLink, previewAnswerLink, type AnswerInput, type AnswerLinkPreview } from "@/lib/answers"
 
 // WO-DPDP-011 Step 5: the three pages a person reaches from an EMAIL, with
 // no account and no session -- the opaque token in the URL fragment is the
@@ -80,7 +82,52 @@ export function ActPage() {
   // Keyed by the token: a new token (a second email link opened in the same
   // tab, a hash-only navigation) remounts the flow, so the previous link's
   // outcome or refusal is never shown for this one.
+  if (token?.startsWith("answer=")) return <AnswerLinkFlow key={token} client={client} token={token.slice("answer=".length)} bootError={bootError} />
   return <ActFlow key={token ?? ""} client={client} token={token} bootError={bootError} />
+}
+
+// /act/#answer=<token> (drizzle 0780): the Monday e-mail's answer page. Opening it writes nothing; Submit does, once.
+function AnswerLinkFlow({ client, token, bootError }: { client: DpdpClient | null; token: string; bootError: string | null }) {
+  const [preview, setPreview] = useState<AnswerLinkPreview | null>(null)
+  const [error, setError] = useState<string | null>(bootError)
+  const [outcome, setOutcome] = useState<{ ok: true } | { ok: false; reason: string } | null>(null)
+
+  useEffect(() => {
+    if (!client) return
+    let cancelled = false
+    previewAnswerLink(client, token).then(
+      (p) => { if (!cancelled) setPreview(p) },
+      (e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)) },
+    )
+    return () => { cancelled = true }
+  }, [client, token])
+
+  async function submit(answers: AnswerInput[]) {
+    if (!client) return
+    try {
+      setOutcome(await applyAnswerLink(client, token, answers))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  if (error) return <Problem message={error} />
+  if (outcome) {
+    if (!outcome.ok) return <Refused reason={outcome.reason} />
+    return (
+      <Card icon="✅" title="Recorded, thank you">
+        <p style={lead}>Your answers are saved. You can close this page.</p>
+      </Card>
+    )
+  }
+  if (!preview) return <Checking />
+  if (!preview.ok) return <Refused reason={preview.reason} />
+  return (
+    <Card icon="✉️" title={preview.orgName}>
+      <p style={{ ...quiet, marginBottom: 14 }}>Opening this page has changed nothing.</p>
+      <AnswerForm items={preview.items} onSubmit={submit} />
+    </Card>
+  )
 }
 
 function ActFlow({ client, token, bootError }: { client: DpdpClient | null; token: string | null; bootError: string | null }) {

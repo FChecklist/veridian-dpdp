@@ -42,7 +42,8 @@ import { CheckYourEmail, ErrorScreen, LinkExpired, Loading, OpenOrganisation, Si
 import { BrandLine } from "./components/BrandLine"
 import { shareRoleFor } from "./lib/brand"
 import { AiFirstSteps } from "./components/AiFirstSteps"
-import { ClientDashboard } from "./components/ClientDashboard"
+import { ClientDashboardLive } from "./components/ClientDashboardLive"
+import { MyAnswers } from "./components/MyAnswers"
 import { IcpWeek } from "./components/IcpWeek"
 import { DeviceCopy } from "./components/DeviceCopy"
 import { createCopyStore } from "./lib/device-copy/copy-store"
@@ -529,7 +530,8 @@ function Page({
   } else {
     body = (
       <>
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboard rows={rows} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
+        {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
         <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
         {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}

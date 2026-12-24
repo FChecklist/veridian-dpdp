@@ -186,7 +186,7 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
       "0766_dpdp_grievance_officer_designation.sql",
       "0767_dpdp_monday_digest_0900_ist.sql",
       "0768_dpdp_membership_app_runtime_no_write.sql",
-      "0769_dpdp_grievance_officer_target_30_days.sql", "0770_dpdp_event_append_only.sql", "0771_dpdp_events_without_email.sql", "0772_dpdp_owner_invite_state.sql", "0773_dpdp_contact_kind.sql", "0774_dpdp_icp_starter_at_creation.sql", "0775_dpdp_recipient_groups.sql", "0776_dpdp_policy_text.sql", "0777_dpdp_save_officer.sql", "0778_dpdp_public_page.sql",
+      "0769_dpdp_grievance_officer_target_30_days.sql", "0770_dpdp_event_append_only.sql", "0771_dpdp_events_without_email.sql", "0772_dpdp_owner_invite_state.sql", "0773_dpdp_contact_kind.sql", "0774_dpdp_icp_starter_at_creation.sql", "0775_dpdp_recipient_groups.sql", "0776_dpdp_policy_text.sql", "0777_dpdp_save_officer.sql", "0778_dpdp_public_page.sql", "0779_dpdp_icp_item_answer.sql", "0780_dpdp_answer_link.sql", "0781_dpdp_my_clients_pending_since.sql",
     ])
   })
 

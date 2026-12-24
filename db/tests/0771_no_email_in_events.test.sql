@@ -12,6 +12,7 @@ do $$
 declare
   v_expected constant text[] := array[
     'dpdp.icp_add_starter',
+    'dpdp.save_item_answers',
     'dpdp.apply_email_action',
     'dpdp.billing_unsubscribe',
     'dpdp.unsubscribe',

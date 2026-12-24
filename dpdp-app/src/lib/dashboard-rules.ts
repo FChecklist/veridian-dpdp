@@ -46,10 +46,10 @@ export type FirmRow = {
   done: number; total: number
 }
 
-/** One Firm row from dpdp_my_clients. Discover is done once data places are listed; Decide once the owner confirmed the list; Do once every job is done. */
+/** One Firm row from dpdp_my_clients. Discover is done once data places are listed; Decide once the owner confirmed the list; Do once every job is done. An answer from anyone (0779) also counts as data places listed. */
 export function firmRow(c: CaClientWire & { pendingSince?: string | null; nextActor?: string | null }, now: Date = new Date()): FirmRow {
   const steps: ClientSteps = {
-    discover: c.dataLocations > 0 ? "done" : "pending",
+    discover: c.dataLocations > 0 || (c.answeredPeople ?? 0) > 0 ? "done" : "pending",
     decide: c.ownerConfirmedAt ? "done" : "pending",
     do: c.total > 0 && c.done >= c.total ? "done" : "pending",
   }
@@ -78,16 +78,16 @@ export type ClientItem = { id: string; what: string; step: StepId; state: StepSt
 
 /**
  * One item of the client's own list, placed on a step. Done = Do/done. Not done: no data details yet = Discover; data known but nobody named = Decide;
- * a person is named = Do. Age counts days past the due date (the list has no "became pending" date); not yet due = 0.
+ * a person is named = Do. "Data details" also means at least one register line someone has answered they hold. Age counts days past the due date (the list has no "became pending" date); not yet due = 0.
  */
-export function clientItem(r: ObligationRow, now: Date = new Date()): ClientItem {
+export function clientItem(r: ObligationRow, now: Date = new Date(), held: readonly string[] = []): ClientItem {
   if (r.yes) return { id: r.id, what: r.what, step: "do", state: "done", withWhom: r.by ?? "", ageDays: null, bucket: "none" }
-  const known = r.dataSet !== null || (r.dataTypes?.length ?? 0) > 0
+  const known = r.dataSet !== null || (r.dataTypes?.length ?? 0) > 0 || held.length > 0
   const step: StepId = !known ? "discover" : r.by ? "do" : "decide"
   const late = daysLate(r, now)
   return { id: r.id, what: r.what, step, state: "pending", withWhom: withWhom(step, r.isGroup ? null : r.by), ageDays: late, bucket: ageBucket(late) }
 }
 
-export function clientItems(rows: ObligationRow[], now: Date = new Date()): ClientItem[] {
-  return live(rows).map((r) => clientItem(r, now))
+export function clientItems(rows: ObligationRow[], now: Date = new Date(), held: readonly string[] = []): ClientItem[] {
+  return live(rows).map((r) => clientItem(r, now, held))
 }

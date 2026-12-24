@@ -54,6 +54,9 @@ export type CaClientWire = {
   setUpByMe: boolean
   /** 0772: invite state of an owner who has not accepted yet; null or absent when nobody is waiting. */
   ownerInviteState?: InviteState | null
+  /** 0781: how many people have answered, and since when the first open step has been waiting. */
+  answeredPeople?: number
+  pendingSince?: string | null
 }
 
 export type InviteState = "created" | "queued" | "sent" | "delivered" | "failed"

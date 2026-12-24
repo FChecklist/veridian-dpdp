@@ -8,6 +8,7 @@ import { Tile } from "@/components/DashboardParts"
 export function FirmDashboard({ clients }: { clients: CaClient[] }) {
   const rows = clients.map((c) => firmRow(c))
   const t = firmTotals(rows)
+  const answered = clients.filter((c) => (c.answeredPeople ?? 0) > 0).length
   return (
     <section aria-labelledby="firm-dash-h" data-testid="firm-dashboard" className="mb-5">
       <h2 id="firm-dash-h" style={{ fontFamily: "Sora, sans-serif", fontSize: 20, fontWeight: 700, margin: "0 0 10px", color: "var(--dpdp-ink)" }}>Client by client</h2>
@@ -15,6 +16,7 @@ export function FirmDashboard({ clients }: { clients: CaClient[] }) {
         <Tile label="Clients" value={String(t.clients)} />
         <Tile label="All three steps done" value={String(t.done)} />
         <Tile label="Pending" value={String(t.pending)} />
+        {answered > 0 && <Tile label="With answers" value={String(answered)} />}
         {t.oldestPending !== null && <Tile label="Oldest pending" value={`${t.oldestPending} days`} />}
       </div>
       {rows.length === 0 ? (

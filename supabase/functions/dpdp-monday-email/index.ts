@@ -55,7 +55,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2"
 import {
   type ActionLinks, type AiChange, type Digest, type LegalClocks, type LegalRecipient, type RenderLinks, type Rendered,
-  PLACEHOLDER, isDeliverableAddress, isEmpty, istYmd, listUnsubscribeHeaders, renderDigest, renderLeakClock, renderRightsClock, statutorySubset, unsubscribeMailto,
+  PLACEHOLDER, isDeliverableAddress, isEmpty, istYmd, listUnsubscribeHeaders, renderDigest, renderDiscoverOnly, renderLeakClock, renderRightsClock, statutorySubset, unsubscribeMailto,
 } from "./render.ts"
 import {
   type AiStats, type Rpc, aiOnlyChanges, finishEmailAiLink, loadAiChanges, markChangesShown, mintAiLink, newAiStats, parseAiLinkConfig,
@@ -76,6 +76,8 @@ if (SENDER_WARNING) console.warn(SENDER_WARNING)
 const APP_ORIGIN = (env("APP_ORIGIN") || "https://dpdp.veridian-aios.com").replace(/\/+$/, "")
 const FUNCTION_URL = (env("DPDP_FUNCTION_URL") || `${SUPABASE_URL}/functions/v1/dpdp-monday-email`).replace(/\/+$/, "")
 const ACTION_PATH = env("DPDP_ACTION_PATH") || "/act/"
+// The recipient groups (0775 keys, comma separated) whose members are asked "what do you hold?". Unset = nobody.
+const DISCOVER_GROUPS = env("DPDP_DISCOVER_GROUPS").split(",").map((g) => g.trim()).filter(Boolean)
 const UNSUBSCRIBE_PATH = env("DPDP_UNSUBSCRIBE_PATH") || "/unsubscribe/"
 // The AI work link inside the Monday email (drizzle/0663 + 0664; ai-link-email.ts). Owner, 2026-09-30: the emailed link is
 // READ / EDIT / WORK, which is level 1 (read + small edits directly; anything with legal weight is a draft the person confirms).
@@ -211,6 +213,9 @@ type Deliverable = {
   /** With aiChangesOnly: the changes, loaded once by the caller (an email with an empty list is never sent), and their ids. */
   aiChanges?: AiChange[]
   aiChangeIds?: string[]
+  /** This person gets the answer-page link (0780). discoverOnly: the e-mail is nothing but that. */
+  discover?: boolean
+  discoverOnly?: boolean
   render: (links: RenderLinks) => Rendered
 }
 
@@ -224,8 +229,9 @@ async function deliver(sb: SupabaseClient, d: Deliverable, dryRun: boolean, summ
   const isDigest = d.kind === "monday_digest"
   const placeholders: RenderLinks = {
     signIn: null, actions: null, unsubscribeUrl: null, appHome: `${APP_ORIGIN}/app/`,
+    answerPage: d.discover ? null : undefined,
     // A dry run shows the placeholder, never a minted credential, and reads nothing about the person's AI changes.
-    aiLink: isDigest && !d.aiChangesOnly && AI.linkEnabled
+    aiLink: isDigest && !d.aiChangesOnly && !d.discoverOnly && AI.linkEnabled
       ? { url: PLACEHOLDER.aiLink, expiresOn: istYmd(new Date(Date.now() + AI.days * 86_400_000).toISOString()), level: AI.level, copyUrl: null, validHours: AI.days * 24, aiPageUrl: `${APP_ORIGIN}/app/#ai-link-settings` }
       : null,
   }
@@ -275,11 +281,20 @@ async function deliver(sb: SupabaseClient, d: Deliverable, dryRun: boolean, summ
     const unsub = unsubscribeUrl(rec.unsubscribeToken ?? "")
     // The AI work link goes IN the email (owner, 2026-09-30), and so does what the person's AI changed since last time.
     // The link is made now but retires nothing: last week's stays valid until this email has really gone (finishEmailAiLink).
-    minted = isDigest && !d.aiChangesOnly ? await mintAiLink(aiRpc(sb), AI, APP_ORIGIN, d.membershipId, summary.ai, aiWarn) : null
+    minted = isDigest && !d.aiChangesOnly && !d.discoverOnly ? await mintAiLink(aiRpc(sb), AI, APP_ORIGIN, d.membershipId, summary.ai, aiWarn) : null
     const shown = d.aiChanges
       ? { changes: d.aiChanges, ids: d.aiChangeIds ?? [] }
-      : isDigest || d.kind === "statutory" ? await loadAiChanges(aiRpc(sb), AI, APP_ORIGIN, d.membershipId, summary.ai, aiWarn) : { changes: [], ids: [] }
-    const rendered = d.render({ aiLink: minted, aiChanges: shown.changes, signIn, actions, unsubscribeUrl: unsub, appHome: `${APP_ORIGIN}/app/` })
+      : (isDigest && !d.discoverOnly) || d.kind === "statutory" ? await loadAiChanges(aiRpc(sb), AI, APP_ORIGIN, d.membershipId, summary.ai, aiWarn) : { changes: [], ids: [] }
+    let answerPage: string | undefined
+    if (d.discover) {
+      try {
+        answerPage = `${APP_ORIGIN}${ACTION_PATH}#answer=${await rpc<string>(sb, "dpdp_timer_issue_answer_token", { p_membership_id: d.membershipId, p_email_send_id: rowId })}`
+      } catch (e) {
+        if (d.discoverOnly) throw e
+        console.warn(`answer link not made for ${d.membershipId}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    const rendered = d.render({ answerPage, aiLink: minted, aiChanges: shown.changes, signIn, actions, unsubscribeUrl: unsub, appHome: `${APP_ORIGIN}/app/` })
     // One ref per message. It goes in BOTH the Reply-To (class monday, or clock for a
     // legal-clock notice) and the List-Unsubscribe mailto (class data_request), so
     // either reply finds this send. RFC 8058's https one-click POST stays as it was.
@@ -371,7 +386,15 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
         } catch (e) {
           console.warn(`dpdp_timer_billing_due_line failed for org ${id}: ${e instanceof Error ? e.message : String(e)}`)
         }
-        await deliverDigests(sb, digests, dryRun, summary)
+        let ask = new Set<string>()
+        if (DISCOVER_GROUPS.length) {
+          try {
+            ask = new Set(await rpc<string[]>(sb, "dpdp_timer_discover_recipients", { p_org_id: id, p_groups: DISCOVER_GROUPS }))
+          } catch (e) {
+            console.warn(`dpdp_timer_discover_recipients failed for org ${id}: ${e instanceof Error ? e.message : String(e)}`)
+          }
+        }
+        await deliverDigests(sb, digests, dryRun, summary, ask)
       } catch (e) {
         summary.failed++
         summary.details.push({ membershipId: "", to: "", kind: "monday_digest", status: "failed", error: `org ${id}: ${e instanceof Error ? e.message : String(e)}` })
@@ -386,18 +409,28 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
   return summary
 }
 
-async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boolean, summary: Summary): Promise<void> {
+async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boolean, summary: Summary, ask: Set<string>): Promise<void> {
   summary.digests += digests.length
   for (const raw of digests) {
     if (raw.alreadySentThisWeek) { summary.skipped++; summary.details.push({ membershipId: raw.membershipId, to: raw.email, kind: "monday_digest", status: "skipped-already-sent" }); continue }
     const kind: "monday_digest" | "statutory" = raw.statutoryOnly ? "statutory" : "monday_digest"
     const digest = raw.statutoryOnly ? statutorySubset(raw) : raw
     let only: { changes: AiChange[]; ids: string[] } | null = null
+    const discover = !raw.statutoryOnly && ask.has(raw.membershipId)
     if (isEmpty(digest)) {
       // Nothing is due -- but if the person's AI changed something since the last email, WO-013 promises they are told in
       // "their next Monday email", so an email goes out for that alone (a real send only, to a real address, never a dry run).
       // The changes are loaded ONCE, here: an email with an empty list is never sent.
       if (!dryRun && isDeliverableAddress(digest.email)) only = await aiOnlyChanges(aiRpc(sb), AI, APP_ORIGIN, digest.membershipId, summary.ai, aiWarn)
+      if (!only && discover) {
+        // Nothing due, but this person is asked what they hold. Its own period key, so a re-run sends nothing new.
+        await deliver(sb, {
+          orgId: digest.orgId, membershipId: digest.membershipId, identityId: digest.identityId, to: digest.email, kind: "monday_digest",
+          periodKey: `${digest.weekKey}:discover`, obligationIds: [], actionableIds: [], discover: true, discoverOnly: true,
+          render: (links) => renderDiscoverOnly(digest.orgName, links),
+        }, dryRun, summary)
+        continue
+      }
       if (!only) { summary.skipped++; summary.details.push({ membershipId: raw.membershipId, to: raw.email, kind, status: "skipped-nothing-to-say" }); continue }
     }
     const aiChangesOnly = only !== null
@@ -412,6 +445,7 @@ async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boo
       obligationIds: digest.jobs.map((j) => j.obligationId),
       actionableIds: digest.jobs.filter((j) => j.isMine).map((j) => j.obligationId),
       aiChangesOnly,
+      discover,
       aiChanges: only?.changes,
       aiChangeIds: only?.ids,
       render: (links) => renderDigest(aiChangesOnly ? { ...digest, aiChangesOnly: true } : digest, links, aiChangesOnly ? "monday_digest" : kind),
