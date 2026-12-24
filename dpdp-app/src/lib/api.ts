@@ -240,7 +240,11 @@ export async function fetchMyClients(client: DpdpClient): Promise<CaClient[]> {
 export async function createClientOrg(client: DpdpClient, name: string, product: "firm" | "institution", ownerEmail?: string): Promise<CreateClientPayload> {
   const { data, error } = await client.rpc("dpdp_create_client_org", { p_name: name, p_product: product, p_owner_email: ownerEmail?.trim() || null })
   if (error) throw new RpcFailure(error)
-  return data as CreateClientPayload
+  const made = data as CreateClientPayload
+  // 0772: queue the owner's invite. The client is already made, so a failure here (for example before 0772 is applied)
+  // must not be reported as a failed "Add a client"; the invite then stays at "created".
+  if (made.ownerMembershipId) await client.rpc("dpdp_queue_owner_invite", { p_org_id: made.orgId, p_membership_id: made.ownerMembershipId })
+  return made
 }
 
 /** NOT used by the app any more (it calls openAccount below). Since drizzle/0748 the database refuses this call unless the K2 Terms box is ticked, so a direct call without it fails with consent-required. "Open my organisation": a signed-in visitor with no organisation opens their own and becomes its owner (drizzle/0654). referralCode (WO-DPDP-016, drizzle/0655) is the ?ref=<code> this visitor arrived with, if any -- a bad/unknown code is ignored server-side, never fails the signup. */

@@ -72,7 +72,7 @@ declare
     'public.dpdp_accept_owner_invite', 'public.dpdp_acknowledge_welcome', 'public.dpdp_approve_member',
     'public.dpdp_complete_owner_first_visit', 'public.dpdp_confirm_ai_draft', 'public.dpdp_decline_member',
     'public.dpdp_flag_not_me', 'public.dpdp_invite_owner', 'public.dpdp_join_org_via_invite',
-    'public.dpdp_owner_confirm_setup', 'public.dpdp_withdraw_owner_invite'];
+    'public.dpdp_owner_confirm_setup', 'public.dpdp_queue_owner_invite', 'public.dpdp_withdraw_owner_invite'];
   v_expected_callers constant text[] := array[
     'public.dpdp__open_account_core', 'public.dpdp_assign_person', 'public.dpdp_create_client_org',
     'public.dpdp_create_my_org', 'public.dpdp_open_account'];

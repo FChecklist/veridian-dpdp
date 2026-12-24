@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0771 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0772 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -133,6 +133,12 @@ down771="$root/db/pending-migrations/down/0771_dpdp_events_without_email.down.sq
 echo "== 0771 up (no e-mail address in new History rows)"
 apply_file "$up771"
 apply_file "$up771"
+# 0772: owner invite state and the dry-run record of the invite e-mail. Applied twice.
+up772="$root/db/pending-migrations/0772_dpdp_owner_invite_state.sql"
+down772="$root/db/pending-migrations/down/0772_dpdp_owner_invite_state.down.sql"
+echo "== 0772 up (owner invite state)"
+apply_file "$up772"
+apply_file "$up772"
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -166,6 +172,10 @@ echo "guard stopped the rollback with P0001, as expected"
 psql_run -f "$here/0764_rollback_guard_clear.sql"
 
 if [ "$mode" = "full" ]; then
+  echo "== 0772 down, then up again (rollback round trip)"
+  psql_run -f "$down772"
+  psql_run -c "do \$\$ begin if exists (select 1 from information_schema.columns where table_schema = 'dpdp' and table_name = 'membership' and column_name = 'invite_state') then raise exception 'ASSERT FAILED: invite_state still there'; end if; end \$\$"
+  apply_file "$up772"
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"
@@ -201,6 +211,8 @@ echo "== History chain preserved across 0764 to 0769 (DPDP-013)"
 psql_run -f "$here/event_chain_preserved.test.sql"
 echo "== 0768: every dpdp.membership write path still works as app_runtime (DPDP-015)"
 psql_run -f "$here/0768_write_paths.test.sql"
+echo "== 0772: owner invite state, allowlist and dry run (DPDP-025, DPDP-026)"
+psql_run -f "$here/0772_owner_invite_state.test.sql"
 echo "== 0771: no History writer puts an e-mail address into a new row (F-2)"
 psql_run -f "$here/0771_no_email_in_events.test.sql"
 echo "PASS: all assertion files ($mode)"

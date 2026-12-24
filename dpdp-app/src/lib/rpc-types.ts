@@ -52,7 +52,11 @@ export type CaClientWire = {
   dataLocations: number
   ownerConfirmedAt: string | null
   setUpByMe: boolean
+  /** 0772: invite state of an owner who has not accepted yet; null or absent when nobody is waiting. */
+  ownerInviteState?: InviteState | null
 }
+
+export type InviteState = "created" | "queued" | "sent" | "delivered" | "failed"
 
 /** dpdp_create_client_org: the new client org, its slug, how many jobs opened, the owner's membership if one was named. */
 export type CreateClientPayload = { ok: true; orgId: string; slug: string; jobs: number; ownerMembershipId: string | null }

@@ -35,6 +35,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2"
 import { buildOutbound, foreignSenderWarning, logOutbound, resolveFrom } from "../_shared/mail-outbound.ts"
 import type { MailClass } from "../_shared/mail-taxonomy.ts"
 import { type ReminderKind, REMINDER_KINDS, deliverClaimedReminder, isDeliverableAddress, reminderIdempotencyKey, renderBillingDue, renderReminder, rupees, sendViaResend } from "../_shared/billing-mail.ts"
+import { type OwnerInviteDue, runOwnerInvites } from "../_shared/owner-invite.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
 const SUPABASE_URL = env("SUPABASE_URL")
@@ -130,6 +131,21 @@ async function runBillingDue(sb: SupabaseClient, dryRun: boolean, started: numbe
   return summary
 }
 
+// Job "owner_invite" (0772, DPDP-026): ALWAYS a dry run, whatever keys are set. It records what would be sent, for
+// allowlisted addresses only, and never calls the mail provider. No schedule posts this job yet.
+async function runOwnerInviteDryRun(sb: SupabaseClient) {
+  const { data, error } = await sb.rpc("dpdp_owner_invite_due", {})
+  if (error) return { ok: false, error: error.message }
+  const summary = await runOwnerInvites((data as OwnerInviteDue[] | null) ?? [], async (m) => {
+    const { data: res, error: recErr } = await sb.rpc("dpdp_owner_invite_record_dry_run", { p_membership_id: m.membershipId, p_subject: m.subject, p_body_text: m.text })
+    if (recErr) throw new Error(recErr.message)
+    const reason = (res as { reason?: string } | null)?.reason
+    return reason === "dry_run" ? "recorded" : reason === "duplicate" ? "duplicate" : "blocked"
+  }, `${APP_ORIGIN}/app/`)
+  console.log(JSON.stringify({ evt: "dpdp-lifecycle-email", job: "owner_invite", dryRun: true, ...summary }))
+  return { ok: true, job: "owner_invite", dryRun: true, ...summary }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405)
   if (!(await bearerOk(req))) return json({ error: "Unauthorized" }, 401)
@@ -137,11 +153,12 @@ Deno.serve(async (req: Request) => {
   try {
     body = await req.json()
   } catch { /* an empty body is the same as the default job */ }
-  if (body.job && body.job !== "sales_lifecycle" && body.job !== "billing_due") return json({ error: "Unknown job" }, 400)
+  if (body.job && body.job !== "sales_lifecycle" && body.job !== "billing_due" && body.job !== "owner_invite") return json({ error: "Unknown job" }, 400)
 
   const started = Date.now()
   const dryRun = body.dryRun === true || !RESEND_API_KEY
   const sb = serviceClient()
+  if (body.job === "owner_invite") return json(await runOwnerInviteDryRun(sb))
   if (body.job === "billing_due") return json(await runBillingDue(sb, dryRun, started))
 
   const { data: priceData } = await sb.rpc("dpdp_billing_prices", {})

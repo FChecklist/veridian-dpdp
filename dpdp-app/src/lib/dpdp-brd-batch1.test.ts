@@ -189,6 +189,7 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
       "0769_dpdp_grievance_officer_target_30_days.sql",
       "0770_dpdp_event_append_only.sql",
       "0771_dpdp_events_without_email.sql",
+      "0772_dpdp_owner_invite_state.sql",
     ])
   })
 
