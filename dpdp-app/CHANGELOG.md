@@ -2,6 +2,15 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.2.11 - 24 Dec 2026 (PATCH) - home page wording for CA, CS and auditors
+
+`released` 2026-12-24. Project DPDP. This entry does not say that it has been deployed. Built on e1d1f3811f2c (the source of live 0.2.10), not on main, so none of the unreleased 0.5.0 app, function or database work is included.
+
+- What: home page hero "Add DPDP to your practice" with the tagline "Discover, Decide, Do"; lawyers and law firms are no longer addressed on the home page; plainer lead and section title (PR 70 and its PR 78 wording fixes).
+- Where: dpdp-app/index.html, public/llms.txt, public/llms-full.txt, src/lib/home-copy.mjs and .d.mts, data/veridian-facts.yaml (home summary only).
+- Also: version strings 0.2.10 to 0.2.11 (footers, health route string, SITE_VERSION, package.json, version.json). Pinned tests follow the new wording and number.
+- Not changed: signed-in app code, function logic, database.
+
 ## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
 
 `released` 2026-12-17. Version bump only for the current head of main (59c3fa9): the changes below were already on main without a number. Wording and guard changes; no payment-flow change; payments stay off.
