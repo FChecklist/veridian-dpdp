@@ -36,6 +36,7 @@ import { buildOutbound, foreignSenderWarning, logOutbound, resolveFrom } from ".
 import type { MailClass } from "../_shared/mail-taxonomy.ts"
 import { type ReminderKind, REMINDER_KINDS, deliverClaimedReminder, isDeliverableAddress, reminderIdempotencyKey, renderBillingDue, renderReminder, rupees, sendViaResend } from "../_shared/billing-mail.ts"
 import { type OwnerInviteDue, runOwnerInvites } from "../_shared/owner-invite.ts"
+import { type DecisionMailDue, type HistoryMailDue, type MailText, renderDecisionMail, renderHistoryMail, runRecordMails } from "../_shared/record-mail.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
 const SUPABASE_URL = env("SUPABASE_URL")
@@ -146,6 +147,28 @@ async function runOwnerInviteDryRun(sb: SupabaseClient) {
   return { ok: true, job: "owner_invite", dryRun: true, ...summary }
 }
 
+// Jobs "decision_email" (0783) and "history_email" (0784): ALWAYS a dry run, like owner_invite. No schedule posts them yet.
+async function runRecordMailDryRun(sb: SupabaseClient, job: "decision_email" | "history_email") {
+  const { data, error } = await sb.rpc(job === "decision_email" ? "dpdp_decision_email_due" : "dpdp_history_email_due", {})
+  if (error) return { ok: false, error: error.message }
+  const record = async (fn: string, args: Record<string, unknown>) => {
+    const { data: res, error: recErr } = await sb.rpc(fn, args)
+    if (recErr) throw new Error(recErr.message)
+    const reason = (res as { reason?: string } | null)?.reason
+    return reason === "dry_run" ? "recorded" as const : reason === "duplicate" ? "duplicate" as const : "blocked" as const
+  }
+  const appUrl = `${APP_ORIGIN}/app/`
+  const summary = job === "decision_email"
+    ? await runRecordMails((data as DecisionMailDue[] | null) ?? [],
+      (d, m: MailText) => record("dpdp_decision_email_record_dry_run", { p_decision_id: d.decisionId, p_membership_id: d.membershipId, p_subject: m.subject, p_body_text: m.text }),
+      (d) => renderDecisionMail(d, appUrl))
+    : await runRecordMails((data as HistoryMailDue[] | null) ?? [],
+      (d, m: MailText) => record("dpdp_history_email_record_dry_run", { p_membership_id: d.membershipId, p_subject: m.subject, p_body_text: m.text }),
+      (d) => renderHistoryMail(d, appUrl))
+  console.log(JSON.stringify({ evt: "dpdp-lifecycle-email", job, dryRun: true, ...summary }))
+  return { ok: true, job, dryRun: true, ...summary }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405)
   if (!(await bearerOk(req))) return json({ error: "Unauthorized" }, 401)
@@ -153,12 +176,13 @@ Deno.serve(async (req: Request) => {
   try {
     body = await req.json()
   } catch { /* an empty body is the same as the default job */ }
-  if (body.job && body.job !== "sales_lifecycle" && body.job !== "billing_due" && body.job !== "owner_invite") return json({ error: "Unknown job" }, 400)
+  if (body.job && body.job !== "sales_lifecycle" && body.job !== "billing_due" && body.job !== "owner_invite" && body.job !== "decision_email" && body.job !== "history_email") return json({ error: "Unknown job" }, 400)
 
   const started = Date.now()
   const dryRun = body.dryRun === true || !RESEND_API_KEY
   const sb = serviceClient()
   if (body.job === "owner_invite") return json(await runOwnerInviteDryRun(sb))
+  if (body.job === "decision_email" || body.job === "history_email") return json(await runRecordMailDryRun(sb, body.job))
   if (body.job === "billing_due") return json(await runBillingDue(sb, dryRun, started))
 
   const { data: priceData } = await sb.rpc("dpdp_billing_prices", {})

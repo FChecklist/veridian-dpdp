@@ -43,6 +43,9 @@ import { BrandLine } from "./components/BrandLine"
 import { shareRoleFor } from "./lib/brand"
 import { AiFirstSteps } from "./components/AiFirstSteps"
 import { ClientDashboardLive } from "./components/ClientDashboardLive"
+import { Decide } from "@/components/Decide"
+import { DataMap } from "@/components/DataMap"
+import { MyHistory } from "@/components/MyHistory"
 import { MyAnswers } from "./components/MyAnswers"
 import { IcpWeek } from "./components/IcpWeek"
 import { DeviceCopy } from "./components/DeviceCopy"
@@ -533,6 +536,9 @@ function Page({
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
         {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
+        {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
         <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
         {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="jobs" />

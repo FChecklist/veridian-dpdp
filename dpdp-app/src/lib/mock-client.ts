@@ -2,6 +2,7 @@ import type { AuthListener, AuthSession, DpdpClient, RpcResult } from "./client"
 import type { GroupAnswerKind } from "@/lib/dpdp-onepage/view-model"
 import { NOTE_MAX, charCount, dueBounds } from "@/lib/dpdp-onepage/job-actions"
 import { recallEdition } from "./landing"
+import { emptyRecords, recordsRpc, type RecordsMockState } from "./records-mock"
 import { icpRpc, type IcpMockHost, type IcpMockState } from "./icp-mock"
 import { mondayOf } from "./icp"
 import { CONSENT_REQUIRED_CODE, TERMS_VERSION, TICK_TO_CONTINUE } from "./terms"
@@ -254,6 +255,10 @@ type State = {
   orgs: Record<string, OrgState>
   spentTokens: string[]; consentAnswered: boolean; consent?: Record<string, { answers: Record<string, "yes" | "no" | "withdrawn">; guardian?: { name: string; relation: string } }>; unsubscribed: boolean; draftConfirmed: boolean; aiLinks: number
   aiWorkLinkSeq: number; aiActionUndone: boolean
+  /** Decisions and e-mail records (0782 to 0786), per org. */
+  records?: Record<string, RecordsMockState>
+  /** Earlier answers, newest last, for the 24-hour undo (0785): "org|address", one snapshot per submit. */
+  answerUndo?: Record<string, Array<Record<string, { holds: boolean; where: string | null } | null>>>
   /** Register answers (0779): org id, then line id, then the person's address. */
   answers?: Record<string, Record<string, Record<string, { holds: boolean; where: string | null }>>>
   policies?: Record<string, Array<{ text: string; savedOn: string }>>
@@ -537,6 +542,9 @@ export function createMockClient(scenario?: string): DpdpClient {
   function saveAnswers(org: OrgState, email: string, raw: unknown): number {
     const list = (raw ?? []) as Array<{ itemId: string; holds: boolean; where?: string }>
     const all = ((state.answers ??= {})[org.id] ??= {})
+    const before: Record<string, { holds: boolean; where: string | null } | null> = {}
+    for (const a of list) before[a.itemId] = all[a.itemId]?.[email] ?? null
+    ;((state.answerUndo ??= {})[`${org.id}|${email}`] ??= []).push(before)
     for (const a of list) (all[a.itemId] ??= {})[email] = { holds: a.holds, where: a.where ?? null }
     return list.length
   }
@@ -941,6 +949,40 @@ export function createMockClient(scenario?: string): DpdpClient {
           log(org, answer === "cannot" ? "task_answer_refused" : "task_answered", `${me} answered "${GROUP_ANSWER_LABEL[answer]}" for "${row.what}" (${answered} of ${total})`)
           save(state)
           return ok({ ok: true, answered, total, closed })
+        }
+        case "dpdp_my_history": {
+          const org = orgOf(args?.p_org_id)
+          if (!org || !viewerIn(org, me)) return fail("Not a member of this organisation")
+          return ok(structuredClone(org.history.filter((h) => h.actorLabel === me).slice(0, 50)))
+        }
+        case "dpdp_answers_can_undo":
+        case "dpdp_answers_undo": {
+          const org = orgOf(args?.p_org_id)
+          if (!org || !viewerIn(org, me)) return fail("Organisation not found")
+          const stack = state.answerUndo?.[`${org.id}|${me}`] ?? []
+          if (fn === "dpdp_answers_can_undo") return ok(stack.length > 0)
+          const before = stack.pop()
+          if (!before) return fail("This can no longer be undone")
+          const all = ((state.answers ??= {})[org.id] ??= {})
+          for (const [itemId, a] of Object.entries(before)) {
+            if (a) (all[itemId] ??= {})[me!] = a
+            else delete all[itemId]?.[me!]
+          }
+          log(org, "register_answer_undone", `Undid the last answers (${Object.keys(before).length} line(s) of the register)`)
+          save(state)
+          return ok({ ok: true, undone: Object.keys(before).length })
+        }
+        case "dpdp_decisions":
+        case "dpdp_decision_record":
+        case "dpdp_decision_undo":
+        case "dpdp_email_log": {
+          const org = orgOf(args?.p_org_id)
+          const kind = org ? viewerIn(org, me)?.kind : undefined
+          if (!org || !kind) return fail("Organisation not found")
+          const records = ((state.records ??= {})[org.id] ??= emptyRecords())
+          const res = recordsRpc(records, org.icp?.items ?? [], (k, summary) => log(org, k, summary), fn, args, !["staff", "parent"].includes(kind))
+          save(state)
+          return res
         }
         case "dpdp_answers_mine":
         case "dpdp_answers_submit":

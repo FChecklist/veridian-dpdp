@@ -106,7 +106,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 export type EvidencePack = {
   what: string; organisation: string | null; generatedAt: string; weekStart: string
   status: { done: number; total: number; percent: number }
-  register: { kind: string; name: string; whereHeld: string | null; principalType: string | null; children: boolean | null; lawfulBasis: string | null; retentionDays: number | null; retentionNote: string | null; flags: { text: string }[] }[]
+  register: { disposition?: string | null; dispositionLink?: string | null; kind: string; name: string; whereHeld: string | null; principalType: string | null; children: boolean | null; lawfulBasis: string | null; retentionDays: number | null; retentionNote: string | null; flags: { text: string }[] }[]
   retiredLines: number; evidence: EvidenceWire[]; totals?: { evidence: number; breaches: number; erasures: number }; truncated?: boolean
   notices: { docKind: string; version: string; releasedOn: string | null; state: string }[]
   consent: { campaigns: number; linksIssued: number; linksAnswered: number; answersGiven: number; answersRefusedOrWithdrawn: number }
@@ -130,7 +130,7 @@ export function packToHtml(p: EvidencePack): string {
 <p>Made on ${esc(niceDate(p.generatedAt))}. Week of ${esc(niceDate(p.weekStart))}: ${p.status.done} of ${p.status.total} routine steps done (${p.status.percent}%). This counts routine steps. It is not a rating of legal position.</p>
 ${p.truncated ? `<p class="note">This pack lists the latest records only (evidence ${p.evidence.length} of ${p.totals?.evidence ?? "?"}, breaches ${p.breaches.length} of ${p.totals?.breaches ?? "?"}, deletions ${p.erasures.length} of ${p.totals?.erasures ?? "?"}). Older ones are in the app.</p>` : ""}
 <h2>1. What you hold (register)</h2>
-${table(["Kind", "Name", "Kept in", "Whose", "Children", "Basis", "Keep for", "Things to look at"], p.register.map((r) => [r.kind, r.name, r.whereHeld, r.principalType, r.children === null ? "not set" : r.children ? "yes" : "no", r.lawfulBasis, r.retentionDays ? `${r.retentionDays} days` : r.retentionNote, r.flags.map((f) => f.text).join(" ")]))}
+${table(["Kind", "Name", "Kept in", "Whose", "Children", "Basis", "Keep for", "Things to look at", "Decision"], p.register.map((r) => [r.kind, r.name, r.whereHeld, r.principalType, r.children === null ? "not set" : r.children ? "yes" : "no", r.lawfulBasis, r.retentionDays ? `${r.retentionDays} days` : r.retentionNote, r.flags.map((f) => f.text).join(" "), r.disposition === "delete" ? "Delete" : r.disposition === "move_to_link" ? `Move to ${r.dispositionLink ?? ""}` : ""]))}
 <p>Lines taken off the register: ${p.retiredLines}.</p>
 <h2>2. Evidence recorded by the organisation</h2>
 ${table(["Date entered", "Recorded in VERIDIAN", "Kind", "Title", "Fingerprint (SHA-256)", "File name", "Kept at", "Status"], p.evidence.map((e) => [niceDate(e.evidenceOn), niceDate(e.recordedAt), e.kind, e.title, e.sha256, e.filename, e.reference, e.withdrawn ? `Withdrawn: ${e.withdrawnReason ?? ""}` : "Current"]))}

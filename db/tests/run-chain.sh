@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0781 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0786 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -286,4 +286,22 @@ done
 psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_public_page(text)') is not null or to_regclass('dpdp.public_page_switch') is not null then raise exception 'ASSERT FAILED: 0778 down left something'; end if; end \$\$"
 for m in "${pp[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
 psql_run -c "do \$\$ begin if exists (select 1 from dpdp.public_page_switch where enabled) then raise exception 'ASSERT FAILED: switch on after re-apply'; end if; end \$\$"
+# 0782 to 0786: decisions, own history, answer undo, e-mail record. Applied here, after the older assertion files, because
+# 0771's test lists every History writer as of 0781. Applied twice.
+dh=(0782_dpdp_decision_record 0783_dpdp_decision_email 0784_dpdp_own_history 0785_dpdp_answer_undo 0786_dpdp_email_log)
+for m in "${dh[@]}"; do
+  echo "== $m up"
+  apply_file "$root/db/pending-migrations/$m.sql"
+  apply_file "$root/db/pending-migrations/$m.sql"
+done
+echo "== 0782 to 0786: decisions, history, undo, e-mail record (DPDP-060, 061, 063, 064, 065, 066, 067, 071, 072)"
+psql_run -f "$here/0782_0786_decisions_history.test.sql"
+echo "== four weeks with stubs (DPDP-068)"
+psql "$db_url" -v ON_ERROR_STOP=1 -q -f "$here/0782_four_weeks.test.sql"
+echo "== 0786 to 0782 down, then up again (both modes, over the test rows)"
+for ((i=${#dh[@]}-1; i>=0; i--)); do
+  psql_run -f "$root/db/pending-migrations/down/${dh[$i]}.down.sql"
+done
+psql_run -c "do \$\$ begin if to_regclass('dpdp.icp_decision') is not null or to_regprocedure('public.dpdp_my_history(text,integer)') is not null then raise exception 'ASSERT FAILED: down left something'; end if; end \$\$"
+for m in "${dh[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
 echo "PASS: all assertion files ($mode)"
