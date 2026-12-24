@@ -8,6 +8,8 @@ export type HomeCopy = {
   partnersTitle: string; partners: { name: string; text: string }[]; accountantLine: string; orgDoor: { href: string; label: string; sub: string; cta: string }
   terms: { before: string; label: string; href: string; after: string }
 }
+export const HERO_TITLE: string
+export const TAGLINE: string
 export const HOME_COPY: HomeCopy
 export const HOME_BEGIN: string
 export const HOME_END: string
