@@ -865,6 +865,8 @@ export function createMockClient(scenario?: string): DpdpClient {
           const old = (state.officers ??= {})[id]
           const sent = args?.p_designation as string | null | undefined
           const same = old?.email === email && old?.name?.toLowerCase() === name.toLowerCase()
+          const mode = String(args?.p_appointment_mode ?? "")
+          if (mode ? !["board_resolution", "office_order", "outsourced"].includes(mode) : !same) return fail("Choose how the officer was appointed")
           state.officers[id] = { name, email, designation: sent == null ? (same ? old.designation : null) : sent.trim() || null }
           log(org, "officer_saved", "Saved the Grievance Officer details")
           save(state)

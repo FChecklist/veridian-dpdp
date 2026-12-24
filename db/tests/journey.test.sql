@@ -35,7 +35,7 @@ select zz_j.as_user('j-owner@fixture.test');
 select public.dpdp_approve_member(:'client', :'staff');
 select public.dpdp_set_contact_kind(:'client', 'j-staff@fixture.test', 'employee');
 -- 4. Officer and policy.
-select public.dpdp_save_officer(:'client', 'Journey Officerperson', 'j-officer@fixture.test', 'Director');
+select public.dpdp_save_officer(:'client', 'Journey Officerperson', 'j-officer@fixture.test', 'Director', 'board_resolution');
 select public.dpdp_save_policy(:'client', 'Journey policy text, written by the client owner.');
 reset role;
 select slug from dpdp.organisation where id = :'client' \gset

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { fetchMyAccount, saveOfficer, saveProfile } from "@/lib/api"
 import type { MyAccountPayload, ProfileProgress } from "@/lib/rpc-types"
+import { AppointmentModeSelect } from "./AppointmentModeSelect"
 
 // "Complete your profile": a calm card with a progress figure. Every field is optional and nothing waits on it; a value that does not fit is
 // simply left out and said so in plain words. The owner of the account only (the server refuses anyone else).
@@ -16,6 +17,7 @@ export function ProfileCard({ client, orgId }: { client: DpdpClient; orgId: stri
   const [account, setAccount] = useState<MyAccountPayload | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({})
+  const [mode, setMode] = useState("") // the officer's appointment type: never pre-filled
   const [declared, setDeclared] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -50,12 +52,13 @@ export function ProfileCard({ client, orgId }: { client: DpdpClient; orgId: stri
       const officerName = draft.dpoName ?? (stored.dpoName as string | undefined)
       const officerEmail = draft.dpoEmail ?? (stored.dpoEmail as string | undefined)
       let officerNote: string | null = null
-      if (!isFirm && (draft.dpoName !== undefined || draft.dpoEmail !== undefined) && officerName?.trim() && officerEmail?.trim()) {
-        try { await saveOfficer(client, orgId, { name: officerName, email: officerEmail }) } catch (err) { officerNote = err instanceof Error ? err.message : String(err) }
+      if (!isFirm && (draft.dpoName !== undefined || draft.dpoEmail !== undefined || mode) && officerName?.trim() && officerEmail?.trim()) {
+        try { await saveOfficer(client, orgId, { name: officerName, email: officerEmail, appointmentMode: mode }) } catch (err) { officerNote = err instanceof Error ? err.message : String(err) }
       }
       setProgress(r.profile)
       setDraft({})
       setDeclared(null)
+      setMode("")
       setNote(r.ignored.length > 0 ? `Saved. We left out ${r.ignored.length === 1 ? "one value" : `${r.ignored.length} values`} that did not look right; you can try again any time.` : r.note ?? "Saved. Thank you.")
       if (officerNote) setNote(officerNote)
       setAccount(await fetchMyAccount(client, orgId))
@@ -91,6 +94,11 @@ export function ProfileCard({ client, orgId }: { client: DpdpClient; orgId: stri
                   <input style={input} defaultValue={stored[k] === undefined ? "" : String(stored[k])} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} autoComplete="off" />
                 </label>
               ))}
+              {!isFirm && (
+                // Asked for only when the officer's name or e-mail is being changed.
+                <AppointmentModeSelect value={mode} onChange={setMode} style={input}
+                  required={(draft.dpoName !== undefined || draft.dpoEmail !== undefined) && !!String(draft.dpoName ?? stored.dpoName ?? "").trim() && !!String(draft.dpoEmail ?? stored.dpoEmail ?? "").trim()} />
+              )}
               {isFirm && (
                 <label>Professional body
                   <select style={input} defaultValue={(stored.professionalBody as string | undefined) ?? ""} onChange={(e) => setDraft((d) => ({ ...d, professionalBody: e.target.value }))}>

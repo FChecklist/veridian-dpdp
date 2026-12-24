@@ -61,6 +61,8 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await page.goto("/app/?mock=client-owner")
   await page.getByLabel("Officer name", { exact: true }).fill("Journey Officer")
   await page.getByLabel("Officer e-mail", { exact: true }).fill("officer@fixture.test")
+  await expect(page.getByLabel("How was the officer appointed?")).toHaveValue("") // nothing is pre-set
+  await page.getByLabel("How was the officer appointed?").selectOption("board_resolution")
   await page.getByRole("button", { name: "Save officer", exact: true }).click()
   await expect(page.getByText("Officer saved.")).toBeVisible()
   await page.getByRole("button", { name: "Looks right — confirm", exact: true }).click()
