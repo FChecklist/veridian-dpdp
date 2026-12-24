@@ -4,6 +4,13 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+
+- what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
+- why: both lines bumped from the same base, so one version above both is needed.
+- where: every version pin (package.json, public/version.json, health route, public-surface.mjs, site-health.mjs, page footers, version tests, KNOWLEDGE-MAP.md).
+- tests: CI on the pull request. Not deployed, not released, nothing run against a database.
+
 ## 0.4.0 - not released yet (MINOR) - BRD batch 1
 
 - Not deployed, not released. Details, file references and what is not done: dpdp-app/CHANGELOG.md, 0.4.0 entry.
@@ -44,6 +51,11 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 - The AI-link people list (`dpdp_ai_link_register`, 0764 section 12) and the platform owner listing (`dpdp_owner_pending_claims`, 0764 section 13) show ACTIVE members only. The join also refuses a revoked code on `revoked_at` (0764 section 3).
 - Trust assumption: owner invitations are accepted by the e-mail in the signed-in token. Owners must confirm the Supabase sign-up settings before 0764 is applied (deploy doc, "Trust assumption").
 - Version records: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md (all 0.3.0).
+
+## 0.3.0 - 23 Dec 2026 (on main, PR 60) (MINOR, not deployed)
+
+- Owner UX decision OD-10, option A: "Where it is kept", "Who looks after it?" and "Where the original is kept" are a dropdown of the usual answer plus "Other (write it)"; the stored text keeps the same shape. Five other fields stay typed pending an owner decision. Details: dpdp-app/CHANGELOG.md, 0.3.0 entry. No migration; payments stay off.
+
 
 ## 0.2.10 - 17 Dec 2026 (PATCH)
 

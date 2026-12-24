@@ -2,6 +2,13 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+
+- what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
+- why: both lines bumped from the same base, so one version above both is needed.
+- where: every version pin (package.json, public/version.json, health route, public-surface.mjs, site-health.mjs, page footers, version tests, KNOWLEDGE-MAP.md).
+- tests: CI on the pull request. Not deployed, not released, nothing run against a database.
+
 ## 0.4.0 - not released yet (MINOR) - BRD batch 1 (change CHG-DPDP-20261221-001, 21 Dec 2026)
 
 `released` is not set. This entry does not say that anything has been deployed, migrated or tested on a live system. Nothing in this batch was run against any database.
@@ -69,6 +76,28 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - how the app copes with an older database: the new calls fail because the functions are not in the database yet, and the page keeps its old behaviour (`src/components/JoinRequests.tsx` shows nothing; `src/App.tsx` falls back to the old "no membership" screen when no invitation is found).
 - not changed: anonymous token RPCs (review item G5), the public policy page (G2), the mock's client-owner behaviour (`src/lib/mock-client.ts`, dev only).
 - tests: `db/tests/0764_invite_pending_approval.test.sql` (DB, at the 0.3.1 head: 60 `assert_true` call sites and 43 `expect_sqlstate` call sites, one of which is the helper's self-check; `git grep -c` gives 61 and 45 lines, because each count also matches the helper definition, and the `expect_sqlstate` count also matches one message line); the rollback guard check runs in both modes of `db/tests/run-chain.sh`, and the rollback round trip in `full`; `src/lib/dpdp-monday-invite-footer.test.ts` (bun: the digest shows the join link to owners only); `src/lib/mock-client.test.ts` (the invite cases at lines 364-388 expect a pending request, not a member).
+
+## 0.3.0 - 23 Dec 2026 (on main, PR 60) (MINOR) - typed record answers become a choice (owner UX decision OD-10, option A)
+
+`released` 2026-12-23. Not deployed. Branch `feat/ux-od-2026-12-23-dpdp`. No migration, no database code, no payment-flow change; payments stay off.
+
+**Why.** Owner UX standard of 23 Dec 2026, row D1 (laptop first; checkbox, radio, dropdown, and text only where needed) and rule R2. The independent UX review (finding D1 and D3) found record fields typed where the form already showed the usual answer. The owner accepted OD-10, option A: a dropdown of usual answers plus "Other (write it)", with the stored text keeping the same shape.
+
+**What.**
+- New `src/components/ChoiceOrText.tsx`: a dropdown of the usual answer(s), "Choose…" and "Other (write it)". "Other" opens a box for the firm's own words. Both controls are at least 44 px tall and each has its own accessible name.
+- New `src/lib/usual-answers.ts`: one list per field, taken word for word from the placeholder the typed box showed before. No new legal category is added.
+- Register (`IcpWeek.tsx`): "Where it is kept" (add a line, and classify) offers "School ERP"; "Who looks after it? (a role, not a name)" offers "Admissions office".
+- Prove (`ProvePanel.tsx`): "Where the original is kept" offers "Admin office, cabinet 3".
+- Guide text for the "where the original is kept" message now says to pick the usual answer or "Other (write it)" (`src/lib/guide/catalog.ts`).
+
+**Stored data keeps its shape.** The same keys (`whereHeld`, `holderLabel`, `reference`) carry the same one line of text: a usual answer is stored as its own words; "Other" stores the words written. A line saved earlier with other words opens on "Other (write it)" with those words in the box.
+
+**Not built (owner decision needed).** "Why do you hold it?" and "Who else receives it?" (their lists would need a legal judgement), nominee "Relationship", "Why withdraw it" and "How it was deleted, or why it is not needed" (the form shows no usual answers to draw a list from). These stay typed.
+
+**Tests.** `src/lib/usual-answers.test.ts` (new): the lists are the old placeholders, the stored text round-trips byte for byte, older words open on "Other", the three screens use the dropdown, and the owner-decision fields are still typed. `e2e/icp-week.spec.ts`: two new tests (register choice and "Other" with reopen; Prove "Other"); the two existing Prove tests now pick "Admin office, cabinet 3" from the dropdown instead of typing it (same words stored; one extra assertion that the record shows "kept at Admin office, cabinet 3"). Version strings moved to 0.3.0 (package.json, version.json, footers, health route, `SITE_VERSION`, `release-0-2-2.test.ts`).
+
+**Not verified.** No deploy, no live check, no browser run on the author's laptop (CI's dpdp-app-e2e job is the proof surface).
+
 
 ## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
 
