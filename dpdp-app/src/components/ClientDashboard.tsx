@@ -11,8 +11,8 @@ const NEXT: Record<StepId, string> = {
 
 // The client's own dashboard: Step 1 Discover, Step 2 Decide, Step 3 Do. It only reads the rows of the one organisation already loaded for this
 // signed-in person, so a client never sees another client's data.
-export function ClientDashboard({ rows }: { rows: ObligationRow[] }) {
-  const items = clientItems(rows)
+export function ClientDashboard({ rows, held = [] }: { rows: ObligationRow[]; held?: string[] }) {
+  const items = clientItems(rows, new Date(), held)
   const pending = items.filter((i) => i.state === "pending")
   const oldest = pending.reduce<number | null>((m, i) => (i.ageDays === null ? m : m === null ? i.ageDays : Math.max(m, i.ageDays)), null)
   return (
@@ -24,6 +24,7 @@ export function ClientDashboard({ rows }: { rows: ObligationRow[] }) {
             <Tile label="Done" value={String(items.length - pending.length)} />
             <Tile label="Pending" value={String(pending.length)} />
             <Tile label="Oldest pending" value={oldest === null ? "None" : `${oldest} days`} />
+            {held.length > 0 && <Tile label="Lines held" value={String(held.length)} />}
           </div>
           <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
             {(["discover", "decide", "do"] as StepId[]).map((s, i) => {

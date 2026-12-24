@@ -159,6 +159,8 @@ export type AiChange = {
 }
 
 export type RenderLinks = {
+  /** The answer page link (0780). Left out for everyone who is not asked this week. */
+  answerPage?: string | null
   /** The person's AI work link (Read / Edit / Work). Absent or null: none in this email, and the copy points at the page instead. */
   aiLink?: AiLinkInfo | null
   /** What their AI changed for them since the last email (Monday digest only). */
@@ -213,7 +215,34 @@ export const PLACEHOLDER = {
   cannot: "{{CANNOT_LINK}}",
   neverHadAny: "{{NEVER_HAD_ANY_LINK}}",
   unsubscribe: "{{UNSUBSCRIBE_LINK}}",
+  answer: "{{ANSWER_LINK}}",
 } as const
+
+/**
+ * The Discover block (DPDP-055): one link to the answer page, never form controls in the e-mail. The link carries only the
+ * one-time token. undefined = this person gets no block; null = a dry run, which records the placeholder.
+ */
+export function discoverBlock(answerPage: string | null | undefined): { html: string; text: string[] } | null {
+  if (answerPage === undefined) return null
+  const url = answerPage ?? PLACEHOLDER.answer
+  const head = "Discover: what do you hold?"
+  const line = "Tick the records you hold, then press Submit."
+  return {
+    html: `<h2 style="color:#1C2B3A;font-size:15px;margin:20px 0 4px;">${esc(head)}</h2><p style="color:#334155;font-size:14px;line-height:1.6;margin:0 0 8px;">${esc(line)}</p><p style="margin:0 0 8px;">${button(url, "Answer now", "navy")}</p>`,
+    text: [head.toUpperCase(), line, `Answer now: ${url}`, ""],
+  }
+}
+
+/** For a chosen-group recipient with nothing else due this week: the Discover block alone. */
+export function renderDiscoverOnly(orgName: string, links: RenderLinks): Rendered {
+  const subject = `What do you hold at ${orgName}?`
+  const block = discoverBlock(links.answerPage ?? null)!
+  return {
+    subject,
+    html: shell(subject, block.html, links, "monday_digest", subject),
+    text: textShell(subject, block.text.join("\n"), links, "monday_digest"),
+  }
+}
 
 /** WO-011 §2.5 thresholds, mirrored from dpdp.build_monday_digests. */
 export function computeEscalation(input: { daysLate: number; requiredToday: boolean; stuck: boolean; outsideParty: boolean }): Escalation {
@@ -678,11 +707,13 @@ export function renderDigest(digest: Digest, links: RenderLinks, kind: "monday_d
     }
   }
 
+  const discover = kind === "statutory" ? null : discoverBlock(links.answerPage)
   const carriesAiLink = kind !== "statutory" && !digest.aiChangesOnly && !!links.aiLink
   const warnHtml = `<p style="background:#FEE2E2;color:#B91C1C;font-weight:700;font-size:14px;line-height:1.5;margin:0 0 16px;padding:10px 14px;border-radius:8px;border:1px solid #FCA5A5;">${esc(DO_NOT_FORWARD)}</p>`
   if (carriesAiLink) { htmlParts.push(warnHtml); textParts.push(DO_NOT_FORWARD.toUpperCase(), "") }
   htmlParts.push(`<p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 16px;">${esc(intro)}</p>`)
   textParts.push(intro, "")
+  if (discover) { htmlParts.push(discover.html); textParts.push(...discover.text) }
 
   // Owner (2026-09-30): the AI work link goes IN the email, so most people never
   // open the page at all -- they copy it, paste it into their AI, and the work

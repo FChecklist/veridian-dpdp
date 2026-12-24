@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0778 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0781 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -166,6 +166,13 @@ for m in "${pp[@]}"; do
   apply_file "$root/db/pending-migrations/$m.sql"
   apply_file "$root/db/pending-migrations/$m.sql"
 done
+# 0779 to 0781: per-person answers, the e-mail answer link, My clients pending-since. Applied twice.
+an=(0779_dpdp_icp_item_answer 0780_dpdp_answer_link 0781_dpdp_my_clients_pending_since)
+for m in "${an[@]}"; do
+  echo "== $m up"
+  apply_file "$root/db/pending-migrations/$m.sql"
+  apply_file "$root/db/pending-migrations/$m.sql"
+done
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -199,6 +206,13 @@ echo "guard stopped the rollback with P0001, as expected"
 psql_run -f "$here/0764_rollback_guard_clear.sql"
 
 if [ "$mode" = "full" ]; then
+  echo "== 0781, 0780, 0779 down, then up again (rollback round trip)"
+  for m in 0781_dpdp_my_clients_pending_since 0780_dpdp_answer_link 0779_dpdp_icp_item_answer; do
+    psql_run -f "$root/db/pending-migrations/down/$m.down.sql"
+  done
+  for m in "${an[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
+  # 0781 replaces dpdp_my_clients, so it comes off before 0772 down and goes back after 0772 up.
+  psql_run -f "$root/db/pending-migrations/down/0781_dpdp_my_clients_pending_since.down.sql"
   echo "== 0775, 0774, 0773 down, then up again (rollback round trip)"
   psql_run -f "$down775"
   psql_run -f "$down774"
@@ -210,6 +224,7 @@ if [ "$mode" = "full" ]; then
   psql_run -f "$down772"
   psql_run -c "do \$\$ begin if exists (select 1 from information_schema.columns where table_schema = 'dpdp' and table_name = 'membership' and column_name = 'invite_state') then raise exception 'ASSERT FAILED: invite_state still there'; end if; end \$\$"
   apply_file "$up772"
+  apply_file "$root/db/pending-migrations/0781_dpdp_my_clients_pending_since.sql"
   echo "== 0764 down (rollback round trip)"
   psql_run -f "$down"
   psql_run -f "$here/0764_rollback_checks.sql"
@@ -258,6 +273,8 @@ psql_run -f "$root/db/backfill/icp_starter_backfill_dryrun.sql"
 psql_run -c "do \$\$ begin if exists (select 1 from dpdp.icp_item where org_id = 'org_bf') then raise exception 'ASSERT FAILED: the dry run wrote rows'; end if; end \$\$"
 echo "== 0776 to 0778: policy, officer, public page (DPDP-032, 034, 036, 038, 040, 041, 042)"
 psql_run -f "$here/0776_0778_policy_officer_page.test.sql"
+echo "== 0779 to 0781: per-person answers and the answer link (DPDP-051, 053, 056, 057, 058)"
+psql_run -f "$here/0779_0781_answers.test.sql"
 echo "== officer back-fill dry run (DPDP-039): counts only"
 dry="$(psql "$db_url" -v ON_ERROR_STOP=1 -f "$root/db/backfill/officer_backfill_dryrun.sql")"
 echo "$dry"

@@ -81,3 +81,15 @@ describe("client items", () => {
     expect([late.ageDays, late.bucket]).toEqual([15, "orange"]) // whole days by the list's own rule (daysLate)
   })
 })
+
+describe("answers feed the steps (0779, 0781)", () => {
+  test("a held line moves a job with no data details from Discover to Decide", () => {
+    expect(clientItem(item({}), NOW).step).toBe("discover")
+    expect(clientItem(item({}), NOW, ["Staff records"]).step).toBe("decide")
+  })
+  test("an answer counts as discovered for the firm, and pendingSince gives the age", () => {
+    const rowNow = firmRow(wire({ answeredPeople: 1, pendingSince: ago(20) }), NOW)
+    expect(rowNow.steps.discover).toBe("done")
+    expect([rowNow.firstPending, rowNow.ageDays, rowNow.bucket]).toEqual(["decide", 20, "orange"])
+  })
+})

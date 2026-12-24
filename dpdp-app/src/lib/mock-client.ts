@@ -54,7 +54,7 @@ export const MOCK_HR = "hr@example.test"
 export const MOCK_MEMBERS = ["member@example.test", "member2@example.test", "member3@example.test"] as const
 
 // The fragment tokens the token pages accept in mock mode.
-export const MOCK_TOKENS = { done: "mock-done", cannot: "mock-cannot", unsubscribe: "mock-unsub", parent: "mock-parent", parentMulti: "mock-parent-multi", parentChild: "mock-parent-child" } as const
+export const MOCK_TOKENS = { done: "mock-done", cannot: "mock-cannot", unsubscribe: "mock-unsub", answer: "mock-answer", answerExpired: "mock-answer-expired", parent: "mock-parent", parentMulti: "mock-parent-multi", parentChild: "mock-parent-child" } as const
 /** The mock consent links with more than the one legacy item (drizzle/0725): what each asks about, and whether the person is a child. */
 const MOCK_CONSENT_LINKS: Record<string, { purposes: Array<{ key: string; label: string }>; child: boolean; noticeText: string }> = {
   [MOCK_TOKENS.parentMulti]: { purposes: [{ key: "trip", label: "Photos on the school trip" }, { key: "news", label: "The school newsletter" }], child: false, noticeText: "The school keeps trip photos for one year and sends the newsletter by e-mail. You may say no to either." },
@@ -254,6 +254,8 @@ type State = {
   orgs: Record<string, OrgState>
   spentTokens: string[]; consentAnswered: boolean; consent?: Record<string, { answers: Record<string, "yes" | "no" | "withdrawn">; guardian?: { name: string; relation: string } }>; unsubscribed: boolean; draftConfirmed: boolean; aiLinks: number
   aiWorkLinkSeq: number; aiActionUndone: boolean
+  /** Register answers (0779): org id, then line id, then the person's address. */
+  answers?: Record<string, Record<string, Record<string, { holds: boolean; where: string | null }>>>
   policies?: Record<string, Array<{ text: string; savedOn: string }>>
   officers?: Record<string, { name: string | null; email: string | null; designation: string | null }>
   /** Sales Partner lifecycle preview (drizzle/0674): the signed-in person's own profile. The real arithmetic lives in Postgres. */
@@ -520,6 +522,26 @@ export function createMockClient(scenario?: string): DpdpClient {
   }
   const draftRow = () => home().rows.find((r) => r.area === "Customer data")!
 
+  // Per-person register answers (0779). A client with no register gets the two fixture lines.
+  function answerLines(org: OrgState): Array<{ id: string; name: string }> {
+    const items = (org.icp?.items ?? []).filter((x) => x.status === "active" && (x.kind === "data_set" || x.kind === "system"))
+    if (items.length || !org.client) return items.map((x) => ({ id: x.id, name: x.name }))
+    return [{ id: "mock-line-1", name: "Staff records" }, { id: "mock-line-2", name: "Customer data" }]
+  }
+  function answerItems(org: OrgState, email: string) {
+    return answerLines(org).map((x) => {
+      const a = state.answers?.[org.id]?.[x.id]?.[email]
+      return { id: x.id, name: x.name, holds: a?.holds ?? null, whereText: a?.where ?? null }
+    })
+  }
+  function saveAnswers(org: OrgState, email: string, raw: unknown): number {
+    const list = (raw ?? []) as Array<{ itemId: string; holds: boolean; where?: string }>
+    const all = ((state.answers ??= {})[org.id] ??= {})
+    for (const a of list) (all[a.itemId] ??= {})[email] = { holds: a.holds, where: a.where ?? null }
+    return list.length
+  }
+  const answeredPeople = (orgId: string) => new Set(Object.values(state.answers?.[orgId] ?? {}).flatMap((x) => Object.keys(x))).size
+
   // The token functions (drizzle/0606 + 0609's parent consent) need no
   // session: the token is the credential, so they are answered before the
   // signed-in gate below, with { ok:false, reason } rather than an error.
@@ -527,6 +549,19 @@ export function createMockClient(scenario?: string): DpdpClient {
     const token = String(args?.p_token ?? "")
     const org = home()
     switch (fn) {
+      // The answer link (0780): bound to the client's owner; Submit works once.
+      case "dpdp_preview_answer_link":
+      case "dpdp_apply_answer_link": {
+        const client = state.orgs[CLIENT_ORG]
+        const refused = ok({ ok: false, reason: "This link is not valid or has expired" })
+        if (token !== MOCK_TOKENS.answer || (state.signedInAs && state.signedInAs !== client.ownerEmail)) return refused
+        if (state.spentTokens.includes(token)) return ok({ ok: false, reason: "This link has already been used. Nothing has changed." })
+        if (fn === "dpdp_preview_answer_link") return ok({ ok: true, orgName: client.name, items: answerItems(client, client.ownerEmail) })
+        const saved = saveAnswers(client, client.ownerEmail, args?.p_answers)
+        state.spentTokens.push(token)
+        save(state)
+        return ok({ ok: true, saved })
+      }
       case "dpdp_preview_email_action": {
         const action = token === MOCK_TOKENS.done ? "done" : token === MOCK_TOKENS.cannot ? "cannot" : null
         if (!action) return ok({ ok: false, reason: "This link is not valid." })
@@ -907,6 +942,22 @@ export function createMockClient(scenario?: string): DpdpClient {
           save(state)
           return ok({ ok: true, answered, total, closed })
         }
+        case "dpdp_answers_mine":
+        case "dpdp_answers_submit":
+        case "dpdp_answers_all": {
+          const org = orgOf(args?.p_org_id)
+          const who = org && viewerIn(org, me)
+          if (!org || !who) return fail("Organisation not found")
+          if (fn === "dpdp_answers_mine") return ok(answerItems(org, me))
+          if (fn === "dpdp_answers_submit") {
+            const saved = saveAnswers(org, me, args?.p_answers)
+            save(state)
+            return ok({ ok: true, saved })
+          }
+          if (who.kind === "staff") return fail("Only the people who see the whole organisation can change this")
+          return ok(answerLines(org).flatMap((x) => Object.entries(state.answers?.[org.id]?.[x.id] ?? {})
+            .map(([email, a]) => ({ itemId: x.id, name: x.name, membershipId: `m-${org.id}-${email}`, holds: a.holds, whereText: a.where }))))
+        }
         case "dpdp_my_clients": {
           // Every client org where the caller is named CA partner/manager.
           const out: CaClientWire[] = []
@@ -918,7 +969,8 @@ export function createMockClient(scenario?: string): DpdpClient {
             const caSub = who?.kind === "ca" && who.caSub ? who.caSub : org.setUpBy?.email === me ? "partner" : null
             if (!caSub) continue
             const live = org.rows.filter((r) => !r.na)
-            out.push({ org: { id: org.id, name: org.name, product: org.product }, caSub, done: live.filter((r) => r.yes).length, total: live.length, whereItIs: whereItIs(org), dataLocations: 0, ownerConfirmedAt: org.ownerConfirmedAt, setUpByMe: org.setUpBy?.email === me, ownerInviteState: org.ownerConfirmedAt ? null : org.ownerInviteState ?? null })
+            out.push({ org: { id: org.id, name: org.name, product: org.product }, caSub, done: live.filter((r) => r.yes).length, total: live.length, whereItIs: whereItIs(org), dataLocations: 0, ownerConfirmedAt: org.ownerConfirmedAt, setUpByMe: org.setUpBy?.email === me, ownerInviteState: org.ownerConfirmedAt ? null : org.ownerInviteState ?? null,
+              ...(answeredPeople(org.id) > 0 ? { answeredPeople: answeredPeople(org.id), pendingSince: daysFromNow(-3) } : {}) })
           }
           return ok(out)
         }
