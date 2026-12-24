@@ -1,0 +1,24 @@
+DECISIONS  Owner decisions recorded for project P07 (DPDP)
+DPDP-100 step DPDP-006   File written 2026-12-23
+How to read this file: one block per decision. A decision is the owner's, not Claude's. Claude only writes it down and builds the tests that follow from it.
+-----
+D-EVENT   History records (dpdp.event rows) are never rewritten. Corrections are new records.
+  Decision (owner): the rows already written to dpdp.event stay exactly as they are. If a row is wrong or holds something it should not, the fix is a NEW
+  event that corrects it. No UPDATE and no DELETE on an existing dpdp.event row, ever, to fix a mistake.
+  Date of the decision: not stated in the brief this record was made from. This file was written on 2026-12-23 and does not invent a date.
+  The owner should add the date and the place the decision was given when they next open this file.
+  Why (from the way the table is built): each dpdp.event row carries a hash of the row before it (migration 0415 and public.dpdp__append_event, with the
+  advisory lock added in 0761). Changing or removing one row breaks every hash after it, and dpdp.icp_chain_check (0762) then reports the chain as broken.
+  What follows from it:
+    1. Historical rows are only reported, never fixed. Old rows that carry an e-mail address (see finding F-2 in the pull request) are listed in the audit
+       as 'historical rows: report only'. They are not an audit failure and nothing deletes them.
+    2. Rows added AFTER the decision are checked. A new row that carries an e-mail address, or a new write path that can change or remove a row, is an audit failure.
+    3. A correction is a new event appended through public.dpdp__append_event, linked to the last row, and carrying no e-mail address.
+  What is tested for it (this branch, on a throw-away Postgres 16 database only):
+    - db/tests/event_chain_pre_fixture.sql and db/tests/event_chain_preserved.test.sql (DPDP-013): seeds old e-mail rows, applies 0764 to 0769, appends one
+      correction event, and shows that the count and hash of every old row are unchanged, that the chain check still passes, and that anon and authenticated
+      cannot UPDATE or DELETE.
+    - Not met in the rebuilt test chain: app_runtime and service_role CAN still UPDATE and DELETE a dpdp.event row (finding F-1, printed as a warning). The decision
+      says rows must not be rewritten, but the database does not yet stop these two roles. Fixing it is a migration, which this test-only branch must not add.
+    - db/tests/0768_write_paths.test.sql prints finding F-2: functions that still write an e-mail address into a new event.
+  What would change this decision: only the owner, in writing, in this file.

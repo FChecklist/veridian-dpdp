@@ -7,8 +7,8 @@
 --
 -- Why: migration 0415 granted app_runtime SELECT, INSERT, UPDATE and DELETE on
 -- dpdp.membership (db/reference-migrations-from-compliance-tracker/0415_dpdp_phase1_schema.sql:632-641).
--- The table has no row-level security (the 0415 RLS list at :585-596 leaves it out),
--- so the grant is the only limit. Without this change, a session running as
+-- 0415 left the table out of its row-level security list; 0721 switched it on with a
+-- policy that lets app_runtime do everything, so the grant is the only limit. Without this change, a session running as
 -- app_runtime could set its own membership to 'active' (UPDATE), or delete a
 -- pending row and insert an active one (DELETE, then INSERT). The approval
 -- rules live in the RPCs, and a direct write would skip them.

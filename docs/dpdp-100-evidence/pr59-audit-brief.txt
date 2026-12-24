@@ -1,0 +1,41 @@
+PR 59 AUDIT BRIEF  What the independent auditor should check, and how to treat old and new history rows
+Project P07 (DPDP)   DPDP-100 step DPDP-006   Written 2026-12-23
+PR under audit: pull request 59 in FChecklist/veridian-dpdp, branch pr56-rebased-2026-12-21, head 1055271526d6ebcf95a719441cd2106e584bcabf (starts 1055271).
+The test branch that adds checks on top of it is test/dpdp-unblocked-2026-12-23 (its pull request is a separate pull request; this brief is part of it).
+-----
+THE RULE FOR HISTORY ROWS (owner decision D-EVENT, see DECISIONS.txt)
+  historical rows: report only
+    A dpdp.event row that was already in the table when the decision was recorded is HISTORICAL. If it holds an old e-mail address, the audit lists it
+    (kind, count, function that wrote it) and does NOT mark it as a failure. Nothing may rewrite or delete it.
+  rows added after the decision: checked
+    A dpdp.event row written after the decision is checked. An e-mail address in it, or a code path that can change or delete a row, is a FAILURE.
+  How to tell the two apart in the test database: a row written before 0764 is applied is historical. A row written by the 0764 to 0769 code, or later, is checked.
+  On a real project the cut-off is the time of the owner's decision. That time is not in this repo: the auditor must ask the owner for it.
+-----
+WHAT TO CHECK (in this order), and the command that proves it
+  1. The base. git ls-remote origin refs/heads/pr56-rebased-2026-12-21 must start 1055271. If it does not, stop: the audit is of a different head.
+  2. Green CI on the exact head: both workflows, dpdp-db-invite-tests (Postgres 16) and dpdp-app (typecheck, lint, test, build, key scan).
+  3. Run the database harness yourself on a throw-away Postgres 16: bash db/tests/run-chain.sh lean, then full. Expect exit 0 and 'PASS: all assertion files'.
+  4. History rows: db/tests/event_chain_preserved.test.sql. Passing means: old rows unchanged (count, hash, whole row), chain intact, one correction appended,
+     anon and authenticated refused on UPDATE and DELETE. Then read the two WARNING / NOTICE lines (below) and apply the rule above.
+  5. Membership writes: db/tests/0768_write_paths.test.sql. After 0768, a direct INSERT, UPDATE or DELETE on dpdp.membership as app_runtime fails (42501), and every
+     one of the 15 functions that write that table still works as app_runtime. A new writer added later makes the test fail (it counts them).
+  6. Old links and old data: db/tests/0764_invite_pending_approval.test.sql sections 18 to 21 (a link made before 0764 still works; a new joiner is pending and needs approval).
+  7. 0766 (designation column is optional, old rows unchanged): db/tests/0766_assertions.sql. 0767 (digest and retry schedules moved, legal-clock job unchanged): db/tests/0767_assertions.sql.
+  8. 0769 (30-day internal target, 90-day legal date untouched): db/tests/0765_0769_assertions.sql parts A, B and C, and dpdp-app/src/lib/grievance-wording.test.ts.
+  9. Mutation check (optional but worth doing): change one thing in a copy (for example make 0769 add 31 days, or remove the 0768 revoke) and see the matching assertion fail.
+     Fourteen such changes were tried on this branch and each was caught by the assertion meant for it.
+-----
+FINDINGS THE AUDITOR WILL MEET (full list with detail is in the pull request body)
+  F-1  dpdp.event can still be UPDATEd and DELETEd by app_runtime (own organisation) and service_role. Printed as: WARNING  FINDING F-1. Counts against D-EVENT for rows after the decision.
+  F-2  Six functions still write e-mail addresses into new events: dpdp_acknowledge_welcome, dpdp_flag_not_me, dpdp_owner_confirm_setup, dpdp_complete_owner_first_visit,
+       dpdp_assign_person, dpdp_confirm_ai_draft; plus organisation_created from dpdp__create_my_org_core. Printed as: NOTICE  FINDING F-2.
+       Rows already written this way are historical (report only). New rows written this way after the decision are a failure, so the functions need a fix in a later migration.
+  F-4  The Monday digest at 03:30 UTC (0767) is in the same minute as the daily legal-clock job (docs/dpdp-100-evidence/digest-vs-legal-clock.txt).
+  F-5  public.dpdp_icp_request_log ignores a shorter officerDueOn sent by the caller; the database always sets arrival + 30 days (disclosed in the 0769 header).
+  F-6  src/components/MyData.tsx promises 'We reply within 30 days' for rights requests; the Privacy Notice promises 14.
+-----
+WHAT THE AUDITOR MUST NOT DO OR ASSUME
+  - Do not read a green run as proof of the live database. Every database check here ran on a throw-away Postgres 16 built from file copies. The live project was never read.
+  - Do not treat 'text-only' tests as database proof: docs/dpdp-100-evidence/brd-batch1-test-map.txt says which of the 34 batch 1 checks run SQL (7) and which do not (27).
+  - No real names, e-mail addresses or phone numbers are in the test data (all fixtures end in .test). The published pages hold a real officer's details; none were copied.

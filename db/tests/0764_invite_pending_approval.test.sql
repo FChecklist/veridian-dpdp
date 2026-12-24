@@ -141,8 +141,7 @@ reset role;
 -- 4. The owner sees the request and approves it. Then the person has access.
 -- ---------------------------------------------------------------------
 -- Row lookups run as the superuser that built the schema, so they see every row.
--- dpdp.membership has no row-level security (0415:585-596 and the comment at
--- 0415:621-629 list it without RLS), so nothing hides rows from these lookups.
+-- (dpdp.membership has row-level security since 0721, with a policy that lets app_runtime do everything; the superuser is not subject to it.)
 select (m.id) as joiner_mid from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
   where i.primary_email = 'joiner@x.test' \gset
 select zz_test.as_user('owner@firm.test');
@@ -756,6 +755,151 @@ select zz_test.assert_true(
   and (select count(*) from dpdp.event e
         where position('joiner@x.test' in lower(coalesce(e.summary, '') || ' ' || coalesce(e.actor_label, '') || ' ' || coalesce(e.detail, ''))) > 0) = 0,
   'after erasure no event is linked to the joiner and none contains the joiner e-mail address');
+
+-- ---------------------------------------------------------------------
+-- DPDP-016 (2026-12-23): the EXISTING invite paths against 0764. Sections 18 to 21 were added for P07 step DPDP-016.
+-- The data in sections 18 and 19 was written by 0764_pre_fixture.sql BEFORE 0764 ran, the way the app wrote it
+-- before: an invite link with no expiry, an active staff member, and a client owner who was active and could sign.
+-- The two existing paths under test are public.dpdp_my_org_invite_link (the owner's link) and
+-- public.dpdp_create_client_org (a firm adds a client and names its owner by e-mail).
+-- ---------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------
+-- 18. An invite link issued BEFORE 0764 still works. 0764 gave it an expiry (7 days from when 0764 ran) and nothing else:
+--     the code is unchanged, the people already in the organisation are unchanged, and a person who uses the old link now
+--     becomes a PENDING request that an owner must approve (before 0764 they were let in at once).
+-- ---------------------------------------------------------------------
+select zz_test.assert_true(
+  (select count(*) = 1 and bool_and(i.code = b.code and i.created_at = b.created_at) from dpdp.org_invite i join zz_pre0764.invite_before b on b.org_id = i.org_id where i.org_id = 'org_old'),
+  '18a the old invite code and its creation time are unchanged by 0764');
+select zz_test.assert_true(
+  (select expires_at > (clock_timestamp() at time zone 'UTC') + interval '6 days' and expires_at <= (clock_timestamp() at time zone 'UTC') + interval '7 days 1 minute' and revoked_at is null
+   from dpdp.org_invite where org_id = 'org_old'),
+  '18b the old link now expires about 7 days after 0764 ran, and is not revoked');
+-- Every old membership row is exactly as before (the whole old row is contained in the row now).
+select zz_test.assert_true(
+  (select count(*) = 3 and bool_and(to_jsonb(m) @> b.j) from dpdp.membership m join zz_pre0764.membership_before b on b.id = m.id),
+  '18c the old owner, the old staff member and the old client owner rows are unchanged by 0764');
+select zz_test.assert_true(
+  (select state = 'active' and can_sign from dpdp.membership where id = 'm_oldclientowner'),
+  '18d a client owner created before 0764 is still active and can still sign (0764 only changes who is added from now on)');
+
+-- The old owner still gets the same code from dpdp_my_org_invite_link (it is live, so it is returned unchanged).
+select zz_test.as_user('oldowner@fixture.test');
+set role authenticated;
+select zz_test.assert_true((public.dpdp_my_org_invite_link('org_old') ->> 'code') = 'OLDLINK1', '18e the owner is shown the old code, not a new one');
+reset role;
+-- The old staff member is not an owner, so still cannot see the link.
+select zz_test.as_user('oldstaff@fixture.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_my_org_invite_link('org_old')$q$, '42501');
+reset role;
+
+-- A stranger uses the old code (typed in lower case with spaces, as people do): a PENDING request, no access.
+select zz_test.as_user('oldjoiner1@fixture.test');
+set role authenticated;
+select public.dpdp_join_org_via_invite('  oldlink1 ') as old_join_1 \gset
+reset role;
+select zz_test.assert_true((:'old_join_1'::jsonb ->> 'ok') = 'true' and (:'old_join_1'::jsonb ->> 'pending') = 'true' and (:'old_join_1'::jsonb ->> 'alreadyMember') = 'false',
+  '18f the old link still works, and the result is a pending request');
+select zz_test.assert_true(
+  (select state = 'pending' and level = 'staff' from dpdp.membership m join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'oldjoiner1@fixture.test' and m.org_id = 'org_old'),
+  '18g the person who used the old link is pending staff, not active');
+select zz_test.as_user('oldjoiner1@fixture.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_my_page('org_old')$q$, '42501');
+reset role;
+
+-- The old staff member, already active, uses the old link: still active, nothing re-opened.
+select zz_test.as_user('oldstaff@fixture.test');
+set role authenticated;
+select public.dpdp_join_org_via_invite('OLDLINK1') as old_join_staff \gset
+reset role;
+select zz_test.assert_true((:'old_join_staff'::jsonb ->> 'alreadyMember') = 'true' and (:'old_join_staff'::jsonb ->> 'pending') = 'false', '18h an active member using the old link is just confirmed');
+select zz_test.assert_true((select state = 'active' from dpdp.membership where id = 'm_oldstaff'), '18i the active member was not set back to pending');
+
+-- The owner approves the request (this time with the session running as app_runtime, as the live app does).
+select m.id as old_j1 from dpdp.membership m join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'oldjoiner1@fixture.test' and m.org_id = 'org_old' \gset
+select zz_test.as_user('oldstaff@fixture.test');
+set role app_runtime;
+select zz_test.expect_sqlstate(format('select public.dpdp_approve_member(%L, %L)', 'org_old', :'old_j1'), '42501');   -- staff cannot approve
+reset role;
+select zz_test.as_user('oldowner@fixture.test');
+set role app_runtime;
+select public.dpdp_approve_member('org_old', :'old_j1') ->> 'ok' as old_approved \gset
+reset role;
+select zz_test.assert_true(:'old_approved' = 'true' and (select state = 'active' from dpdp.membership where id = :'old_j1'), '18j only the owner can approve, and then the person is active');
+select zz_test.as_user('oldjoiner1@fixture.test');
+set role authenticated;
+select zz_test.assert_true(public.dpdp_my_page('org_old') is not null, '18k after approval the person has access');
+reset role;
+
+-- The old link is reusable (it is not used up by one person) and a second person is pending again.
+select zz_test.as_user('oldjoiner2@fixture.test');
+set role authenticated;
+select zz_test.assert_true((public.dpdp_join_org_via_invite('OLDLINK1') ->> 'pending') = 'true', '18l the old link works for a second person, who is also pending');
+reset role;
+
+-- The old link does not live forever: once its 7 days are over it is refused.
+update dpdp.org_invite set expires_at = (clock_timestamp() at time zone 'UTC') - interval '1 minute' where org_id = 'org_old';
+select zz_test.as_user('oldjoiner3@fixture.test');
+set role authenticated;
+select zz_test.expect_sqlstate($q$select public.dpdp_join_org_via_invite('OLDLINK1')$q$, '22023');
+reset role;
+
+-- ---------------------------------------------------------------------
+-- 19. The client-creation path, start to finish, and the invite link that follows it. Section 7 stops when the invited owner
+--     accepts. This continues: the firm member who created the client cannot issue the client's link (owner only); the new
+--     owner can; a person who uses that link is pending; only the client's owner can approve; the creating firm member cannot.
+--     (client_org and client-owner@x.test come from section 7.)
+-- ---------------------------------------------------------------------
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate(format('select public.dpdp_my_org_invite_link(%L)', :'client_org'), '42501');   -- the creating firm member is staff of the client, not owner
+reset role;
+select zz_test.as_user('client-owner@x.test');
+set role authenticated;
+select public.dpdp_my_org_invite_link(:'client_org') ->> 'code' as client_code \gset
+reset role;
+select zz_test.assert_true(length(:'client_code') = 8, '19a the accepted client owner gets a client invite link');
+select zz_test.as_user('client-joiner@x.test');
+set role authenticated;
+select public.dpdp_join_org_via_invite(:'client_code') ->> 'pending' as client_join_pending \gset
+reset role;
+select zz_test.assert_true(:'client_join_pending' = 'true', '19b a person who uses the client link is pending');
+select m.id as client_j from dpdp.membership m join dpdp.identity i on i.id = m.identity_id where i.primary_email = 'client-joiner@x.test' and m.org_id = :'client_org' \gset
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate(format('select public.dpdp_approve_member(%L, %L)', :'client_org', :'client_j'), '42501');   -- the creating firm member cannot approve for the client
+reset role;
+select zz_test.assert_true((select state = 'pending' from dpdp.membership where id = :'client_j'), '19c the request is still pending after the firm member tried to approve it');
+select zz_test.as_user('client-owner@x.test');
+set role authenticated;
+select public.dpdp_approve_member(:'client_org', :'client_j') ->> 'ok' as client_approved \gset
+reset role;
+select zz_test.assert_true(:'client_approved' = 'true' and (select state = 'active' from dpdp.membership where id = :'client_j'), '19d the client owner approves, and the person is active');
+
+-- ---------------------------------------------------------------------
+-- 20. A client created WITHOUT an owner e-mail gets no pending owner and no join link until an owner exists. Nobody can
+--     reach the organisation by a link: only the creating member is in it.
+-- ---------------------------------------------------------------------
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select public.dpdp_create_client_org('Client No Owner', 'firm', null, null) ->> 'orgId' as client_noowner \gset
+reset role;
+select zz_test.assert_true(
+  (select count(*) = 1 and bool_and(level = 'staff' and state = 'active') from dpdp.membership where org_id = :'client_noowner'),
+  '20a a client created with no owner e-mail holds only the creating member, as active staff');
+select zz_test.assert_true(not exists (select 1 from dpdp.org_invite where org_id = :'client_noowner'), '20b and no invite link exists for it');
+select zz_test.as_user('owner@firm.test');
+set role authenticated;
+select zz_test.expect_sqlstate(format('select public.dpdp_my_org_invite_link(%L)', :'client_noowner'), '42501');
+reset role;
+
+-- ---------------------------------------------------------------------
+-- 21. Clean up the DPDP-016 fingerprint schema.
+-- ---------------------------------------------------------------------
+drop schema zz_pre0764 cascade;
 
 -- Remove the helper schema so nothing is left behind in the test database.
 drop schema zz_test cascade;
