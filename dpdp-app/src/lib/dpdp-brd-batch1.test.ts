@@ -179,7 +179,7 @@ describe("BRD batch 1, item 4: Monday digest at 09:00 IST, proposal only (0767)"
 describe("migration folder hygiene (db/pending-migrations)", () => {
   const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
 
-  test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767 and the fix-round-2 file 0769, in order (0787-0789 belong to another change)", () => {
+  test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767 and the fix-round-2 file 0769, in order, no gaps", () => {
     expect(forward).toEqual([
       "0764_dpdp_invite_pending_approval.sql",
       "0765_dpdp_consent_token_hash.sql",
@@ -266,7 +266,7 @@ describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-
 
   test("minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file", () => {
     const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
-    expect(forward.length).toBe(23)
+    expect(forward.length).toBe(24) // 0764-0786 and 0790 (0787-0789 belong to another change)
     for (const f of forward) {
       expect(pending(f), f).toContain("\\set ON_ERROR_STOP on")
       // the setting must come before the transaction starts
