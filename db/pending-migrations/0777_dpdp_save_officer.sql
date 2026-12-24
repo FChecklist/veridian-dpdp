@@ -29,7 +29,7 @@ declare
 begin
   v_m := dpdp.page_editor(p_org_id);
   if char_length(v_name) < 2 or char_length(v_name) > 120 then
-    raise exception 'Give the officer''s name (2 to 120 characters)' using errcode = '22023';
+    raise exception 'Type the officer''s name (2 to 120 characters)' using errcode = '22023';
   end if;
   -- The same e-mail check as the account profile (0735).
   if char_length(v_email) > 120 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then

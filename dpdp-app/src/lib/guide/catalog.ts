@@ -46,6 +46,13 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  // ---------- policy text and Grievance Officer (drizzle 0776, 0777) ----------
+  { m: ["The policy text must be"], k: "field", t: "The policy text needs a look",
+    w: "The policy text is either very short or too long to be saved.", d: ["Write or paste your organisation\u2019s own policy, then save it again."], g: { field: "Policy text" } },
+  { m: ["Type the officer's name", "The designation must be"], k: "field", t: "The officer details need a look",
+    w: "The officer\u2019s name or designation is missing, too short or too long.", d: ["Type the name in full, then save it again."], g: { field: "Officer name" } },
+  { m: ["That e-mail address does not look right"], k: "field", t: "That e-mail address needs a look",
+    w: "An e-mail address is missing something, so we cannot use it yet.", d: ["Type the full address, with the part before and after the @ sign."], g: { field: "Officer e-mail" } },
   // ---------- signing in, e-mail, links ----------
   { m: ["Unable to validate email address", "Email address is invalid", "That does not look like an email address", "These do not look like email addresses", "That does not look like an e-mail address", "Enter a full email address", "Enter the full e-mail address", "Email address \"", "That e-mail address looks wrong", "The billing contact e-mail looks wrong", "Enter a valid email"], k: "field", t: "Please check the e-mail address",
     w: "An e-mail address is missing something, so we cannot use it yet.", d: ["Type the full address: the part before the @ sign, the @ sign, and the part after it.", "Check there is an @ sign and no spaces.", "Then press the button again."], g: { field: "Your email|Owner’s email|Their email address|Who should get payment notes|Email", label: "the e-mail box" } },
