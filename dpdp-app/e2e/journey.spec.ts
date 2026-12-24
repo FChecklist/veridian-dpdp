@@ -70,6 +70,7 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await page.getByRole("button", { name: "Save policy", exact: true }).click()
   await expect(page.getByText("Saved as version 1.")).toBeVisible()
   const section = page.getByRole("region", { name: "DPDP policy" })
+  await expect(section.getByText("Waiting for approval. The public page cannot be published yet.")).toBeVisible()
   await section.getByRole("button", { name: "Publish public page", exact: true }).click()
   await expect(section.getByRole("status").filter({ hasText: "Public pages are not switched on yet" })).toBeVisible()
   await section.getByRole("button", { name: "Unpublish public page", exact: true }).click()

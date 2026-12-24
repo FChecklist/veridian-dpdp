@@ -956,6 +956,13 @@ export async function publishPage(client: DpdpClient, orgId: string): Promise<{ 
   return data as { slug: string; version: number }
 }
 
+// Whether the platform owner has approved this organisation's public page (drizzle/0790).
+export async function fetchPageApproval(client: DpdpClient, orgId: string): Promise<boolean> {
+  const { data, error } = await client.rpc("dpdp_page_approval_state", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return (data as { approved: boolean }).approved
+}
+
 export async function unpublishPage(client: DpdpClient, orgId: string): Promise<void> {
   const { error } = await client.rpc("dpdp_unpublish_page", { p_org_id: orgId })
   if (error) throw new RpcFailure(error)

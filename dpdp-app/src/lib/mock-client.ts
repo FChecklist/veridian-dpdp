@@ -262,6 +262,7 @@ type State = {
   /** Register answers (0779): org id, then line id, then the person's address. */
   answers?: Record<string, Record<string, Record<string, { holds: boolean; where: string | null }>>>
   policies?: Record<string, Array<{ text: string; savedOn: string }>>
+  pageApprovals?: Record<string, boolean>
   officers?: Record<string, { name: string | null; email: string | null; designation: string | null }>
   /** Sales Partner lifecycle preview (drizzle/0674): the signed-in person's own profile. The real arithmetic lives in Postgres. */
   partner?: MockPartner
@@ -869,6 +870,20 @@ export function createMockClient(scenario?: string): DpdpClient {
           log(org, "officer_saved", "Saved the Grievance Officer details")
           save(state)
           return ok({ ok: true })
+        }
+        // drizzle 0790. The platform owner's yes per organisation; nobody is approved until it is set.
+        case "dpdp_page_approval_state": {
+          const org = orgOf(args?.p_org_id)
+          const kind = org ? viewerIn(org, me)?.kind : undefined
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          return ok({ approved: state.pageApprovals?.[String(args?.p_org_id)] === true })
+        }
+        case "dpdp_set_public_page_approval": {
+          if (me !== MOCK_OWNER) return fail("Owner only")
+          if (!orgOf(args?.p_org_id)) return fail("Organisation not found")
+          ;(state.pageApprovals ??= {})[String(args?.p_org_id)] = args?.p_approved === true
+          save(state)
+          return ok({ ok: true, approved: args?.p_approved === true })
         }
         // drizzle 0778. The mock keeps the public-page switch off, as the database starts: publishing is refused.
         case "dpdp_publish_page":
