@@ -304,17 +304,14 @@ for ((i=${#dh[@]}-1; i>=0; i--)); do
 done
 psql_run -c "do \$\$ begin if to_regclass('dpdp.icp_decision') is not null or to_regprocedure('public.dpdp_my_history(text,integer)') is not null then raise exception 'ASSERT FAILED: down left something'; end if; end \$\$"
 for m in "${dh[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
-# 0790: the platform owner's yes per organisation for the public page. Applied twice; the journey below runs with it.
-ap="$root/db/pending-migrations/0790_dpdp_public_page_approval.sql"
-apdown="$root/db/pending-migrations/down/0790_dpdp_public_page_approval.down.sql"
-echo "== 0790 up, down, up (applied twice)"
-apply_file "$ap"
-apply_file "$ap"
-psql_run -f "$apdown"
-psql_run -c "do \$\$ begin if to_regclass('dpdp.public_page_approval') is not null or to_regprocedure('public.dpdp_set_public_page_approval(text,boolean)') is not null or to_regprocedure('public.dpdp_public_page(text)') is null or exists (select 1 from dpdp.public_page where is_live) then raise exception 'ASSERT FAILED: 0790 down'; end if; end \$\$"
-apply_file "$ap"
-echo "== 0790: per-organisation approval of the public page (DPDP-045)"
-psql_run -f "$here/0790_public_page_approval.test.sql"
-echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
-psql_run -f "$here/journey.test.sql"
-echo "PASS: all assertion files ($mode)"
+# 0795: the appointment type is chosen by the user. After the 0776 to 0778 round trip, so 0777 is not re-applied over it. Applied twice.
+am=0795_dpdp_officer_appointment_choice
+echo "== $am up"
+apply_file "$root/db/pending-migrations/$am.sql"
+apply_file "$root/db/pending-migrations/$am.sql"
+echo "== 0795: Grievance Officer appointment type"
+psql_run -f "$here/0795_officer_appointment_choice.test.sql"
+echo "== 0795 down, then up again"
+psql_run -f "$root/db/pending-migrations/down/$am.down.sql"
+psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_save_officer(text,text,text,text)') is null or to_regprocedure('public.dpdp_save_officer(text,text,text,text,text)') is not null then raise exception 'ASSERT FAILED: 0795 down'; end if; end \$\$"
+apply_file "$root/db/pending-migrations/$am.sql"

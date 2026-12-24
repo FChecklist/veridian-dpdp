@@ -377,8 +377,8 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       // Everything else on the opening page is optional and never blocks: a failure here is not a reason to stop the sign-up.
       if (Object.keys(extra.profile).length > 0 || extra.practitionerDeclared) {
         const { dpoName, dpoEmail } = extra.profile
-        if (dpoName && dpoEmail && opened.orgId) {
-          try { await saveOfficer(client, opened.orgId, { name: dpoName, email: dpoEmail }) } catch { /* the profile below still keeps them */ }
+        if (dpoName && dpoEmail && extra.appointmentMode && opened.orgId) {
+          try { await saveOfficer(client, opened.orgId, { name: dpoName, email: dpoEmail, appointmentMode: extra.appointmentMode }) } catch { /* the profile below still keeps them */ }
         }
         try { await saveProfile(client, { ...extra.profile, ...(extra.practitionerDeclared ? { practitionerDeclared: true } : {}) }) } catch { /* the profile card offers it again */ }
       }
