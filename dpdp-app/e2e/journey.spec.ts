@@ -1,0 +1,124 @@
+/**
+ * Project: DPDP (P07)   Change ID: CHG-DPDP-20261224-003   Date: 2026-12-24
+ * Purpose: plan step DPDP-083, the whole journey in a real browser, mock mode (VITE_MOCK=1), for every screen mock mode has.
+ * Companion: db/tests/journey.test.sql walks the same chain through the real database functions.
+ *
+ * DOES NOT PROVE: any database rule, role or token (the mock stands in), any e-mail, or the Cloudflare routing of /o/<slug>.
+ * The three tests are separate worlds: the mock cannot carry a client the firm adds to that client's own sign-in.
+ * The app has NO publish button, so publishing is not driven here; the public page is only rendered from the saved words.
+ */
+import { expect, test, type Page } from "@playwright/test"
+import { serveClientPage } from "../src/lib/client-page"
+
+const STORE = "dpdp-mock-state-v4"
+const BOX_K2 = "I have read and agree to the Terms & Conditions and the Privacy Policy."
+
+// Every test fails on a script error or a console error.
+let errors: string[] = []
+test.beforeEach(({ page }) => {
+  errors = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()) })
+})
+test.afterEach(() => expect(errors).toEqual([]))
+
+async function signedOut(page: Page) {
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)!)
+    s.signedInAs = null
+    localStorage.setItem(k, JSON.stringify(s))
+  }, STORE)
+}
+
+test("firm sign-up, first client and the queued owner invitation", async ({ page }) => {
+  const email = "journey-firm@example.test"
+  await page.goto("/dpdp-firm/")
+  await page.getByRole("link", { name: "Start free →", exact: true }).first().click()
+  await page.getByLabel("Your email", { exact: true }).fill(email)
+  await page.getByRole("button", { name: "Email me a sign-in link", exact: true }).click()
+  await expect(page.getByRole("heading", { level: 1, name: "Open your professional account", exact: true })).toBeVisible({ timeout: 10_000 })
+  await page.getByLabel("Firm name", { exact: true }).fill("Journey Firm")
+  await page.getByLabel("Kind of firm", { exact: true }).selectOption("ca")
+  await page.getByRole("checkbox", { name: BOX_K2 }).check()
+  await page.getByRole("button", { name: "Open my firm account", exact: true }).click()
+  await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
+  await page.getByLabel("All staff", { exact: true }).fill(email)
+  await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+
+  // A new firm has no client yet: the way to add the first one must be there.
+  await page.getByRole("button", { name: "🧾 My clients (0)", exact: true }).click()
+  await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
+  await page.getByLabel("Client name", { exact: true }).fill("Journey Client Ltd")
+  await page.getByRole("checkbox", { name: /Set it up for them/ }).check()
+  await page.getByLabel("Owner’s email", { exact: true }).fill("journey-owner@client.example")
+  await page.getByRole("button", { name: "Add a client", exact: true }).click()
+  await expect(page.getByText("Journey Client Ltd")).toBeVisible()
+  await expect(page.getByText("Owner invite: queued")).toBeVisible()
+})
+
+test("client owner: confirm, officer, policy, register, decision, own history, data map, dashboard, public page text", async ({ page }) => {
+  await page.goto("/app/?mock=client-owner")
+  await page.getByLabel("Officer name", { exact: true }).fill("Journey Officer")
+  await page.getByLabel("Officer e-mail", { exact: true }).fill("officer@fixture.test")
+  await page.getByRole("button", { name: "Save officer", exact: true }).click()
+  await expect(page.getByText("Officer saved.")).toBeVisible()
+  await page.getByRole("button", { name: "Looks right — confirm", exact: true }).click()
+
+  const policy = "This is the journey client's own policy text."
+  await page.getByLabel("Policy text", { exact: true }).fill(policy)
+  await page.getByRole("button", { name: "Save policy", exact: true }).click()
+  await expect(page.getByText("Saved as version 1.")).toBeVisible()
+
+  await page.getByRole("button", { name: "Start from the library" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "added from the library" })).toBeVisible()
+  await page.goto("/app/")
+  const mine = page.getByRole("region", { name: "What do you hold?" })
+  await mine.getByRole("radio", { name: "I hold some of these" }).check()
+  await mine.getByRole("checkbox").nth(0).check()
+  await mine.getByRole("button", { name: "Submit" }).click()
+  await expect(mine.getByRole("status")).toHaveText("Your answers are saved.")
+  await expect(page.getByTestId("client-dashboard").getByText("Lines held")).toBeVisible()
+
+  await page.getByRole("button", { name: "Decide: keep a note of what to delete or move" }).click()
+  const first = page.getByRole("region", { name: "Decide" }).getByRole("listitem").nth(0)
+  await first.getByRole("button", { name: "Delete", exact: true }).click()
+  await expect(first).toContainText("· Delete")
+  const line = (await first.getAttribute("data-decide"))!
+  await page.getByRole("button", { name: "Data map", exact: true }).click()
+  await expect(page.locator(`tr[data-map="${line}"]`).getByRole("cell").nth(4)).toHaveText("Delete")
+  await page.getByRole("button", { name: "Your history", exact: true }).click()
+  await expect(page.getByRole("region", { name: "Your history" })).toContainText("Recorded a decision")
+
+  // The public page is a Cloudflare function that vite preview does not serve: render it with the words saved above.
+  const saved = await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)!)
+    return { policy: (Object.values(s.policies)[0] as Array<{ text: string; savedOn: string }>)[0], officer: Object.values(s.officers)[0] as { name: string; email: string; designation: string | null } }
+  }, STORE)
+  const res = await serveClientPage(new Request("https://example.test/o/journey"), "journey", { CLIENT_PAGES_ENABLED: "on", SUPABASE_ANON_KEY: "test" },
+    async () => Response.json({ name: "Mehta Traders", policy: { text: saved.policy.text, version: 1, savedOn: saved.policy.savedOn }, officer: saved.officer }))
+  expect(res.status).toBe(200)
+  await page.setContent(await res.text())
+  await expect(page.getByRole("heading", { level: 1, name: "Mehta Traders" })).toBeVisible()
+  await expect(page.getByText(policy)).toBeVisible()
+  await expect(page.getByRole("link", { name: "officer@fixture.test" })).toBeVisible()
+})
+
+test("discovery answers by the e-mail link, then the firm dashboard shows them", async ({ page }) => {
+  await page.goto("/app/?mock=partner")
+  await page.getByRole("button", { name: "Next — my clients", exact: true }).click()
+  await page.getByRole("button", { name: "Next — how it works", exact: true }).click()
+  await page.getByRole("button", { name: /Got it/ }).click()
+  await signedOut(page)
+  await page.goto("/act/#answer=mock-answer")
+  await page.getByRole("checkbox", { name: "Staff records" }).check()
+  await page.getByRole("button", { name: "Submit" }).click()
+  await expect(page.getByText("Your answers are saved. You can close this page.")).toBeVisible()
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k)!)
+    s.signedInAs = "partner@example.test"
+    localStorage.setItem(k, JSON.stringify(s))
+  }, STORE)
+  await page.goto("/app/")
+  await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
+  await expect(page.getByTestId("firm-dashboard").getByText("With answers")).toBeVisible()
+})

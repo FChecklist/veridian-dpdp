@@ -304,4 +304,6 @@ for ((i=${#dh[@]}-1; i>=0; i--)); do
 done
 psql_run -c "do \$\$ begin if to_regclass('dpdp.icp_decision') is not null or to_regprocedure('public.dpdp_my_history(text,integer)') is not null then raise exception 'ASSERT FAILED: down left something'; end if; end \$\$"
 for m in "${dh[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
+echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
+psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"
