@@ -133,8 +133,6 @@ down771="$root/db/pending-migrations/down/0771_dpdp_events_without_email.down.sq
 echo "== 0771 up (no e-mail address in new History rows)"
 apply_file "$up771"
 apply_file "$up771"
-# The no-e-mail check at the end looks at every History row written from here on.
-psql_run -c "create table public.zz_after_0771 as select (clock_timestamp() at time zone 'UTC') as at"
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -190,6 +188,9 @@ if [ "$mode" = "full" ]; then
   apply_file "$up768"
 fi
 
+# The no-e-mail check at the end looks at every History row written from here on. It starts after the rollback round trip,
+# because with 0764 rolled back the old join function writes an e-mail address again (kind membership_joined).
+psql_run -c "create table public.zz_after_0771 as select (clock_timestamp() at time zone 'UTC') as at"
 echo "== 0764 assertions"
 psql_run -f "$here/0764_invite_pending_approval.test.sql"
 echo "PASS: 0764 assertions ($mode)"
