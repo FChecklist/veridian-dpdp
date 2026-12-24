@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test"
+import { HERO_TITLE } from "../src/lib/home-copy.mjs"
 import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
 
 // WO-DPDP-012 §6, verbatim: "Semantic HTML: real <button>, <a>, <label>,
@@ -27,7 +28,7 @@ import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
 // /app/ is private to crawlers but is where the sign-in lives, so it is the
 // last step of the public journey and is audited the same way.
 const PUBLIC_PAGES = [
-  { path: "/", h1: "Clients' DPDP data hygiene, confirmed every week, by a firm they trust." },
+  { path: "/", h1: HERO_TITLE },
   { path: "/dpdp-firm/", h1: "DPDP compliance for all your clients, in one place" },
   { path: "/dpdp-institution/", h1: "DPDP compliance for your own organisation, with proof you can show" },
 ] as const

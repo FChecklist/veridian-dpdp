@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { HOME_COPY, applyHome, renderHome } from "./home-copy.mjs"
+import { HERO_TITLE, HOME_COPY, TAGLINE, applyHome, renderHome } from "./home-copy.mjs"
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
 
 const APP = resolve(import.meta.dir, "../..")
@@ -16,7 +16,9 @@ const main = mainMatch[1]
 const GENERATED = /<!-- BEGIN generated: (?:ai-assistant|facts) -->[\s\S]*?<!-- END generated: (?:ai-assistant|facts) -->/g
 const ownText = (s: string) => s.replace(GENERATED, " ").replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()
 // The three owner-approved points come from data/veridian-facts.yaml and say "your" in the owner's own words; they are allow-listed by exact text.
+// The owner also chose a hero title that says "your": that exact line, and no other, is allowed.
 const ALLOWED_TECHNICAL = [
+  HERO_TITLE,
   "People change, but your liability does not. When people leave, what they knew about your data leaves with them.",
 ]
 const words = (s: string) => ALLOWED_TECHNICAL.reduce((t, a) => t.replace(a, " "), s)
@@ -33,15 +35,24 @@ describe("the committed home page is generated from the copy module", () => {
 
 describe("the standard sentences", () => {
   test("the firms hero (owner order, 28 Nov 2026): short headline, subline, a firm-first second line", () => {
-    expect(HOME_COPY.h1).toBe("Clients' DPDP data hygiene, confirmed every week, by a firm they trust.")
-    expect(HOME_COPY.lead).toBe("DPDP is not an IT problem. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can look to their CA, CS, auditor or lawyer to confirm it.")
+    // The owner's hero title lives in ONE constant, so it is not repeated here as a literal.
+    expect(HERO_TITLE.trim().length).toBeGreaterThan(0)
+    expect(HOME_COPY.h1).toBe(HERO_TITLE)
+    expect(main).toContain(`<h1 class="chooser-title">${HERO_TITLE}</h1>`)
+    expect(TAGLINE).toBe("Discover, Decide, Do")
+    expect(main).toContain(`<span class="hm-eyebrow">${TAGLINE}</span>`)
+    expect(HOME_COPY.lead).toBe("DPDP is not an IT problem. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can look to their CA, CS or auditor to confirm it.")
     expect(HOME_COPY.lead2).toBe("VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.")
     for (const s of [HOME_COPY.h1, HOME_COPY.lead, HOME_COPY.lead2]) expect(ownText(main)).toContain(s)
   })
 
+  test("the home page addresses CA, CS and auditors, not lawyers", () => {
+    expect(JSON.stringify(HOME_COPY)).not.toMatch(/lawyer|law firm/i)
+  })
+
   test("the firm-language sections are on the page, in order, between Discover/Decide/Do and the 3 steps", () => {
     const t = ownText(main)
-    expect(HOME_COPY.whyTitle).toBe("How CA, CS, audit and law firms can help to Discover. Decide. Do.")
+    expect(HOME_COPY.whyTitle).toBe("How CA, CS and audit firms can help to Discover. Decide. Do.")
     expect(HOME_COPY.evolveTitle).toBe("How it can evolve a practice and add another service")
     expect(HOME_COPY.why).toHaveLength(5)
     expect(HOME_COPY.evolve).toHaveLength(5)
