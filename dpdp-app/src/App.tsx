@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
-  RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage,
+  RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
   fetchPublicPlans, openAccount, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
@@ -536,7 +536,10 @@ function Page({
           onAnswerGroup={async (id, answer) => { await answerGroup(client, id, answer) }}
           jobActions={{
             onNote: (id, text) => addNote(client, id, text),
-            onAssign: (id, email) => assignPerson(client, id, email),
+            onAssign: async (id, email, contactKind) => {
+              await assignPerson(client, id, email)
+              if (contactKind) await setContactKind(client, org.id, email, contactKind)
+            },
             onSetDue: (id, dueOn) => setDueDate(client, id, dueOn),
             onNotApplicable: (id, reason) => markNotApplicable(client, id, reason),
           }}

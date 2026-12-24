@@ -792,6 +792,10 @@ export function createMockClient(scenario?: string): DpdpClient {
           save(state)
           return ok({ ok: true })
         }
+        case "dpdp_set_contact_kind": {
+          // drizzle 0773. The mock keeps no contact types.
+          return ok({ ok: true })
+        }
         case "dpdp_mark_not_applicable": {
           const hit = rowOf(args?.p_obligation_id)
           if (!hit) return fail("Job not found")

@@ -1,3 +1,4 @@
+import type { ContactKind } from "./dpdp-onepage/job-actions"
 import type { IcpItem, IcpItemInput, IcpStage, IcpStatus } from "@/lib/icp"
 import { grievanceOfficerDueOn, type BreachInput, type BreachUpdate, type ErasureInput, type EvidenceInput, type EvidencePack, type ProveOverview, type RequestInput, type RequestOutcome } from "@/lib/icp-prove"
 import type { GroupAnswerKind, ObligationRow, ViewerContext } from "@/lib/dpdp-onepage/view-model"
@@ -86,6 +87,12 @@ export async function completeOwnerFirstVisit(client: DpdpClient, orgId: string,
 /** assignObligation() with the WO-011 §4 fix: the named person gets a membership too. Owner-only. */
 export async function assignPerson(client: DpdpClient, obligationId: string, email: string): Promise<void> {
   const { error } = await client.rpc("dpdp_assign_person", { p_obligation_id: obligationId, p_email: email })
+  if (error) throw new RpcFailure(error)
+}
+
+/** 0773: record what kind of contact a person is. Owners of the organisation, and the firm that set it up, only. */
+export async function setContactKind(client: DpdpClient, orgId: string, email: string, kind: ContactKind): Promise<void> {
+  const { error } = await client.rpc("dpdp_set_contact_kind", { p_org_id: orgId, p_email: email, p_kind: kind })
   if (error) throw new RpcFailure(error)
 }
 

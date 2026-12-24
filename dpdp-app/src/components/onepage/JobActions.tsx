@@ -1,8 +1,8 @@
 import { useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react"
 import type { ObligationRow, ViewerContext } from "@/lib/dpdp-onepage/view-model"
 import {
-  ACTION_LABEL, NOTE_MAX, charCount, checkDue, checkEmail, checkNote, checkReason, dayOf, dueBounds, moreButtonId, notApplicableCautions, offeredActions, requiredTodayWarning,
-  type JobActionHandlers, type JobActionKind,
+  ACTION_LABEL, CONTACT_KINDS, NOTE_MAX, charCount, checkDue, checkEmail, checkNote, checkReason, dayOf, dueBounds, moreButtonId, notApplicableCautions, offeredActions, requiredTodayWarning,
+  type ContactKind, type JobActionHandlers, type JobActionKind,
 } from "@/lib/dpdp-onepage/job-actions"
 import { GuidedError } from "@/components/GuidedError"
 
@@ -143,13 +143,19 @@ function NoteForm({ row, onSubmit, onDone, onBusy }: FormProps) {
   )
 }
 
-function AssignForm({ row, onSubmit, onDone, onBusy }: FormProps) {
+function AssignForm({ row, onSubmit, onDone, onBusy }: Omit<FormProps, "onSubmit"> & { onSubmit: NonNullable<JobActionHandlers["onAssign"]> }) {
   const [email, setEmail] = useState("")
-  const { error, busy, submit } = useSubmit(() => checkEmail(email), (v) => onSubmit(row.id, v), onDone, onBusy, (v) => `Control given to ${v}.`)
+  const [kind, setKind] = useState<ContactKind | "">("")
+  const { error, busy, submit } = useSubmit(() => checkEmail(email), (v) => onSubmit(row.id, v, kind || undefined), onDone, onBusy, (v) => `Control given to ${v}.`)
   return (
     <form onSubmit={submit} noValidate>
       <label htmlFor={`assign-${row.id}`} style={label}>Their email address</label>
       <input id={`assign-${row.id}`} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={busy} placeholder="their e-mail" style={field} />
+      <label htmlFor={`kind-${row.id}`} style={{ ...label, marginTop: 8 }}>Contact type (optional)</label>
+      <select id={`kind-${row.id}`} value={kind} onChange={(e) => setKind(e.target.value as ContactKind | "")} style={field}>
+        <option value="">Not set</option>
+        {CONTACT_KINDS.map(([value, words]) => <option key={value} value={value}>{words}</option>)}
+      </select>
       <div style={help}>
         {row.by ? <>It is with <b>{row.by}</b> now. </> : <>Nobody has it yet. </>}
         The person you name can sign in with this address and see the control. It goes into their Monday email once it is their turn to do it.
