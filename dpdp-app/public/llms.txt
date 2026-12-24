@@ -19,7 +19,7 @@ It is not a law firm, does not certify (no DPDP certification exists in India), 
 
 ## Pages
 
-- [DPDP Compliance Management Software for India](https://dpdp.veridian-aios.com/): the home page: for CA, CS, audit and law firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm
+- [DPDP Compliance Management Software for India](https://dpdp.veridian-aios.com/): the home page: for CA, CS and audit firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm
 - [DPDP Act Compliance for CA, CS, Audit and Legal Firms](https://dpdp.veridian-aios.com/dpdp-firm/): for a CA, CS, audit or legal firm doing DPDP compliance for its clients
 - [About VERIDIAN](https://dpdp.veridian-aios.com/about/): what VERIDIAN is, who it is for, what it does and does not do, key dates, where the data is, the seller
 - [Become a Sales Partner](https://dpdp.veridian-aios.com/partner/): who can be a Sales Partner, how to get a personal link, what is earned when a referred organisation pays, and how payment is made

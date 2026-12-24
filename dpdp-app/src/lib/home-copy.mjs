@@ -2,19 +2,24 @@
 // scripts/generate-home.mjs writes renderHome(HOME_COPY) into index.html between the "generated: home-firm-first" markers; `--check` (run by `bun run build`)
 // fails if the committed page differs, and src/lib/home-copy.test.ts pins the standard sentences, the plain-English rules and the absence of tick boxes.
 //
-// Rules for anything added here: short sentences, simple English, no "my" or "your", no tick box, no number, date or section of the Act unless it is
+// Rules for anything added here: short sentences, simple English, no "my" or "your" (the owner's hero title is the one exception), no tick box, no number, date or section of the Act unless it is
 // checked against the official text (spec/veridian-dpdp.html is the repo's own copy) and the source is cited. "Penalties are high" is the whole penalty claim.
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
 // Words the claims register bans (data/claims-register.yaml) stay out. Plain ESM so node scripts can read it; the .d.mts carries the types.
 
+// Project DPDP. The hero title, chosen by the owner. It is the one place to change it: edit the next line, then run `node scripts/generate-home.mjs`.
+export const HERO_TITLE = "Add DPDP to your practice"
+// The tagline shown above the hero title.
+export const TAGLINE = "Discover, Decide, Do"
+
 export const HOME_COPY = {
-  eyebrow: "DPDP Act 2023 · DPDP Rules 2025",
-  h1: "Clients' DPDP data hygiene, confirmed every week, by a firm they trust.",
-  lead: "DPDP is not an IT problem. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can look to their CA, CS, auditor or lawyer to confirm it.",
+  eyebrow: TAGLINE,
+  h1: HERO_TITLE,
+  lead: "DPDP is not an IT problem. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can look to their CA, CS or auditor to confirm it.",
   lead2: "VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.",
   cta: { label: "Become a partner firm", href: "/partner/" },
   cta2: { label: "See how it works", href: "#how" },
-  ctaNote: "For a Firm (CA, CS, auditor or lawyer) and for an Accountant Partner.",
+  ctaNote: "For a Firm (CA, CS or auditor) and for an Accountant Partner.",
   signIn: { label: "Already a Partner or a client? Sign in", href: "/app/" },
   under: ["Sign in with an e-mail. No password.", "Simple. Step by step.", "A free AI assistant helps with each step"],
   strip: [
@@ -32,12 +37,12 @@ export const HOME_COPY = {
     title: "It is not a one-time job. It is weekly work.",
     text: "Discover, Decide and Do come round every week. Like the books and the accounts, data needs regular hygiene. IT cannot do it alone. A system that stands apart from the IT team keeps it going. VERIDIAN is that system. It is built for the firm, and the firm brings it to the client.",
   },
-  whyTitle: "How CA, CS, audit and law firms can help to Discover. Decide. Do.",
+  whyTitle: "How CA, CS and audit firms can help to Discover. Decide. Do.",
   whyLead: "DPDP asks clients for regular care of the personal data they hold. Many clients may look for a trusted professional to guide and confirm it.",
   why: [
     { title: "The duties come round regularly", text: "Notices, consents, requests and records are not a one-time filing. They need a steady routine." },
     { title: "An independent eye can help", text: "Some clients may like a third party to read the work and confirm it." },
-    { title: "The firm is often a trusted third party", text: "Many clients already turn to the CA, CS, auditor or lawyer for books, filings and advice. Data hygiene is a natural next step." },
+    { title: "The firm is often a trusted third party", text: "Many clients already turn to the CA, CS or auditor for books, filings and advice. Data hygiene is a natural next step." },
     { title: "A second view can be welcome", text: "A person outside the team that holds the data can help note what was found, decided and done." },
     { title: "Evidence and sign-off help", text: "A dated record shows who did what, and when. The firm gives the professional judgement. VERIDIAN keeps the record." },
   ],
@@ -58,7 +63,7 @@ export const HOME_COPY = {
   ],
   partnersTitle: "Two ways to become a Partner",
   partners: [
-    { name: "Firm", text: "A CA, CS, auditor or lawyer. Runs the weekly work for clients, signs off reports and gives advice." },
+    { name: "Firm", text: "A CA, CS or auditor. Runs the weekly work for clients, signs off reports and gives advice." },
     { name: "Accountant Partner", text: "An accountant or bookkeeper who is not a CA. Runs the weekly routine with clients as a reminder and follow-up service." },
   ],
   accountantLine: "Accountant Partners remind clients and follow up every week. A professional confirms every sign-off and every legal point.",

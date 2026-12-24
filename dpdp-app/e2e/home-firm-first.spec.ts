@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test"
+import { HERO_TITLE } from "../src/lib/home-copy.mjs"
 import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
 
 // The firm-first home page (owner order, 24 Nov 2026), mock mode, by accessible names only.
@@ -7,7 +8,7 @@ import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
 test.describe("home page: firm first", () => {
   test("the central message, Discover / Decide / Do, and the two hero buttons", async ({ page }) => {
     await page.goto("/")
-    await expect(page.getByRole("heading", { level: 1, name: "Clients' DPDP data hygiene, confirmed every week, by a firm they trust.", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: HERO_TITLE, exact: true })).toBeVisible()
     await expect(page.getByText("DPDP is not an IT problem. It is regular data hygiene", { exact: false })).toBeVisible()
     for (const w of ["Discover", "Decide", "Do"]) await expect(page.getByRole("listitem").filter({ hasText: w }).first()).toBeVisible()
     await expect(page.getByText("It is not a one-time job. It is weekly work.")).toBeVisible()
