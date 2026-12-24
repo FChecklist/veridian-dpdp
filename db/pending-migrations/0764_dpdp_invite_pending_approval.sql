@@ -51,7 +51,12 @@
 -- same style as the down file in this change.
 --
 -- Bodies copied from: dpdp_my_org_invite_link, dpdp_join_org_via_invite and
--- dpdp_timer_ensure_link_codes from db/reference-migrations-from-compliance-tracker/0657_dpdp_wo016_step2_invite_and_link_personalization.sql;
+-- dpdp_timer_ensure_link_codes from the LIVE function bodies (read 2026-12-24),
+-- not from 0657. Live stores invite codes ENCRYPTED: trigger org_invite_protect
+-- puts 'enc1:...' in dpdp.org_invite.code and a keyed digest in code_hash. So a
+-- code is found by code_hash = dpdp.invite_code_hash(<typed code>) and shown
+-- with dpdp.payout_dec(code). Those objects are not created here; the file stops
+-- if they are missing (the test chain adds them: db/tests/live_invite_encryption.sql).
 -- dpdp_ai_link_register from .../0720_dpdp_ai_link_hide_emails_default.sql (section 12, one filter added);
 -- dpdp_owner_pending_claims from .../0735_dpdp_test_live_mode_profile_capture.sql (section 13, one filter added);
 -- dpdp__create_client_org_core from .../0609_dpdp_wo011_step5_rpc.sql (renamed
@@ -61,6 +66,16 @@
 
 \set ON_ERROR_STOP on
 begin;
+
+-- 0. Stop unless the live invite-code encryption is present.
+do $$
+begin
+  if to_regprocedure('dpdp.invite_code_hash(text)') is null or to_regprocedure('dpdp.payout_dec(text)') is null
+     or not exists (select 1 from pg_trigger where tgrelid = 'dpdp.org_invite'::regclass and tgname = 'org_invite_protect') then
+    raise exception '0764 needs the live invite-code encryption (dpdp.invite_code_hash, dpdp.payout_dec, trigger org_invite_protect)';
+  end if;
+end
+$$;
 
 -- ---------------------------------------------------------------------
 -- 1. Expiry and revoke time on invite codes. Existing codes (expires_at NULL)
@@ -103,7 +118,7 @@ begin
     raise exception 'Only an owner of this organisation can see or issue the invite link' using errcode = '42501';
   end if;
 
-  select oi.code, oi.expires_at into v_code, v_expires from dpdp.org_invite oi where oi.org_id = v_m.org_id;
+  select dpdp.payout_dec(oi.code), oi.expires_at into v_code, v_expires from dpdp.org_invite oi where oi.org_id = v_m.org_id;
   if v_code is not null and (v_expires is null or v_expires > v_now) then
     return jsonb_build_object('code', v_code, 'expiresAt', v_expires);
   end if;
@@ -116,18 +131,20 @@ begin
     for v_i in 1..8 loop
       v_code := v_code || substr(v_alphabet, 1 + (get_byte(extensions.gen_random_bytes(1), 0) % 32), 1);
     end loop;
-    exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
+    exit when not exists (select 1 from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code));
     if v_try >= 10 then
       raise exception 'Could not generate an invite link, try again' using errcode = 'P0001';
     end if;
   end loop;
 
   -- ON CONFLICT: a live code written by a concurrent call is kept, not overwritten.
+  -- code_hash must be copied too: the insert trigger has already encrypted excluded.code,
+  -- so the update trigger leaves the digest alone.
   insert into dpdp.org_invite as oi (org_id, code, expires_at) values (v_m.org_id, v_code, v_now + interval '7 days')
-  on conflict (org_id) do update set code = excluded.code, expires_at = excluded.expires_at, revoked_at = null
+  on conflict (org_id) do update set code = excluded.code, code_hash = excluded.code_hash, expires_at = excluded.expires_at, revoked_at = null
   where oi.expires_at is null or oi.expires_at <= v_now;
 
-  select oi.code, oi.expires_at into v_code, v_expires from dpdp.org_invite oi where oi.org_id = v_m.org_id;
+  select dpdp.payout_dec(oi.code), oi.expires_at into v_code, v_expires from dpdp.org_invite oi where oi.org_id = v_m.org_id;
   return jsonb_build_object('code', v_code, 'expiresAt', v_expires);
 end
 $$;
@@ -166,7 +183,7 @@ begin
   end if;
 
   -- A revoked code is refused here too. Revoke also sets expires_at to now (section 6), so this is a second guard (review A4-I3).
-  select oi.org_id, oi.expires_at into v_org_id, v_expires from dpdp.org_invite oi where upper(oi.code) = v_code and oi.revoked_at is null;
+  select oi.org_id, oi.expires_at into v_org_id, v_expires from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code) and oi.revoked_at is null;
   if v_org_id is null or (v_expires is not null and v_expires <= v_now) then
     raise exception 'That invite link is not valid or has expired' using errcode = '22023';
   end if;
@@ -710,13 +727,13 @@ begin
       for v_i in 1..8 loop
         v_code := v_code || substr(v_alphabet, 1 + (get_byte(extensions.gen_random_bytes(1), 0) % 32), 1);
       end loop;
-      exit when not exists (select 1 from dpdp.org_invite oi where oi.code = v_code);
+      exit when not exists (select 1 from dpdp.org_invite oi where oi.code_hash = dpdp.invite_code_hash(v_code));
       exit when v_try >= 10;
     end loop;
     if v_try < 10 then
       insert into dpdp.org_invite as oi (org_id, code, expires_at)
       values (p_org_id, v_code, (clock_timestamp() at time zone 'UTC') + interval '7 days')
-      on conflict (org_id) do update set code = excluded.code, expires_at = excluded.expires_at, revoked_at = null
+      on conflict (org_id) do update set code = excluded.code, code_hash = excluded.code_hash, expires_at = excluded.expires_at, revoked_at = null
       where oi.expires_at is not null and oi.expires_at <= (clock_timestamp() at time zone 'UTC');
     end if;
   end if;
@@ -782,7 +799,7 @@ returns text
 language sql stable security definer
 set search_path = ''
 as $$
-  select oi.code from dpdp.org_invite oi
+  select dpdp.payout_dec(oi.code) from dpdp.org_invite oi
   where oi.org_id = p_org_id and oi.revoked_at is null
     and (oi.expires_at is null or oi.expires_at > (clock_timestamp() at time zone 'UTC'))
 $$;

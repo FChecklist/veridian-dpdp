@@ -72,6 +72,10 @@ fi
 echo "applied $icp_count ICP reference files"
 psql_run -f "$here/icp_chain_present.test.sql"
 
+# The live invite-code encryption (not in any reference file), added before old data is written.
+echo "== live invite-code encryption (stand-in copied from the live bodies; test vault key)"
+psql_run -f "$here/live_invite_encryption.sql"
+
 # P07 step DPDP-009/010/013/016 (2026-12-23): "old" data is written BEFORE the pending migrations run, so the
 # assertions can prove that 0764 to 0769 left it alone. Each fixture file says what it writes and why.
 echo "== old-data fixtures (written before 0764 to 0769 are applied)"
@@ -116,6 +120,13 @@ apply_file "$up769"
 # this THROWAWAY database only; 0767 is "DO NOT APPLY" for the live project and nothing here changes that.
 up766="$root/db/pending-migrations/0766_dpdp_grievance_officer_designation.sql"
 up767="$root/db/pending-migrations/0767_dpdp_monday_digest_0900_ist.sql"
+# 0765 where the LIVE version is already there (other trigger name, other parameter name): up and down must do nothing.
+echo "== 0765 up and down on the live-like state (guard: no-op)"
+psql_run -f "$here/0765_live_state.sql"
+apply_file "$up765"
+psql_run -f "$root/db/pending-migrations/down/0765_dpdp_consent_token_hash.down.sql"
+psql_run -f "$here/0765_live_state_check.sql"
+apply_file "$up765"
 echo "== 0766 up, 0767 up (each applied twice)"
 apply_file "$up766"
 apply_file "$up766"

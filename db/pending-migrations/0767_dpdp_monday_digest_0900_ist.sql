@@ -1,16 +1,16 @@
 -- =====================================================================
 -- Project: DPDP (P07, VERIDIAN DPDP)   Version: 0.3.0   Change ID: CHG-DPDP-20261221-001
 -- Date: 2026-12-21   Batch: BRD batch 1, item 4 (Monday run at 09:00 IST)
--- Purpose: move the weekly Monday digest from 06:00 IST to 09:00 IST, as the
---   BRD asks. 09:00 IST is 03:30 UTC on Monday, so the cron expression
---   becomes "30 3 * * 1" (today it is "30 0 * * 1", 06:00 IST).
+-- Purpose: move the weekly Monday digest from 06:00 IST to just after 09:00 IST
+--   (BRD: 09:00). The cron expression becomes "35 3 * * 1", 09:05 IST (today it
+--   is "30 0 * * 1", 06:00 IST). Not 03:30 UTC: dpdp-legal-clocks runs then.
 --
 -- The retry job must move too. "dpdp-monday-retry" (0654) fires at
 --   01:30, 03:30 and 06:30 UTC on Mondays (07:00, 09:00, 12:00 IST). It runs
 --   the digest again only if this week's run is not done. If only the digest
 --   moved, the 01:30 UTC retry would send the digest at 07:00 IST, before the
 --   09:00 slot. So the retries move to 04:30, 06:30 and 09:30 UTC
---   (10:00, 12:00 and 15:00 IST): the same one, three and six hours after the
+--   (10:00, 12:00 and 15:00 IST): about one, three and six hours after the
 --   digest, as before.
 --
 -- STATUS: PROPOSED. DO NOT APPLY. Owner decision and owner action only.
@@ -27,7 +27,7 @@ begin;
 -- here (ON_ERROR_STOP), so nothing is changed half-way.
 select cron.alter_job(
   job_id := (select j.jobid from cron.job j where j.jobname = 'dpdp-monday-digest'),
-  schedule := '30 3 * * 1'
+  schedule := '35 3 * * 1'
 );
 select cron.alter_job(
   job_id := (select j.jobid from cron.job j where j.jobname = 'dpdp-monday-retry'),

@@ -297,9 +297,15 @@ select zz_test.assert_true(
 update dpdp.org_invite set code = 'OLDCODE9', expires_at = (clock_timestamp() at time zone 'UTC') - interval '1 day' where org_id = 'org_a';
 select public.dpdp_timer_ensure_link_codes('org_a');
 select zz_test.assert_true(
-  (select expires_at > (clock_timestamp() at time zone 'UTC') + interval '6 days' and code <> 'OLDCODE9'
+  (select expires_at > (clock_timestamp() at time zone 'UTC') + interval '6 days' and dpdp.payout_dec(code) <> 'OLDCODE9'
    from dpdp.org_invite where org_id = 'org_a'),
   'timer replaces an expired code with one that lasts 7 days');
+-- The replaced row is stored encrypted and its digest follows the NEW code (the update path of the upsert).
+select zz_test.assert_true(
+  (select code like 'enc1:%' and code_hash = dpdp.invite_code_hash(dpdp.payout_dec(code)) from dpdp.org_invite where org_id = 'org_a'),
+  'a replaced code is encrypted and its digest matches it');
+select zz_test.assert_true(public.dpdp_timer_live_invite_code('org_a') ~ '^[A-HJ-NP-Z2-9]{8}$',
+  'the digest helper returns the plain 8-character code, not the stored ciphertext');
 
 -- ---------------------------------------------------------------------
 -- 9b. An owner REVOKES the live code. The Monday-timer helper does not issue
@@ -321,7 +327,8 @@ set role authenticated;
 select public.dpdp_my_org_invite_link('org_a') ->> 'code' as code_9b \gset
 reset role;
 select zz_test.assert_true(
-  (select revoked_at is null and expires_at > (clock_timestamp() at time zone 'UTC') and code = :'code_9b'
+  (select revoked_at is null and expires_at > (clock_timestamp() at time zone 'UTC') and dpdp.payout_dec(code) = :'code_9b'
+     and code like 'enc1:%' and code_hash = dpdp.invite_code_hash(:'code_9b')
    from dpdp.org_invite where org_id = 'org_a'),
   'an owner issuing a new code clears the revoke and the code lasts 7 days');
 
@@ -354,7 +361,7 @@ insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state)
   select 'm_cap' || g, 'id_cap' || g, 'org_c', 'staff', 'invited', 'pending' from generate_series(1, 50) g;
 
 -- A pending staff request in org_a (a live code, the one from section 9).
-select oi.code as org_a_code from dpdp.org_invite oi where oi.org_id = 'org_a' \gset
+select dpdp.payout_dec(oi.code) as org_a_code from dpdp.org_invite oi where oi.org_id = 'org_a' \gset
 select zz_test.as_user('pend@x.test');
 set role authenticated;
 select public.dpdp_join_org_via_invite(:'org_a_code') ->> 'pending' as pend_pending \gset
@@ -475,7 +482,7 @@ reset role;
 
 -- 10j. A declined person asks again with a live code. The revoked STAFF row
 --      (legacy@x.test, declined in section 6) becomes pending again.
-select org_a_code as live_code_10j from (select oi.code as org_a_code from dpdp.org_invite oi where oi.org_id = 'org_a') x \gset
+select org_a_code as live_code_10j from (select dpdp.payout_dec(oi.code) as org_a_code from dpdp.org_invite oi where oi.org_id = 'org_a') x \gset
 select zz_test.as_user('legacy@x.test');
 set role authenticated;
 select public.dpdp_join_org_via_invite(:'live_code_10j') ->> 'pending' as legacy_again \gset
@@ -772,6 +779,9 @@ select zz_test.assert_true(
 select zz_test.assert_true(
   (select count(*) = 1 and bool_and(i.code = b.code and i.created_at = b.created_at) from dpdp.org_invite i join zz_pre0764.invite_before b on b.org_id = i.org_id where i.org_id = 'org_old'),
   '18a the old invite code and its creation time are unchanged by 0764');
+select zz_test.assert_true(
+  (select code like 'enc1:%' and code_hash = dpdp.invite_code_hash('OLDLINK1') from dpdp.org_invite where org_id = 'org_old'),
+  '18a2 the old code is stored the live way (encrypted, with its digest), so the joins below use an old encrypted code');
 select zz_test.assert_true(
   (select expires_at > (clock_timestamp() at time zone 'UTC') + interval '6 days' and expires_at <= (clock_timestamp() at time zone 'UTC') + interval '7 days 1 minute' and revoked_at is null
    from dpdp.org_invite where org_id = 'org_old'),

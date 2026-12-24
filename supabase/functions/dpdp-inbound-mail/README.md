@@ -574,6 +574,9 @@ bun test --isolate src/lib/services/dpdp-mail-outbound.test.ts   # the digest / 
   under the email id printed in the operator's notice, for as long as Resend keeps them (its retention is not set here);
   nothing downloads an attachment, and the notice says so. A body over 20 MB is not parsed: the ticket is made from the
   webhook's metadata and the notice says the body was too large.
+* **Marketing pass-through (`rina@`, off unless `MARKETING_FORWARD_TO` is set).** Only the webhook forwards, as a plain-text copy; formatting and
+  attachments are not carried. The reconcile job skips these messages (nothing durable records what was sent), so a forward that fails
+  after the retries has to be read in Resend. A data request sent only to `rina@` is not ticketed.
 * **Resend inbound: the reconcile job is a repair tool, not a queue.** It re-reads every listed message in its window (one
   Resend API call each) and relies on the database to refuse duplicates; it stops at its cap (`limit`, default 100) or after
   about 100 seconds and says `partial: true`. The response shape of Resend's list endpoint was taken from its documentation

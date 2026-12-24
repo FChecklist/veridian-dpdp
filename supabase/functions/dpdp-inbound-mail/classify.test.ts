@@ -1042,7 +1042,7 @@ describe("review: withdrawals and requests as people really type them, on the tw
       renderLeakClock({ breachId: "b1", orgId: "o1", orgName: "Acme & Co", becameAwareAt: "2026-09-27T10:00:00Z", deadlineAt: "2026-09-26T10:00:00Z", hoursLeft: -4, boardNotified: false, individualsNotified: false, scopePersonCount: 12, periodKey: "k", recipients: [recipient] }, recipient, links).subject,
       renderRightsClock({ requestId: "r1", ref: "RR-7", kind: "erasure", orgId: "o1", orgName: "Acme & Co", receivedAt: "2026-07-01T00:00:00Z", dueAt: "2026-09-29T00:00:00Z", daysLeft: 20, periodKey: "k", recipients: [recipient] }, recipient, links).subject,
       renderRightsClock({ requestId: "r1", ref: "RR-7", kind: "erasure", orgId: "o1", orgName: "Acme & Co", receivedAt: "2026-07-01T00:00:00Z", dueAt: "2026-09-01T00:00:00Z", daysLeft: -28, periodKey: "k", recipients: [recipient] }, recipient, links).subject,
-      "Your VERIDIAN receipt -- Acme & Co (Rs 9,999)",
+      "Your VERIDIAN receipt -- Acme & Co (₹9,999)",
     ]
     expect(subjects.length).toBe(8)
     for (const s of subjects) {

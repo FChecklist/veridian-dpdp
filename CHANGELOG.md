@@ -8,8 +8,11 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 - No product code changed. AUD-DPD-01, 02, 03 and 05 are blocked: the audit report was not found. The three mail items are already in place. See `docs/WO-44-AUDIT-FIXES-STATUS.md`.
 
-## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+## 0.5.0 - released 25 Dec 2026 (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
+Released 25 Dec 2026 (IST): migrations 0764 to 0797 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email and dpdp-ai-link and the app deployed. Notes below that say not applied or not deployed describe the state when they were written.
+
+- Changed (CHG-DPDP-20261224-006, no version bump, not deployed): `supabase/functions` now matches compliance-tracker main's live code (central payment service, marketing pass-through, weekly ICP block, sign-in mail hook) plus this version's behaviour. `dpdp-pay` is the live copy unchanged.
 - Changed (CHG-DPDP-20261224-001): the app says and computes a 14-day reply, as the Privacy Notice does, and keeps 90 days for resolution: My data, the request list, the inbound-mail reply date and proposed migration 0787 (not applied anywhere).
 - Added (DPDP-025 to 031, 046 to 050): client-owner invite states (dry run only, nothing is e-mailed), contact types, recipient groups and the starter list at organisation creation. Migrations 0772 to 0775 are not applied anywhere.
 - Added (DPDP-051 to 059): per-person answers, a one-use answer link and dashboard counts. The Discover e-mail block is off unless `DPDP_DISCOVER_GROUPS` is set. Migrations 0779 to 0781.
