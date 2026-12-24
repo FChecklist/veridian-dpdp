@@ -54,7 +54,7 @@ export const CATALOG: GuideEntry[] = [
   { m: ["Type the officer's name", "The designation must be"], k: "field", t: "The officer details need a look",
     w: "The officer\u2019s name or designation is missing, too short or too long.", d: ["Type the name in full, then save it again."], g: { field: "Officer name" } },
   { m: ["Choose how the officer was appointed"], k: "field", t: "Choose how the officer was appointed",
-    w: "We need to know how this officer was appointed before we can save.", d: ["Pick one answer in the list, then save again."] },
+    w: "We need to know how this officer was appointed before we can save.", d: ["Pick one answer in the list, then save again."], g: { field: "How was the officer appointed?" } },
   { m: ["That e-mail address does not look right"], k: "field", t: "That e-mail address needs a look",
     w: "An e-mail address is missing something, so we cannot use it yet.", d: ["Type the full address, with the part before and after the @ sign."], g: { field: "Officer e-mail" } },
   // ---------- signing in, e-mail, links ----------
