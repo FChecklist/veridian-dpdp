@@ -933,7 +933,7 @@ export function createMockClient(scenario?: string): DpdpClient {
         }
         case "dpdp_queue_owner_invite": {
           const org = orgOf(args?.p_org_id)
-          if (!org?.ownerInviteState) return fail("No pending owner invitation with that id in this organisation")
+          if (!org?.ownerInviteState) return fail("Not a member of this organisation")
           const changed = org.ownerInviteState === "created"
           org.ownerInviteState = "queued"
           if (changed) log(org, "owner_invite_queued", "Owner invitation queued")

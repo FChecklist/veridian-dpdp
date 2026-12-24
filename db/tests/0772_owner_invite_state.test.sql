@@ -1,6 +1,7 @@
 -- DPDP-025 and DPDP-026 (0772). Test database only; made-up .test addresses. Nothing is sent.
 \set ON_ERROR_STOP on
 create schema zz_oi;
+grant usage on schema zz_oi to public;
 create function zz_oi.ok(p_ok boolean, p_msg text) returns void language plpgsql as
 $$ begin if not coalesce(p_ok, false) then raise exception 'ASSERT FAILED: %', p_msg; end if; end $$;
 create function zz_oi.as_user(p_email text) returns void language sql as
