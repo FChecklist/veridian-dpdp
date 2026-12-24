@@ -6,6 +6,11 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
+- Added (DPDP-025 to 031, 046 to 050): client-owner invite states (dry run only, nothing is e-mailed), contact types, recipient groups and the starter list at organisation creation. Migrations 0772 to 0775 are not applied anywhere.
+- Added (DPDP-051 to 059): per-person answers, a one-use answer link and dashboard counts. The Discover e-mail block is off unless `DPDP_DISCOVER_GROUPS` is set. Migrations 0779 to 0781.
+- Added (DPDP-060 to 068, 070 to 072): decision records (nothing is deleted), own-history views, a data map and history e-mails in dry run. Migrations from 0782.
+- Changed: website copy for CA, CS and auditors. History is append-only and new history rows carry no e-mail address (0770, 0771).
+- Not done: DPDP-046 (7 starter items, not 12) and DPDP-057 (no test environment). New wording is not owner-approved.
 - Added, DRAFT and not owner-approved (DPDP-032 to 044): versioned client policy text, Grievance Officer save, publish and unpublish, and a public page `/o/<slug>` that is off unless `CLIENT_PAGES_ENABLED=on`. A database switch, off when applied and settable only by the platform owner, also blocks publishing and the public read; publishing pins the version shown. Migrations 0776 to 0778 are not applied anywhere.
 - what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
 - why: both lines bumped from the same base, so one version above both is needed.
