@@ -4,6 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unversioned - 24 Dec 2026 - WO-44 audit fixes checked (docs only)
+
+- No product code changed. AUD-DPD-01, 02, 03 and 05 are blocked: the audit report was not found. The three mail items are already in place. See `docs/WO-44-AUDIT-FIXES-STATUS.md`.
+
 ## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
 - Changed (CHG-DPDP-20261224-001): the app says and computes a 14-day reply, as the Privacy Notice does, and keeps 90 days for resolution: My data, the request list, the inbound-mail reply date and proposed migration 0787 (not applied anywhere).
