@@ -45,6 +45,12 @@ describe("/o/<slug>", () => {
     expect(html).not.toContain("org_secret")
     expect(html).not.toContain("99999")
   })
+  test("an address cannot add parameters to the mail link", () => {
+    const html = renderClientPage({ ...ORG, officer: { name: "F", email: "a@fixture.test?bcc=x%40y.test&body=hi", designation: null } })
+    const href = /href="(mailto:[^"]*)"/.exec(html)?.[1] ?? ""
+    expect(href).toStartWith("mailto:a@fixture.test%3Fbcc")
+    expect(href).not.toMatch(/[?&]/)
+  })
   test("other methods are refused and a server error is not a page", async () => {
     expect((await serveClientPage(req("POST"), "fixture-traders", ON, answer(ORG))).status).toBe(405)
     expect((await serveClientPage(req(), "fixture-traders", ON, async () => new Response("x", { status: 500 }))).status).toBe(503)

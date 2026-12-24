@@ -818,7 +818,11 @@ export function createMockClient(scenario?: string): DpdpClient {
           const email = String(args?.p_email ?? "").trim().toLowerCase()
           if (name.length < 2) return fail("Type the officer's name (2 to 120 characters)")
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("That e-mail address does not look right")
-          ;(state.officers ??= {})[id] = { name, email, designation: (args?.p_designation as string | null) ?? null }
+          if (/[?&#%]/.test(email)) return fail("That e-mail address does not look right")
+          const old = (state.officers ??= {})[id]
+          const sent = args?.p_designation as string | null | undefined
+          const same = old?.email === email && old?.name?.toLowerCase() === name.toLowerCase()
+          state.officers[id] = { name, email, designation: sent == null ? (same ? old.designation : null) : sent.trim() || null }
           log(org, "officer_saved", "Saved the Grievance Officer details")
           save(state)
           return ok({ ok: true })

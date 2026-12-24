@@ -47,6 +47,8 @@ const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
   // ---------- policy text and Grievance Officer (drizzle 0776, 0777) ----------
+  { m: ["Public pages are not switched on yet"], k: "blocked", t: "Public pages are not available yet",
+    w: "Publishing a page is not switched on yet, so nothing has been published.", d: ["Please try again after VERIDIAN has switched it on."], g: { none: true } },
   { m: ["The policy text must be"], k: "field", t: "The policy text needs a look",
     w: "The policy text is either very short or too long to be saved.", d: ["Write or paste your organisation\u2019s own policy, then save it again."], g: { field: "Policy text" } },
   { m: ["Type the officer's name", "The designation must be"], k: "field", t: "The officer details need a look",

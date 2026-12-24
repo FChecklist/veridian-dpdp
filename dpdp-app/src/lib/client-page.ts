@@ -23,6 +23,7 @@ const HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
+  "Strict-Transport-Security": "max-age=31536000",
   "Content-Security-Policy": "frame-ancestors 'none'",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
@@ -36,7 +37,7 @@ const shell = (title: string, body: string) => `<!doctype html>
 
 export function renderClientPage(c: PublicClient): string {
   const officer = c.officer
-    ? `<h2>Grievance Officer</h2><p>${esc(c.officer.name)}${c.officer.designation ? `, ${esc(c.officer.designation)}` : ""}<br><a href="mailto:${esc(c.officer.email)}">${esc(c.officer.email)}</a></p>`
+    ? `<h2>Grievance Officer</h2><p>${esc(c.officer.name)}${c.officer.designation ? `, ${esc(c.officer.designation)}` : ""}<br><a href="mailto:${esc(encodeURIComponent(c.officer.email).replace("%40", "@"))}">${esc(c.officer.email)}</a></p>`
     : ""
   const policy = c.policy ? `<h2>DPDP policy</h2><p>Version ${Number(c.policy.version)}, saved ${esc(c.policy.savedOn)}</p><div class="policy">${esc(c.policy.text)}</div>` : ""
   return shell(`${esc(c.name)}: DPDP policy`, `<p class="draft">${DRAFT_BANNER}</p><h1>${esc(c.name)}</h1>${policy}${officer}<p>${GRIEVANCE_TIMES}</p>
