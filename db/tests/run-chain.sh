@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0786 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795 and 0797 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -304,6 +304,61 @@ for ((i=${#dh[@]}-1; i>=0; i--)); do
 done
 psql_run -c "do \$\$ begin if to_regclass('dpdp.icp_decision') is not null or to_regprocedure('public.dpdp_my_history(text,integer)') is not null then raise exception 'ASSERT FAILED: down left something'; end if; end \$\$"
 for m in "${dh[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
+# 0787: the 14-day reply date. Old rows first, then up (twice), assertions, down, up again.
+up787="$root/db/pending-migrations/0787_dpdp_reply_14_days.sql"
+down787="$root/db/pending-migrations/down/0787_dpdp_reply_14_days.down.sql"
+echo "== 0787 old rows, up (twice), assertions, down, up again"
+psql_run -f "$here/0787_pre_fixture.sql"
+apply_file "$up787"
+apply_file "$up787"
+psql_run -f "$here/0787_reply_14_days.test.sql"
+psql_run -f "$down787"
+psql_run -c "do \$\$ begin if to_regclass('dpdp.reply_due_before_0787') is not null or (select due_at from dpdp.person_request where id = 'pr_r14_open') <> '2026-01-31+00'::timestamptz then raise exception 'ASSERT FAILED: 0787 down'; end if; end \$\$"
+apply_file "$up787"
+# 0790: the platform owner's yes per organisation for the public page. Applied twice; the journey below runs with it.
+ap="$root/db/pending-migrations/0790_dpdp_public_page_approval.sql"
+apdown="$root/db/pending-migrations/down/0790_dpdp_public_page_approval.down.sql"
+echo "== 0790 up, down, up (applied twice)"
+apply_file "$ap"
+apply_file "$ap"
+psql_run -f "$apdown"
+psql_run -c "do \$\$ begin if to_regclass('dpdp.public_page_approval') is not null or to_regprocedure('public.dpdp_set_public_page_approval(text,boolean)') is not null or to_regprocedure('public.dpdp_public_page(text)') is null or exists (select 1 from dpdp.public_page where is_live) then raise exception 'ASSERT FAILED: 0790 down'; end if; end \$\$"
+apply_file "$ap"
+echo "== 0790: per-organisation approval of the public page (DPDP-045)"
+psql_run -f "$here/0790_public_page_approval.test.sql"
+# 0793: all 12 starter items. Applied here, after the 0773 to 0775 assertions, which check the 0774 counts.
+up793="$root/db/pending-migrations/0793_dpdp_icp_starter_all_12.sql"
+echo "== 0793 up (twice), down, up again (both modes)"
+apply_file "$up793"
+apply_file "$up793"
+psql_run -f "$root/db/pending-migrations/down/0793_dpdp_icp_starter_all_12.down.sql"
+apply_file "$up793"
+echo "== starter back-fill dry run with 0793: all 12 names covered, nothing committed"
+bf="$(psql "$db_url" -v ON_ERROR_STOP=1 -f "$root/db/backfill/icp_starter_backfill_dryrun.sql")"
+echo "$bf"
+if ! echo "$bf" | grep -qx 'names_covered: 12'; then echo "FAIL: the back-fill dry run does not cover all 12"; exit 1; fi
+psql_run -c "do \$\$ begin if exists (select 1 from dpdp.icp_item where org_id = 'org_bf') then raise exception 'ASSERT FAILED: the dry run wrote rows'; end if; end \$\$"
+echo "== 0793: all 12 starter items at creation (DPDP-046, 047, 048)"
+psql_run -f "$here/0793_starter_all_12.test.sql"
+# 0795: the appointment type is chosen by the user. After the 0776 to 0778 round trip, so 0777 is not re-applied over it. Applied twice.
+am=0795_dpdp_officer_appointment_choice
+echo "== $am up"
+apply_file "$root/db/pending-migrations/$am.sql"
+apply_file "$root/db/pending-migrations/$am.sql"
+echo "== 0795: Grievance Officer appointment type"
+psql_run -f "$here/0795_officer_appointment_choice.test.sql"
+echo "== 0795 down, then up again"
+psql_run -f "$root/db/pending-migrations/down/$am.down.sql"
+psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_save_officer(text,text,text,text)') is null or to_regprocedure('public.dpdp_save_officer(text,text,text,text,text)') is not null then raise exception 'ASSERT FAILED: 0795 down'; end if; end \$\$"
+apply_file "$root/db/pending-migrations/$am.sql"
+# 0797: wording only. Applied after every function it rewords; the journey below runs with it.
+w="$root/db/pending-migrations/0797_dpdp_plain_wording.sql"
+echo "== 0797 up (twice), down, up again"
+apply_file "$w"
+apply_file "$w"
+psql_run -f "$root/db/pending-migrations/down/0797_dpdp_plain_wording.down.sql"
+apply_file "$w"
+psql_run -f "$here/0797_plain_wording.test.sql"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

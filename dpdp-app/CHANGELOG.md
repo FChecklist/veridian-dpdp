@@ -2,8 +2,12 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+## 0.5.0 - Changed (CHG-DPDP-20261224-005): plain wording from the 24 Dec 2026 audit on screens, e-mail text, help cards and the home page; database messages and History lines through proposed migration 0797 (not applied anywhere). Not deployed.
+- not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
+- Grievance Officer appointment type is chosen by the user, never pre-set (change CHG-DPDP-20261224-002, owner decision; no version bump; migration 0795 not applied, not deployed). The officer form, profile card and opening page start empty; `dpdp_save_officer` refuses a new officer without it. Apply 0795 before deploying this app build.
+
+- Changed (CHG-DPDP-20261224-001): the app says and computes a 14-day reply, as the Privacy Notice does, and keeps 90 days for resolution: My data, the request list, the inbound-mail reply date and proposed migration 0787 (not applied anywhere).
 - Home page (project DPDP, no version bump, not deployed): owner-chosen hero title "Add DPDP to your practice" (one constant, `HERO_TITLE` in `src/lib/home-copy.mjs`), tagline "Discover, Decide, Do" above it, audience CA, CS and auditors. Pinned tests updated to match.
 - what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
 - why: both lines bumped from the same base, so one version above both is needed.

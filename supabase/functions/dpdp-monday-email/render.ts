@@ -226,7 +226,7 @@ export function discoverBlock(answerPage: string | null | undefined): { html: st
   if (answerPage === undefined) return null
   const url = answerPage ?? PLACEHOLDER.answer
   const head = "Discover: what do you hold?"
-  const line = "Tick the records you hold, then press Submit."
+  const line = "Open the link, tick the data you hold, then press Submit. The link works once, for 7 days."
   return {
     html: `<h2 style="color:#1C2B3A;font-size:15px;margin:20px 0 4px;">${esc(head)}</h2><p style="color:#334155;font-size:14px;line-height:1.6;margin:0 0 8px;">${esc(line)}</p><p style="margin:0 0 8px;">${button(url, "Answer now", "navy")}</p>`,
     text: [head.toUpperCase(), line, `Answer now: ${url}`, ""],

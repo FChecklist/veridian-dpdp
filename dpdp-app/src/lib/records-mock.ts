@@ -22,7 +22,7 @@ export function recordsRpc(st: RecordsMockState, items: IcpItem[], log: (kind: s
     case "dpdp_decision_record": {
       const action = args?.p_action
       const link = typeof args?.p_link === "string" && args.p_link.trim() ? args.p_link.trim() : null
-      if (action !== "delete" && action !== "move_to_link") return fail("Say delete or move to a link", "22023")
+      if (action !== "delete" && action !== "move_to_link") return fail("Choose Delete or Move to link", "22023")
       if (action === "delete" ? link !== null : !link || !isHttpsLink(link)) return fail("Give a link that starts with https://", "22023")
       const item = items.find((i) => i.id === args?.p_item_id && i.status === "active")
       if (!item) return fail("Not found in your register", "P0002")

@@ -14,6 +14,8 @@ test("owner saves a policy and the officer, and both come back after a reload", 
 
   await page.getByLabel("Officer name", { exact: true }).fill("Fixture Officer")
   await page.getByLabel("Officer e-mail", { exact: true }).fill("officer@fixture.test")
+  await expect(page.getByLabel("How was the officer appointed?")).toHaveValue("") // nothing is pre-set
+  await page.getByLabel("How was the officer appointed?").selectOption("board_resolution")
   await page.getByRole("button", { name: "Save officer", exact: true }).click()
   await expect(page.getByText("Officer saved.")).toBeVisible()
 

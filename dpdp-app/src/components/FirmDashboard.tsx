@@ -16,7 +16,7 @@ export function FirmDashboard({ clients }: { clients: CaClient[] }) {
         <Tile label="Clients" value={String(t.clients)} />
         <Tile label="All three steps done" value={String(t.done)} />
         <Tile label="Pending" value={String(t.pending)} />
-        {answered > 0 && <Tile label="With answers" value={String(answered)} />}
+        {answered > 0 && <Tile label="Clients with answers" value={String(answered)} />}
         {t.oldestPending !== null && <Tile label="Oldest pending" value={`${t.oldestPending} days`} />}
       </div>
       {rows.length === 0 ? (

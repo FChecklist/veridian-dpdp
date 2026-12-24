@@ -24,7 +24,7 @@ export function ClientDashboard({ rows, held = [] }: { rows: ObligationRow[]; he
             <Tile label="Done" value={String(items.length - pending.length)} />
             <Tile label="Pending" value={String(pending.length)} />
             <Tile label="Oldest pending" value={oldest === null ? "None" : `${oldest} days`} />
-            {held.length > 0 && <Tile label="Lines held" value={String(held.length)} />}
+            {held.length > 0 && <Tile label="Data items held" value={String(held.length)} />}
           </div>
           <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
             {(["discover", "decide", "do"] as StepId[]).map((s, i) => {

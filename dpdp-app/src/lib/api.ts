@@ -944,8 +944,8 @@ export async function fetchOfficer(client: DpdpClient, orgId: string): Promise<O
   if (error) throw new RpcFailure(error)
   return data as OfficerState
 }
-export async function saveOfficer(client: DpdpClient, orgId: string, officer: { name: string; email: string; designation?: string }): Promise<void> {
-  const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation ?? null })
+export async function saveOfficer(client: DpdpClient, orgId: string, officer: { name: string; email: string; designation?: string; appointmentMode?: string }): Promise<void> {
+  const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation ?? null, ...(officer.appointmentMode ? { p_appointment_mode: officer.appointmentMode } : {}) })
   if (error) throw new RpcFailure(error)
 }
 
@@ -954,6 +954,13 @@ export async function publishPage(client: DpdpClient, orgId: string): Promise<{ 
   const { data, error } = await client.rpc("dpdp_publish_page", { p_org_id: orgId })
   if (error) throw new RpcFailure(error)
   return data as { slug: string; version: number }
+}
+
+// Whether the platform owner has approved this organisation's public page (drizzle/0790).
+export async function fetchPageApproval(client: DpdpClient, orgId: string): Promise<boolean> {
+  const { data, error } = await client.rpc("dpdp_page_approval_state", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return (data as { approved: boolean }).approved
 }
 
 export async function unpublishPage(client: DpdpClient, orgId: string): Promise<void> {

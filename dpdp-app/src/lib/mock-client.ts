@@ -262,6 +262,7 @@ type State = {
   /** Register answers (0779): org id, then line id, then the person's address. */
   answers?: Record<string, Record<string, Record<string, { holds: boolean; where: string | null }>>>
   policies?: Record<string, Array<{ text: string; savedOn: string }>>
+  pageApprovals?: Record<string, boolean>
   officers?: Record<string, { name: string | null; email: string | null; designation: string | null }>
   /** Sales Partner lifecycle preview (drizzle/0674): the signed-in person's own profile. The real arithmetic lives in Postgres. */
   partner?: MockPartner
@@ -621,7 +622,7 @@ export function createMockClient(scenario?: string): DpdpClient {
       }
       case "dpdp_parent_consent": {
         const answer = String(args?.p_answer ?? "")
-        if (answer !== "yes" && answer !== "no") return ok({ ok: false, reason: "That is not an answer this link can record." })
+        if (answer !== "yes" && answer !== "no") return ok({ ok: false, reason: "That answer cannot be saved. Reload the page and try again." })
         if (token !== MOCK_TOKENS.parent) return ok({ ok: false, reason: "This link is not valid or has expired" })
         if (state.consentAnswered) return ok({ ok: false, reason: "This link has already been used. Nothing has changed." })
         state.consentAnswered = true
@@ -844,7 +845,7 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_save_officer": {
           const org = orgOf(args?.p_org_id)
           const kind = org ? viewerIn(org, me)?.kind : undefined
-          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
           const id = String(args?.p_org_id)
           const saved = ((state.policies ??= {})[id] ??= [])
           if (fn === "dpdp_policy_state") return ok({ text: saved[saved.length - 1]?.text ?? "", versions: saved.map((v, i) => ({ version: i + 1, savedOn: v.savedOn })).reverse() })
@@ -865,17 +866,33 @@ export function createMockClient(scenario?: string): DpdpClient {
           const old = (state.officers ??= {})[id]
           const sent = args?.p_designation as string | null | undefined
           const same = old?.email === email && old?.name?.toLowerCase() === name.toLowerCase()
+          const mode = String(args?.p_appointment_mode ?? "")
+          if (mode ? !["board_resolution", "office_order", "outsourced"].includes(mode) : !same) return fail("Choose how the officer was appointed")
           state.officers[id] = { name, email, designation: sent == null ? (same ? old.designation : null) : sent.trim() || null }
           log(org, "officer_saved", "Saved the Grievance Officer details")
           save(state)
           return ok({ ok: true })
+        }
+        // drizzle 0790. The platform owner's yes per organisation; nobody is approved until it is set.
+        case "dpdp_page_approval_state": {
+          const org = orgOf(args?.p_org_id)
+          const kind = org ? viewerIn(org, me)?.kind : undefined
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
+          return ok({ approved: state.pageApprovals?.[String(args?.p_org_id)] === true })
+        }
+        case "dpdp_set_public_page_approval": {
+          if (me !== MOCK_OWNER) return fail("Owner only")
+          if (!orgOf(args?.p_org_id)) return fail("Organisation not found")
+          ;(state.pageApprovals ??= {})[String(args?.p_org_id)] = args?.p_approved === true
+          save(state)
+          return ok({ ok: true, approved: args?.p_approved === true })
         }
         // drizzle 0778. The mock keeps the public-page switch off, as the database starts: publishing is refused.
         case "dpdp_publish_page":
         case "dpdp_unpublish_page": {
           const org = orgOf(args?.p_org_id)
           const kind = org ? viewerIn(org, me)?.kind : undefined
-          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner of this organisation can change this")
+          if (!org || (kind !== "owner" && kind !== "ca")) return fail("Only an owner, or the person who set up this organisation, can change this")
           return fn === "dpdp_publish_page" ? fail("Public pages are not switched on yet") : ok({ ok: true })
         }
         case "dpdp_set_contact_kind": {
@@ -1077,7 +1094,7 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (!org?.ownerInviteState) return fail("Not a member of this organisation")
           const changed = org.ownerInviteState === "created"
           org.ownerInviteState = "queued"
-          if (changed) log(org, "owner_invite_queued", "Owner invitation queued")
+          if (changed) log(org, "owner_invite_queued", "Saved an owner invitation (not sent yet)")
           save(state)
           return ok({ ok: true, inviteState: org.ownerInviteState, changed })
         }
@@ -1238,8 +1255,8 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (!["access", "correction", "erasure"].includes(kind)) return ok({ ok: false, reason: "Choose what you are asking for." })
           if (kind === "correction" && !details) return ok({ ok: false, reason: "Please say what is wrong and what it should be." })
           const ref = `D-2026-${String(mockRights.requests.length + 1).padStart(4, "0")}`
-          mockRights.requests.unshift({ ref, kind, state: "open", receivedAt: "2026-10-15T09:00:00Z", dueAt: "2026-11-14T09:00:00Z" })
-          return ok({ ok: true, ref, dueAt: "2026-11-14T09:00:00Z" })
+          mockRights.requests.unshift({ ref, kind, state: "open", receivedAt: "2026-10-15T09:00:00Z", dueAt: "2026-10-29T09:00:00Z" })
+          return ok({ ok: true, ref, dueAt: "2026-10-29T09:00:00Z" })
         }
         case "dpdp_set_my_nominee": {
           const name = String(args?.p_name ?? "").trim()

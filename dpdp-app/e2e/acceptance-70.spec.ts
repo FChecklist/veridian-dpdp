@@ -805,7 +805,7 @@ test.describe("troles2 -- roles", () => {
     await page.getByLabel("Owner’s email", { exact: true }).fill("suresh@vermatex.example")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
     await expect(row(page, /Verma Textiles/).getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
-    await expect(row(page, /Verma Textiles/).getByText("Owner invite: queued", { exact: true })).toBeVisible() // 0772
+    await expect(row(page, /Verma Textiles/).getByText("Owner invite: Not sent yet", { exact: true })).toBeVisible() // 0772
     await page.getByRole("button", { name: "← Back to my page", exact: true }).click()
     await expect(page.getByText("Named suresh@vermatex.example as owner", { exact: true })).toBeVisible()
     await expect(page.getByText('Organisation "Verma Textiles" created', { exact: true })).toBeVisible()

@@ -51,7 +51,7 @@ function harness(opts: {
   const outbound: OutboundRow[] = [...(opts.outbound ?? [])]
   const inbound: InboundRow[] = []
   const counters = new Map<string, number>()
-  const config: InboundConfig = { secret: SECRET, operatorEmail: OPERATOR, from: "VERIDIAN AI DPDP <dpdp@veridian-aios.com>", legalResponseDays: 90, dryRun: false, ...opts.config }
+  const config: InboundConfig = { secret: SECRET, operatorEmail: OPERATOR, from: "VERIDIAN AI DPDP <dpdp@veridian-aios.com>", legalResponseDays: 14, dryRun: false, ...opts.config }
 
   const rpc: Rpc = async (fn, args) => {
     calls.push({ fn, args })
@@ -337,8 +337,8 @@ describe("a grievance to a tagged address", () => {
     expect(notice.idempotencyKey).toBe("dpdp-inbound-notify-G-2026-0001")
     expect(notice.text).toContain("Class:         GRIEVANCE   (tag:grv)")
     expect(notice.text).toContain("Ticket:        G-2026-0001")
-    expect(notice.text).toContain("Respond by:    2026-12-28 21:03 IST")
-    expect(notice.text).toContain("confirm the number with counsel")
+    expect(notice.text).toContain("Respond by:    2026-10-13 21:03 IST")
+    expect(notice.text).toContain("promises a reply within 14 days")
     expect(notice.text).toContain("From:          Asha M <asha@example.org>")
     expect(notice.text).toContain(`To:            ${replyToAddress("grievance", REF)}`)
     expect(notice.text).toContain("Received:      2026-09-29 21:03 IST")
@@ -347,10 +347,10 @@ describe("a grievance to a tagged address", () => {
   })
 
   test("the legal window comes from configuration", async () => {
-    const h = harness({ config: { legalResponseDays: 30 } })
+    const h = harness({ config: { legalResponseDays: 7 } })
     await h.run(payload())
-    expect(h.calls[1].args.p_due_days).toBe(30)
-    expect(h.sent[1].text).toContain("Respond by:    2026-10-29 21:03 IST")
+    expect(h.calls[1].args.p_due_days).toBe(7)
+    expect(h.sent[1].text).toContain("Respond by:    2026-10-06 21:03 IST")
   })
 
   test("the excerpt stored is capped at 4096 characters; the operator's copy carries the whole text", async () => {
@@ -367,7 +367,7 @@ describe("a grievance to a tagged address", () => {
     await h.run(payload({ received_at: "2026-09-29T15:30:00.000Z" }))
     expect(h.calls.find((c) => c.fn === "dpdp_mail_insert_inbound")!.args.p_received_at).toBe("2026-09-29T15:30:00.000Z")
     expect(h.sent[1].text).toContain("Received:      2026-09-29 21:00 IST")
-    expect(h.sent[1].text).toContain("Respond by:    2026-12-28 21:00 IST")
+    expect(h.sent[1].text).toContain("Respond by:    2026-10-13 21:00 IST")
     // A Worker clock that is wildly off is ignored in favour of ours.
     const skewed = harness()
     await skewed.run(payload({ received_at: "2020-01-01T00:00:00.000Z" }))
@@ -460,7 +460,7 @@ describe("escalation: a legal request is ticketed, due-dated and acknowledged wh
     expect(notice.to).toBe(OPERATOR)
     expect(notice.subject).toBe("[DATA REQUEST D-2026-0001] [VERIDIAN DPDP · Monday] Acme: DPDP this week")
     expect(notice.text).toContain('Class:         DATA REQUEST   (tag:mon; escalated keyword:data_request:"')
-    expect(notice.text).toContain("Respond by:    2026-12-28 21:03 IST")
+    expect(notice.text).toContain("Respond by:    2026-10-13 21:03 IST")
     expect(notice.text).toContain("Acknowledgement: sent to the sender")
   })
 
@@ -1107,15 +1107,15 @@ describe("parseInbound: the Worker's payload (workers/dpdp-inbound-mail/src/type
 })
 
 describe("parseLegalDays and formatIst", () => {
-  test("1..365 whole days, else 90", () => {
-    expect(DEFAULT_LEGAL_RESPONSE_DAYS).toBe(90)
-    expect(parseLegalDays(undefined)).toBe(90)
-    expect(parseLegalDays("")).toBe(90)
-    expect(parseLegalDays("30")).toBe(30)
-    expect(parseLegalDays(" 45 ")).toBe(45)
+  test("1..14 whole days, else 14: a setting may shorten the reply window, never lengthen it", () => {
+    expect(DEFAULT_LEGAL_RESPONSE_DAYS).toBe(14)
+    expect(parseLegalDays(undefined)).toBe(14)
+    expect(parseLegalDays("")).toBe(14)
+    expect(parseLegalDays("30")).toBe(14)
+    expect(parseLegalDays(" 7 ")).toBe(7)
     expect(parseLegalDays("1")).toBe(1)
-    expect(parseLegalDays("365")).toBe(365)
-    for (const bad of ["0", "-5", "366", "1000", "abc", "3.5", "30d", "1e2", "0x10"]) expect(parseLegalDays(bad)).toBe(90)
+    expect(parseLegalDays("14")).toBe(14)
+    for (const bad of ["0", "-5", "15", "90", "366", "1000", "abc", "3.5", "30d", "1e2", "0x10"]) expect(parseLegalDays(bad)).toBe(14)
   })
   test("formatIst is a fixed +05:30 offset", () => {
     expect(formatIst(new Date("2026-09-29T15:33:00Z"))).toBe("2026-09-29 21:03 IST")

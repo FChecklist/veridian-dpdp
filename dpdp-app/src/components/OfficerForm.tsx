@@ -6,9 +6,11 @@
 import { useEffect, useState, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { fetchOfficer, saveOfficer } from "@/lib/api"
+import { AppointmentModeSelect } from "./AppointmentModeSelect"
 
 export function OfficerForm({ client, orgId }: { client: DpdpClient; orgId: string }) {
   const [draft, setDraft] = useState<{ name: string; email: string; designation: string } | null>(null)
+  const [mode, setMode] = useState("") // never pre-filled: chosen on every save
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
@@ -28,7 +30,7 @@ export function OfficerForm({ client, orgId }: { client: DpdpClient; orgId: stri
     setBusy(true)
     setNote(null)
     try {
-      await saveOfficer(client, orgId, draft)
+      await saveOfficer(client, orgId, { ...draft, appointmentMode: mode })
       setNote("Officer saved.")
     } catch (err) {
       setNote(err instanceof Error ? err.message : String(err))
@@ -49,6 +51,7 @@ export function OfficerForm({ client, orgId }: { client: DpdpClient; orgId: stri
         {field("name", "Officer name", true)}
         {field("email", "Officer e-mail", true)}
         {field("designation", "Officer designation (optional)", false)}
+        <AppointmentModeSelect value={mode} onChange={setMode} style={input} required />
       </div>
       <button type="submit" disabled={busy} style={{ marginTop: 8, background: "var(--dpdp-v)", color: "#fff", borderRadius: 8, padding: "7px 14px", fontWeight: 600, fontSize: 13 }}>Save officer</button>
       {note && <p role="status" style={{ margin: "6px 0 0", fontSize: 12.5 }}>{note}</p>}

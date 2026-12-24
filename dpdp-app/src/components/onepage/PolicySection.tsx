@@ -2,14 +2,15 @@
  * Project: DPDP (P07)   Change ID: CHG-DPDP-20261224-001   Date: 2026-12-24
  * Purpose: the client's own DPDP policy text. Every save is a new version (drizzle 0776); saving never publishes it.
  * DPDP-083 (CHG-DPDP-20261224-003): Publish and Unpublish call dpdp_publish_page / dpdp_unpublish_page (drizzle 0778). The database
- * decides: while the owner's public-page switch is off it refuses, and its own words are shown.
+ * decides: while the owner's public-page switch is off, or this organisation is not approved (drizzle 0790), it refuses, and its own words are shown.
  * A policy FILE is never uploaded: only its name and fingerprint are recorded as evidence of kind "policy".
  * Shows nothing when the server refuses (staff) or does not have the functions yet. DRAFT wording, not owner-approved.
  */
+import { GRIEVANCE_TIMES } from "../../lib/client-page"
 import "./dpdp-onepage-tokens.css"
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
-import { addEvidence, fetchPolicy, publishPage, savePolicy, unpublishPage, type PolicyState } from "@/lib/api"
+import { addEvidence, fetchPageApproval, fetchPolicy, publishPage, savePolicy, unpublishPage, type PolicyState } from "@/lib/api"
 import { OfficerForm } from "../OfficerForm"
 
 async function fingerprint(file: File): Promise<string> {
@@ -20,6 +21,7 @@ async function fingerprint(file: File): Promise<string> {
 export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: string }) {
   const [state, setState] = useState<PolicyState | null>(null)
   const [text, setText] = useState("")
+  const [approved, setApproved] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
@@ -28,6 +30,10 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
     fetchPolicy(client, orgId).then(
       (s) => { if (!cancelled) { setState(s); setText(s.text) } },
       () => { /* not allowed, or an older database: no section */ },
+    )
+    fetchPageApproval(client, orgId).then(
+      (a) => { if (!cancelled) setApproved(a) },
+      () => { /* an older database: no line */ },
     )
     return () => { cancelled = true }
   }, [client, orgId])
@@ -56,7 +62,7 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
   function publish() {
     void run(async () => {
       const p = await publishPage(client, orgId)
-      return `Published policy version ${p.version}. Public page address: /o/${p.slug}`
+      return `Published policy version ${p.version}. Public page address: https://dpdp.veridian-aios.com/o/${p.slug}`
     })
   }
   function unpublish() {
@@ -85,7 +91,8 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
           <textarea id="dpdp-policy-text" value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ display: "block", width: "100%", marginTop: 3, padding: 8, borderRadius: 8, border: "1px solid var(--dpdp-line)" }} />
           <button type="submit" disabled={busy} style={{ marginTop: 8, background: "var(--dpdp-v)", color: "#fff", borderRadius: 8, padding: "7px 14px", fontWeight: 600, fontSize: 13 }}>Save policy</button>
         </form>
-        <p style={{ margin: "10px 0 0" }}>Publishing shows the last saved policy text and Grievance Officer on a public page that anyone with the address can read.</p>
+        <p style={{ margin: "10px 0 0" }}>Publishing shows the organisation&rsquo;s name, last saved policy text, Grievance Officer and this promise on a public page anyone with the address can read: &ldquo;{GRIEVANCE_TIMES}&rdquo;</p>
+        {approved === false && <p style={{ margin: "4px 0 0" }}>This public page is not approved yet, so it cannot be published.</p>}
         <div className="flex gap-2.5 flex-wrap" style={{ marginTop: 6 }}>
           <button type="button" disabled={busy} onClick={publish} style={{ background: "var(--dpdp-v)", color: "#fff", borderRadius: 8, padding: "7px 14px", fontWeight: 600, fontSize: 13 }}>Publish public page</button>
           <button type="button" disabled={busy} onClick={unpublish} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", padding: "7px 4px", fontSize: 13 }}>Unpublish public page</button>
@@ -103,7 +110,7 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
         <label style={{ display: "block", marginTop: 8 }}>Record the policy file (optional)
           <input type="file" disabled={busy} onChange={recordFile} style={{ display: "block", marginTop: 3 }} />
         </label>
-        <p style={{ margin: "4px 0 0", fontSize: 12 }}>The file stays on your device. Only its name and fingerprint are recorded.</p>
+        <p style={{ margin: "4px 0 0", fontSize: 12 }}>The file stays on your device. Only its name, size and fingerprint are recorded.</p>
       </div>
       <OfficerForm client={client} orgId={orgId} />
     </section>

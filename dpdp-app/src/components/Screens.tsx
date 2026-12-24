@@ -8,6 +8,7 @@ import { BOX_K2 } from "@/lib/terms"
 import type { PlanWirePayload, ProfessionalBody } from "@/lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
 import { ORG_DIRECT_ENABLED, sendToPartnerDoor } from "@/lib/org-direct.mjs"
+import { AppointmentModeSelect, APPOINTMENT_MODE_MISSING } from "./AppointmentModeSelect"
 
 export function Card({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
   return (
@@ -216,6 +217,8 @@ export type OpenAccountExtra = {
   /** Optional details typed on the opening page (any may be empty); sent after the account opens and never blocking. */
   profile: Record<string, string>
   practitionerDeclared: boolean
+  /** How the officer typed above was appointed; empty when no officer was typed. */
+  appointmentMode: string
   /** The K2 box: always true when onCreate is called (the button waits for it); the database refuses the sign-up without it as well. */
   termsAccepted: boolean
 }
@@ -269,6 +272,7 @@ export function OpenOrganisation({
   const [billing, setBilling] = useState("")
   const [more, setMore] = useState<Record<string, string>>({})
   const [terms, setTerms] = useState(false) // K2: never pre-ticked
+  const [mode, setMode] = useState("") // the officer's appointment type: never pre-filled
   const [slip, setSlip] = useState<string | null>(null)
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -281,9 +285,10 @@ export function OpenOrganisation({
     const body: ProfessionalBody | "" = kind ? kind.body : ""
     const profile: Record<string, string> = {}
     for (const [k, v] of Object.entries(more)) if (v.trim() !== "") profile[k] = v.trim()
+    if (!isFirm && profile.dpoName && profile.dpoEmail && !mode) { setSlip(APPOINTMENT_MODE_MISSING); return }
     onCreate(name.trim(), product, {
       professionalBody: isFirm && body !== "" ? (body as ProfessionalBody) : null, registrationNo: isFirm ? registration.trim() : "", billingContactEmail: billing.trim(),
-      profile, practitionerDeclared: isFirm && !!kind?.declared, termsAccepted: true,
+      profile, practitionerDeclared: isFirm && !!kind?.declared, termsAccepted: true, appointmentMode: isFirm ? "" : mode,
     })
   }
   const money = priceLine(plans, product)
@@ -351,6 +356,7 @@ export function OpenOrganisation({
                   onChange={(e) => setMore((m) => ({ ...m, [k]: e.target.value }))}
                   className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
               ))}
+              {product === "institution" && <AppointmentModeSelect value={mode} onChange={setMode} disabled={busy} style={{ display: "block", width: "100%", marginTop: 3, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--dpdp-line)", background: "#fff" }} />}
             </div>
           </details>
         )}
