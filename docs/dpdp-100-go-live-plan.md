@@ -14,14 +14,14 @@ Status 24 Dec 2026. Code is merged in this repository. No migration is applied, 
 |---|---|---|---|
 | 1 | Read-only checks and a backup export (DPDP-088): migration ledger, cron jobs, function bodies against this repo, tables 0761-0763 present | Export opens; counts saved | none needed |
 | 2 | Apply 0764 and 0768 (089) | queries in `invite-approval-deploy-order.md` | `down/0764`, `down/0768` |
-| 3 | Apply 0765 alone (090) | a new consent link opens | restore from the backup |
+| 3 | Apply 0765 alone (090) | a new consent link opens | restore from the backup. Do not run `down/0765`: it breaks consent links |
 | 4 | Apply 0766 and 0769 (091) | designation column exists; new officer due date is 30 days | `down/0766`, `down/0769` |
-| 5 | Apply 0770 to 0786 one at a time, in number order, except 0767 (092) | the matching `db/tests` assertion, read-only parts only | the matching file in `down/`, newest first |
+| 5 | Apply 0770 to 0786 one at a time, in number order (092) | new read-only catalogue queries, written and reviewed first; never run `db/tests` on live (they write test data) | the matching file in `down/`, newest first |
 | 6 | Deploy app and Edge Functions (093), with `CLIENT_PAGES_ENABLED` and `DPDP_DISCOVER_GROUPS` unset and the database publish switch off | version.json shows 0.5.0; sign-in works | Cloudflare "Rollback to this deployment"; redeploy the previous function version |
-| 7 | Apply 0767, Monday digest 09:00 IST (094). It runs in the same minute as the daily legal-clock job: offset by 5 minutes first | cron.job rows | `down/0767` |
-| 8 | Walk-through with one test client and one real invite to an address the owner controls (095) | each screen; one e-mail | remove the test client |
-| 9 | Starter-list back-fill for existing organisations, dry run first (096) | row counts | the back-fill rollback |
-| 10 | Watch the first Monday run (097) | sends, answers, dashboards, history e-mail | disable the cron job |
+| 7 | Change 0767 first so the Monday digest is `35 3 * * 1` (09:05 IST, clear of the daily legal-clock job) and update its test; then apply it (094) | cron.job rows | `down/0767` |
+| 8 | Walk-through with one test client (095). Owner invites are dry run only, so no e-mail arrives | each screen; one `dry_run` row | remove the test client |
+| 9 | Starter-list back-fill for existing organisations (096). Blocked: only a dry run exists; a committing back-fill and its rollback must be written and audited first | dry-run counts | not yet written |
+| 10 | Watch the first Monday run (097). The history e-mail is dry run and not scheduled | digest sends, answers, dashboards | disable the cron job |
 | 11 | Version record in `app_versions` (098), registry and records merges (099), deployment ownership (100) | SELECT the row | delete the row |
 
 ## Owner questions (A is recommended)
