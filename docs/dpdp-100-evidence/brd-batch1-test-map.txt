@@ -1,0 +1,60 @@
+DPDP-017  Which checks in dpdp-brd-batch1.test.ts run SQL, and which only read text
+Project P07 (DPDP)   DPDP-100 step DPDP-017   Written 2026-12-23   Base: PR 59 head 1055271526d6ebcf95a719441cd2106e584bcabf
+-----
+Why this file exists: the batch 1 test file looks like it tests the database, but its own header says 'Nothing here runs SQL'. This map says,
+one row per check, whether the same claim is ALSO run on Postgres 16 by a named assertion, or is not run on a database at all.
+-----
+Words used:
+  database-run = the claim is run on Postgres 16 (db/tests/run-chain.sh, the dpdp-db-invite-tests CI job) by the assertion named in the last column.
+  text-only    = nothing run on Postgres 16 proves the claim. The TypeScript test reads file text, or runs app code or the offline mock. Where a related
+                 database assertion exists but does not cover the whole claim, the last column says so.
+  The TypeScript test itself never runs SQL, in any row. 'database-run' describes the claim being checked, not the TypeScript test.
+-----
+Counts: 34 real checks (test( calls). Database-run: 7. Text-only: 27. One extra row (line 199) is not a check; see the next lines.
+The literal count 'grep -c "it(\|test(" dpdp-app/src/lib/dpdp-brd-batch1.test.ts' is 35, because line 199 is a regular expression call, .test(f), not a test.
+It has its own row (marked not-a-check) so that the number of rows equals that grep count and nothing is hidden. Rows are numbered; every row is one line.
+Check yourself:  grep -c 'it(\|test(' dpdp-app/src/lib/dpdp-brd-batch1.test.ts   and   grep -c -E '^[0-9]+ [|] ' docs/dpdp-100-evidence/brd-batch1-test-map.txt   (both print 35)
+dpdp-app/src/lib/brd-batch1-test-map.test.ts runs the same comparison on every 'bun test', so the map cannot go out of date quietly.
+-----
+Columns: row | line in dpdp-brd-batch1.test.ts | test name | class | what the test itself does | database assertion that runs the claim, or why none does
+1 | 24 | the target constant is 30 days (an internal target, not the 90-day statutory clock) | text-only | runs app code | no SQL; the constant is app code only
+2 | 28 | no date given: the arrival date plus 30 days | text-only | runs app code | no SQL; the same rule on the database is run by db/tests/0765_0769_assertions.sql 'the officer target is not received_at + 30 days' (a different claim)
+3 | 34 | the 30 days roll over the month and the year | text-only | runs app code | no SQL; app function only
+4 | 39 | the 30 days cross 29 February in a leap year | text-only | runs app code | no SQL; app function only
+5 | 43 | a date the caller gives is kept as it is | text-only | runs app code | no SQL; app function only
+6 | 47 | a malformed date throws, so a typo never silently gets the default | text-only | runs app code | no SQL; app function only
+7 | 52 | logRequest sends a grievance with the officer target date (default: 30 days after receivedOn) | text-only | runs app code with a fake client | no SQL; checks what the app sends, not what the database does with it
+8 | 66 | logRequest keeps a date the caller gives for a grievance | text-only | runs app code with a fake client | no SQL; checks what the app sends, not what the database does with it
+9 | 73 | logRequest does not add an officer date to a plain access request | text-only | runs app code with a fake client | no SQL; checks what the app sends, not what the database does with it
+10 | 80 | the offline mock returns the officer date for a grievance and refuses a malformed one | text-only | runs the offline mock | no SQL; the mock is app code that imitates the database. The real function is run by db/tests/0765_0769_assertions.sql part C, which shows it ignores the caller's officer date (FINDING F-5)
+11 | 97 | the hash rule is the same one email links use (0606 dpdp.email_token_hash) | text-only | reads SQL file text | not run: the DB assertions show the hash is the SHA-256 of the token (db/tests/0765_0769_assertions.sql 'the hash of an existing row is not the SHA-256 of its token'), but nothing compares it with 0606 email_token_hash
+12 | 103 | the forward file defines the hash function, the new column and a unique index on it | text-only | reads SQL file text | not run as a whole: column, back-fill and hash are run (db/tests/0765_0769_assertions.sql 'the plain token of an existing row was not cleared'); the unique index on token_hash is never tested
+13 | 111 | both readers that looked a link up by the plain token now look it up by hash, and no plain-token lookup is left in the file | database-run | reads SQL file text | db/tests/0765_0769_assertions.sql 'the preview does not open a link by its raw token', 'the answer call failed or returned the raw token', 'an unknown token opened'
+14 | 120 | the single-answer reader keeps its single-use check (acted_at) | text-only | reads SQL file text | not run: the assertion file answers a link once and never answers it a second time, so the single-use check (acted_at) is not exercised
+15 | 124 | the readers from 0752 already use token_hash; this batch does not touch them | text-only | reads SQL file text | 0752 is in the reference chain and is applied, but nothing runs its readers
+16 | 128 | the down file puts the two plain-token readers back and does not drop the hash column (0752 needs it) | text-only | reads SQL file text | not run: the 0765 down file is not applied by db/tests/run-chain.sh (only the 0764 and 0768 down files are)
+17 | 138 | the forward file adds an optional designation column with a 2 to 120 character rule | database-run | reads SQL file text | db/tests/0766_assertions.sql part 1 'designation is not nullable' (and the other column checks) and part 3 'a 1-character designation was accepted' / 'a 121-character designation was accepted'
+18 | 144 | the down file removes only the designation column and its rule | text-only | reads SQL file text | not run: the 0766 down file is not applied by db/tests/run-chain.sh
+19 | 155 | the file says it is a proposal and must not be applied | text-only | reads SQL file text | a text label in the file header; nothing to run
+20 | 159 | the digest moves to 03:30 UTC Monday (09:00 IST) and the retries move with it | database-run | reads SQL file text | db/tests/0767_assertions.sql part 1 'dpdp-monday-digest schedule is %, expected 30 3 * * 1' and 'dpdp-monday-retry schedule is %, expected 30 4,6,9 * * 1' (cron is a recording stand-in in the test database, not real pg_cron)
+21 | 167 | the down file puts the digest back at 00:30 UTC (06:00 IST) and the retries back at 01:30, 03:30 and 06:30 UTC | text-only | reads SQL file text | not run: the 0767 down file is not applied by db/tests/run-chain.sh
+22 | 173 | the old schedule in 0606 is still the one this proposal moves from | database-run | reads SQL file text | db/tests/0767_assertions.sql part 4 'the digest schedule before 0767 was not 30 0 * * 1' and 'the retry schedule before 0767 was not 30 1,3,6 * * 1' (runs 0606 and 0654 on the test database)
+23 | 182 | the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767 and the fix-round-2 file 0769, in order, no gaps | text-only | reads the folder listing | file names only; no SQL
+24 | 193 | every forward migration has a down file of the same name | text-only | reads the folder listing | file names only; no SQL
+25 | 199 | (not a test: the regular expression call .test(f) inside 'const batch1 = forward.filter(...)') | not-a-check | not applicable | counted only because the literal grep counts it
+26 | 201 | every forward and down file runs in one transaction | text-only | reads SQL file text | looks for the words begin; and commit; only; the run-chain applies each file but does not check that it runs as one transaction
+27 | 210 | batch 1 forward and down files stop on the first error | text-only | reads SQL file text | looks for the ON_ERROR_STOP line only; run-chain.sh passes its own ON_ERROR_STOP flag, so it does not prove the file's own line works
+28 | 218 | M2 client: a given officer date more than 30 days after arrival is refused, exactly 30 days is kept | text-only | runs app code | no SQL; app function only. The database ignores a date from the caller (FINDING F-5), see db/tests/0765_0769_assertions.sql part C
+29 | 224 | M2 client: logRequest never sends a grievance with a longer period | text-only | runs app code with a fake client | no SQL; checks what the app sends
+30 | 233 | M2 mock: the offline server refuses an officer date more than 30 days out | text-only | runs the offline mock | no SQL; the mock is app code that imitates the database
+31 | 241 | M2 database: 0769 sets officer_target_at from received_at + 30 days in a trigger, on insert and on update | database-run | reads SQL file text | db/tests/0765_0769_assertions.sql 'the officer target is not received_at + 30 days', 'an update changed the officer target', parts A, B and C (backfill, trigger on arrival-date change, the app function as app_runtime)
+32 | 248 | M1: 0765 clears the plain token and a trigger keeps it from being stored again | database-run | reads SQL file text | db/tests/0765_0769_assertions.sql 'the plain token of an existing row was not cleared', 'a new row stored the plain token', 'an update stored a plain token', 'some row still holds a plain token'
+33 | 258 | M3: no event written by 0764 carries an e-mail address (the event table is hash-chained and cannot be rewritten at erasure) | database-run | reads SQL file text | db/tests/0764_invite_pending_approval.test.sql section 17 'no event written by 0764 contains an e-mail address in its summary, detail or actor label'. Not covered: older functions still write e-mail into events (FINDING F-2, found by db/tests/0768_write_paths.test.sql)
+34 | 267 | minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file | text-only | reads SQL file text | looks for the ON_ERROR_STOP line only; no SQL is run for this claim
+35 | 280 | package.json and public/version.json say 0.5.0 | text-only | reads two JSON files | version numbers only; no SQL
+-----
+What the map shows, in plain words:
+  - Only the checks marked database-run have a Postgres 16 run behind them. All the others (the app-code checks, the file-listing checks and every down-file check) prove nothing about the database.
+  - No down file for 0765, 0766, 0767 or 0769 is applied on a database by the harness. Only the 0764 and 0768 down files are run (full mode). Those four rows stay text-only.
+  - The 0767 rows are database-run only against a recording stand-in for pg_cron. The live cron job table is not touched and was never read.
+  - No database was written to other than a throwaway local Postgres 16 / the CI service container.

@@ -1,0 +1,68 @@
+DPDP-002  The three heads, re-checked, and the do-not-repeat list
+Project P07 (DPDP)   DPDP-100 step DPDP-002   Written 2026-12-23   Commands run at 2026-12-23T11:28:08Z (UTC)
+-----
+RESULT FOR THIS STEP: NOT MET
+  Check 1 (veridian-dpdp main must be 4b4411ee10d32efb24b13efe878bf8b93441e2c4): NOT MET
+  Check 2 (PR 59 head starts 1055271, on branch pr56-rebased-2026-12-21, PR open): MET
+-----
+HEAD 1: veridian-dpdp main
+  command: gh api repos/FChecklist/veridian-dpdp/commits/main --jq .sha
+  output : f693add3fae4dff1c678a9593955c410baa60aae
+  latest commit on main: 2026-12-23T11:04:03Z  Merge pull request #60 from FChecklist/feat/ux-od-2026-12-23-dpdp
+  WHY NOT MET: main is not at 4b4411ee10d32efb24b13efe878bf8b93441e2c4 any more. 4b4411ee10d32efb24b13efe878bf8b93441e2c4 was main on 2026-12-21 (Merge PR 58, refund wording) and was still main when this session first checked it earlier on 2026-12-23.
+  Main then moved: pull request 60 (feature branch feat/ux-od-2026-12-23-dpdp, 'OD-10 typed record answers become usual answer plus Other (write it)') was merged into main at 2026-12-23T11:04:03Z, giving the head above.
+  The brief expected the old head, so the check as written cannot pass. This is reported, not worked around: nothing was changed to make it pass.
+  What it means for this work: the branch of this pull request is built on PR 59 (head 1055271), NOT on main, so it does not contain PR 60. Main and PR 59 have
+  diverged (main has 11 commits that PR 59 does not have, and PR 59 has 32 that main does not have). The changes made on main since the two diverged touch 37 files, among them public pages (privacy, terms,
+  contact and others) and components, so the two PRs may conflict when merged. To see whether PR 60 moved the grievance wording, the 8 published-wording checks of DPDP-014
+  (src/lib/grievance-wording.test.ts, the ones that read only the public pages and the app's text) were run against a throw-away copy of main f693add:
+  8 pass, 0 fail. So the 14 days / 90 days sentence is unchanged on main, no public page on main ties 30 days to a grievance, and finding F-6 (MyData.tsx promises 30 days) is still open on main.
+  Merge order and any conflicts between PR 59 and PR 60 are the owner's call; no merge or rebase was done here.
+-----
+HEAD 2: PR 59 (the base of this pull request)
+  command: git ls-remote origin refs/heads/pr56-rebased-2026-12-21
+  output : 1055271526d6ebcf95a719441cd2106e584bcabf	refs/heads/pr56-rebased-2026-12-21
+  command: gh api repos/FChecklist/veridian-dpdp/pulls/59 (state, draft, merged, head, head_ref, base)
+  output : state=open draft=false merged=false head=1055271526d6ebcf95a719441cd2106e584bcabf head_ref=pr56-rebased-2026-12-21 base=main
+-----
+HEAD 3: compliance-tracker main (read only; the source of the DPDP-008 copies)
+  command: git ls-remote origin refs/heads/main   (inside the read-only clone of FChecklist/compliance-tracker)
+  output : 800fc7c11ffb9a4fdbe6bbfa76256d23e6539d4b	refs/heads/main
+  Note: the GitHub API for compliance-tracker is not enabled in this session, so 'gh api' could not be used there. git ls-remote works and was used instead.
+-----
+DO-NOT-REPEAT LIST (facts already settled; do not propose them again)
+T38  The grievance officer's name and e-mail ARE already saved in account_profile.
+     Evidence: dpdp.account_profile has the columns dpo_name and dpo_email (db/reference-migrations-from-compliance-tracker/0735_dpdp_test_live_mode_profile_capture.sql line 806).
+     public.dpdp_account_save_profile writes both (same file, lines 999-1004); the screens ProfileCard.tsx and Screens.tsx and rpc-types.ts handle them:
+     files that mention them: dpdp-app/src/components/ProfileCard.tsx dpdp-app/src/components/Screens.tsx dpdp-app/src/lib/rpc-types.ts 
+     So: do not add a 'save the officer name and e-mail' step. (0766 adds only the designation, a separate optional column.)
+
+T53  WeeklyRoutine.tsx is not at the head.
+     Evidence: git ls-tree -r --name-only 1055271 | grep -i WeeklyRoutine  ->  no match
+     The weekly screen at the head is: dpdp-app/src/components/IcpWeek.tsx dpdp-app/src/components/ProvePanel.tsx 
+     So: do not point any step, test or note at WeeklyRoutine.tsx.
+
+T63  PR 59 already has Postgres 16 tests for 0764, 0765, 0768 and 0769.
+     Evidence (files at head 1055271, from git ls-tree):
+       db/tests/0764_invite_pending_approval.test.sql
+       db/tests/0764_rollback_checks.sql
+       db/tests/0764_rollback_fixture.sql
+       db/tests/0764_rollback_guard_clear.sql
+       db/tests/0764_rollback_guard_fixture.sql
+       db/tests/0765_0769_assertions.sql
+       db/tests/0765_pre_fixture.sql
+       db/tests/0768_rollback_checks.sql
+       db/tests/bootstrap.sql
+       db/tests/run-chain.sh
+     0764: db/tests/0764_invite_pending_approval.test.sql (assertions) and the 0764_rollback_* files.
+     0765 and 0769: db/tests/0765_0769_assertions.sql with 0765_pre_fixture.sql.
+     0768: db/tests/0768_rollback_checks.sql, and section 15 of the 0764 test checks that app_runtime cannot write dpdp.membership.
+     CI: .github/workflows/dpdp-db-invite-tests.yml builds Postgres 16 and runs db/tests/run-chain.sh on every pull request that touches db/.
+     So: do not add 'Postgres 16 tests for 0764, 0765, 0768, 0769' as new work. What this branch adds on top is listed in the pull request.
+     Gap that remained (and is covered by this branch, not repeated): 0766 and 0767 had no database test, and 0768 had no test of the write paths.
+-----
+OTHER CORRECTIONS FOUND WHILE CHECKING
+  - 0757 to 0760 do not exist in compliance-tracker main (800fc7c): drizzle/ goes 0756 -> 0761. DPDP-008 can copy 0761 to 0763 only.
+  - The brief names paths under dpdp-app/db/, but dpdp-app/db does not exist: the harness and every database test live in db/tests/ at the repo root.
+  - dpdp-brd-batch1.test.ts holds 34 real tests but the literal grep for it( / test( finds 35, because line 199 is a regular expression call.
+  - src/lib/grievance-wording.test.ts already existed at the head (2 tests); DPDP-014 extends it instead of creating it.

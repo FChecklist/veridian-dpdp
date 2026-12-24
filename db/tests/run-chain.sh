@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
-# filename order, then applies 0764 and 0768, then runs the 0764 assertions.
+# filename order, then the ICP reference files 0761-0763, then applies the
+# pending migrations 0764 to 0771 and runs the assertion files in db/tests.
 #
-# This is a PARTIAL reconstruction, not the live build. The live sequence is the
-# global drizzle/ set in FChecklist/compliance-tracker. That folder has numbers
-# this copy lacks (for example 0757-0760 are not in compliance-tracker, and
-# 0761-0763 are in compliance-tracker but not here), and some live tables came
-# from db:push, which writes no migration file (see 0721). So a pass here does
-# not prove that 0764 applies to the live project; the owner's pre-check in
-# docs/invite-approval-deploy-order.md is the live check.
+# This is still a PARTIAL reconstruction, not the live build. The live sequence is
+# the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
+#   - 0757-0760 do not exist in compliance-tracker main (checked 2026-12-23 at
+#     commit 800fc7c); the live numbering simply skips them, so there is nothing
+#     to replay.
+#   - some live tables came from db:push, which writes no migration file (see
+#     0721), so this chain cannot contain them.
+# 0761-0763 (the ICP tables and functions) ARE replayed here, from the byte-for-byte
+# copies in db/reference-migrations-icp-from-compliance-tracker (DPDP-008 and
+# DPDP-012, 2026-12-23). A pass here still does not prove that 0764 applies to the
+# live project; the owner's pre-check in docs/invite-approval-deploy-order.md is the
+# live check.
 #
 #   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh         (lean run: also runs the rollback GUARD check)
 #   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh full    (adds the rollback round trip and re-apply checks)
@@ -50,6 +56,37 @@ while IFS= read -r f; do
 done < <(find "$root/db/reference-migrations-from-compliance-tracker" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
 echo "applied $count reference files"
 
+# DPDP-012: the ICP tables and functions (0761 to 0763) sit between 0756 and 0764 in the live
+# sequence, so they are replayed here, before any pending migration. The count is checked so
+# a missing or extra file cannot be skipped without anyone noticing.
+echo "== ICP reference files 0761-0763 (copies from compliance-tracker main), in filename order"
+icp_count=0
+while IFS= read -r f; do
+  replay_reference "$f"
+  icp_count=$((icp_count + 1))
+done < <(find "$root/db/reference-migrations-icp-from-compliance-tracker" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
+if [ "$icp_count" -ne 3 ]; then
+  echo "FAIL: expected exactly 3 ICP reference files (0761, 0762, 0763), found $icp_count"
+  exit 1
+fi
+echo "applied $icp_count ICP reference files"
+psql_run -f "$here/icp_chain_present.test.sql"
+
+# P07 step DPDP-009/010/013/016 (2026-12-23): "old" data is written BEFORE the pending migrations run, so the
+# assertions can prove that 0764 to 0769 left it alone. Each fixture file says what it writes and why.
+echo "== old-data fixtures (written before 0764 to 0769 are applied)"
+psql_run -f "$here/0764_pre_fixture.sql"        # DPDP-016: an invite link with no expiry, old members, an old client owner
+psql_run -f "$here/event_chain_pre_fixture.sql" # DPDP-013: History rows that carry e-mail addresses
+psql_run -f "$here/0766_pre_fixture.sql"        # DPDP-009: Grievance Officer rows before the designation column
+# DPDP-010: 0654 only schedules the Monday retry job when pg_cron and pg_net exist, which a stock database lacks. The
+# schedule string is read out of the 0654 file here (the line after the job name), so the test starts from the real old value.
+retry_before="$(grep -A1 "'dpdp-monday-retry'," "$root/db/reference-migrations-from-compliance-tracker/0654_dpdp_wo015_digest_indexes_self_signup.sql" | tail -1 | sed -E "s/^[[:space:]]*'([^']+)'.*/\1/" || true)"
+if [ -z "$retry_before" ]; then
+  echo "FAIL: could not read the retry schedule out of 0654"
+  exit 1
+fi
+psql_run -v retry_before="$retry_before" -f "$here/0767_pre_fixture.sql"   # DPDP-010: cron.job before 0767
+
 up="$root/db/pending-migrations/0764_dpdp_invite_pending_approval.sql"
 down="$root/db/pending-migrations/down/0764_dpdp_invite_pending_approval.down.sql"
 up768="$root/db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql"
@@ -75,8 +112,33 @@ apply_file "$up765"
 apply_file "$up765"
 apply_file "$up769"
 apply_file "$up769"
+# DPDP-009 and DPDP-010: 0766 (officer designation) and 0767 (Monday digest 09:00 IST), each applied twice. They are applied on
+# this THROWAWAY database only; 0767 is "DO NOT APPLY" for the live project and nothing here changes that.
+up766="$root/db/pending-migrations/0766_dpdp_grievance_officer_designation.sql"
+up767="$root/db/pending-migrations/0767_dpdp_monday_digest_0900_ist.sql"
+echo "== 0766 up, 0767 up (each applied twice)"
+apply_file "$up766"
+apply_file "$up766"
+apply_file "$up767"
+apply_file "$up767"
+# 0770: app_runtime and service_role may not change or delete History rows (D-EVENT). Applied twice.
+up770="$root/db/pending-migrations/0770_dpdp_event_append_only.sql"
+down770="$root/db/pending-migrations/down/0770_dpdp_event_append_only.down.sql"
+echo "== 0770 up (dpdp.event is append-only for the app roles)"
+apply_file "$up770"
+apply_file "$up770"
+# 0771: nineteen functions stop writing e-mail addresses into new History rows. Applied twice.
+up771="$root/db/pending-migrations/0771_dpdp_events_without_email.sql"
+down771="$root/db/pending-migrations/down/0771_dpdp_events_without_email.down.sql"
+echo "== 0771 up (no e-mail address in new History rows)"
+apply_file "$up771"
+apply_file "$up771"
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
+echo "== 0766 assertions (designation column)"
+psql_run -f "$here/0766_assertions.sql"
+echo "== 0767 assertions (Monday digest and retry schedules, legal-clock job unchanged)"
+psql_run -f "$here/0767_assertions.sql"
 
 # Rollback GUARD check, in BOTH modes (B3-M2). Before this, it ran only in full
 # mode, so a lean run never proved that the down file stops on pending rows.
@@ -111,6 +173,13 @@ if [ "$mode" = "full" ]; then
   echo "== 0768 down (rollback round trip)"
   psql_run -f "$down768"
   psql_run -f "$here/0768_rollback_checks.sql"
+  echo "== 0770 down, then up again (rollback round trip)"
+  psql_run -f "$down770"
+  psql_run -f "$here/0770_rollback_checks.sql"
+  apply_file "$up770"
+  echo "== 0771 down, then up again (rollback round trip)"
+  psql_run -f "$down771"
+  apply_file "$up771"
   echo "== 0764 up again (idempotency: applied twice)"
   apply_file "$up"
   apply_file "$up"
@@ -119,6 +188,19 @@ if [ "$mode" = "full" ]; then
   apply_file "$up768"
 fi
 
+# The no-e-mail check at the end looks at every History row written from here on. It starts after the rollback round trip,
+# because with 0764 rolled back the old join function writes an e-mail address again (kind membership_joined).
+psql_run -c "create table public.zz_after_0771 as select (clock_timestamp() at time zone 'UTC') as at"
 echo "== 0764 assertions"
 psql_run -f "$here/0764_invite_pending_approval.test.sql"
 echo "PASS: 0764 assertions ($mode)"
+
+# These two run AFTER the 0764 assertions: some of the paths they exercise write e-mail addresses into History rows,
+# and the 0764 assertions check that 0764's own events carry none.
+echo "== History chain preserved across 0764 to 0769 (DPDP-013)"
+psql_run -f "$here/event_chain_preserved.test.sql"
+echo "== 0768: every dpdp.membership write path still works as app_runtime (DPDP-015)"
+psql_run -f "$here/0768_write_paths.test.sql"
+echo "== 0771: no History writer puts an e-mail address into a new row (F-2)"
+psql_run -f "$here/0771_no_email_in_events.test.sql"
+echo "PASS: all assertion files ($mode)"
