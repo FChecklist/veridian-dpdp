@@ -64,7 +64,7 @@ export function PolicySection({ client, orgId }: { client: DpdpClient; orgId: st
     <section aria-label="DPDP policy" className="dpdp-onepage">
       <div className="max-w-[1240px] mx-auto px-5 pb-8" style={{ fontSize: 13.5, color: "var(--dpdp-ink2)" }}>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--dpdp-ink)" }}>📄 DPDP policy</h2>
-        <p style={{ margin: "4px 0 8px" }}>Draft. This is your organisation&rsquo;s own text. Saving it does not publish it.</p>
+        <p style={{ margin: "4px 0 8px" }}>Draft. This is your organisation&rsquo;s own text. Saving the text or the officer does not publish it or change a published page.</p>
         <form onSubmit={submit}>
           {/* The label sits beside the box, not around it: a wrapped textarea's own text would become part of its name. */}
           <label htmlFor="dpdp-policy-text">Policy text</label>

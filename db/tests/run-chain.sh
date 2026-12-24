@@ -213,11 +213,6 @@ if [ "$mode" = "full" ]; then
   for m in "${an[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
   # 0781 replaces dpdp_my_clients, so it comes off before 0772 down and goes back after 0772 up.
   psql_run -f "$root/db/pending-migrations/down/0781_dpdp_my_clients_pending_since.down.sql"
-  echo "== 0778, 0777, 0776 down, then up again (rollback round trip)"
-  for m in 0778_dpdp_public_page 0777_dpdp_save_officer 0776_dpdp_policy_text; do
-    psql_run -f "$root/db/pending-migrations/down/$m.down.sql"
-  done
-  for m in "${pp[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
   echo "== 0775, 0774, 0773 down, then up again (rollback round trip)"
   psql_run -f "$down775"
   psql_run -f "$down774"
@@ -284,4 +279,11 @@ echo "== officer back-fill dry run (DPDP-039): counts only"
 dry="$(psql "$db_url" -v ON_ERROR_STOP=1 -f "$root/db/backfill/officer_backfill_dryrun.sql")"
 echo "$dry"
 if echo "$dry" | grep -q '@'; then echo "FAIL: the dry run printed an address"; exit 1; fi
+echo "== 0778, 0777, 0776 down, then up again (both modes, over the test rows)"
+for m in 0778_dpdp_public_page 0777_dpdp_save_officer 0776_dpdp_policy_text; do
+  psql_run -f "$root/db/pending-migrations/down/$m.down.sql"
+done
+psql_run -c "do \$\$ begin if to_regprocedure('public.dpdp_public_page(text)') is not null or to_regclass('dpdp.public_page_switch') is not null then raise exception 'ASSERT FAILED: 0778 down left something'; end if; end \$\$"
+for m in "${pp[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
+psql_run -c "do \$\$ begin if exists (select 1 from dpdp.public_page_switch where enabled) then raise exception 'ASSERT FAILED: switch on after re-apply'; end if; end \$\$"
 echo "PASS: all assertion files ($mode)"

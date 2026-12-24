@@ -945,6 +945,6 @@ export async function fetchOfficer(client: DpdpClient, orgId: string): Promise<O
   return data as OfficerState
 }
 export async function saveOfficer(client: DpdpClient, orgId: string, officer: { name: string; email: string; designation?: string }): Promise<void> {
-  const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation || null })
+  const { error } = await client.rpc("dpdp_save_officer", { p_org_id: orgId, p_name: officer.name, p_email: officer.email, p_designation: officer.designation ?? null })
   if (error) throw new RpcFailure(error)
 }

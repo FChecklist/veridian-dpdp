@@ -33,6 +33,20 @@ select zz_pp.as_user('pp-owner@fixture.test');
 select public.dpdp_assign_person(:'job', 'pp-staff@fixture.test');
 select set_config('zz_pp.org', :'client', false);
 
+-- DPDP-045 gate: off when applied; only the platform owner turns it on.
+select zz_pp.ok((select not enabled from dpdp.public_page_switch), 'the switch is off after applying');
+select zz_pp.refused(format('select public.dpdp_publish_page(%L)', :'client'), '42501');
+select zz_pp.refused('select public.dpdp_set_public_pages(true)', '42501');
+set role authenticated;
+select zz_pp.refused('update dpdp.public_page_switch set enabled = true', '42501');
+reset role;
+set role app_runtime;
+select zz_pp.refused('update dpdp.public_page_switch set enabled = true', '42501');
+reset role;
+insert into dpdp.platform_admin (email, note) values ('pp-platform@fixture.test', 'test only');
+select zz_pp.as_user('pp-platform@fixture.test');
+select public.dpdp_set_public_pages(true);
+select zz_pp.as_user('pp-owner@fixture.test');
 -- Publish needs both a policy and an officer.
 select zz_pp.refused(format('select public.dpdp_publish_page(%L)', :'client'), '22023');
 -- DPDP-032/034: the owner and the CA save; two saves give two rows and the older text is unchanged.
@@ -84,14 +98,47 @@ select zz_pp.ok((select array_agg(k order by k) from jsonb_object_keys(public.dp
 select zz_pp.ok((select array_agg(k order by k) from jsonb_object_keys(public.dpdp_public_page(:'slug') -> 'officer') k) = array['designation', 'email', 'name'], 'officer fields only');
 select zz_pp.ok((select array_agg(k order by k) from jsonb_object_keys(public.dpdp_public_page(:'slug') -> 'policy') k) = array['savedOn', 'text', 'version'], 'policy fields only');
 select zz_pp.ok(public.dpdp_public_page('no-such-client') is null, 'unknown slug');
+select zz_pp.refused('select public.dpdp_set_public_pages(true)', '42501');
 select zz_pp.refused(format('select public.dpdp_publish_page(%L)', :'client'), '42501');
 select zz_pp.refused(format('select public.dpdp_save_policy(%L, %L)', :'client', 'A visitor tries to save a policy.'), '42501');
 reset role;
+-- Saves after publishing stay private until published again.
+select zz_pp.as_user('pp-owner@fixture.test');
+select public.dpdp_save_policy(:'client', 'Unfinished draft three, not for the public yet.');
+select public.dpdp_save_officer(:'client', 'Second Officerperson', 'second@fixture.test');
+select zz_pp.ok(public.dpdp_public_page(:'slug') -> 'policy' ->> 'version' = '2', 'the published version stays');
+select zz_pp.ok(public.dpdp_public_page(:'slug') -> 'officer' ->> 'email' = 'zed.officer@fixture.test', 'the published officer stays');
+select zz_pp.ok((select designation is null from dpdp.grievance_officer where org_id = :'client' and superseded_at is null), 'a new officer does not inherit the old title');
+select public.dpdp_publish_page(:'client');
+select zz_pp.ok(public.dpdp_public_page(:'slug') -> 'policy' ->> 'version' = '3'
+  and public.dpdp_public_page(:'slug') -> 'officer' ->> 'email' = 'second@fixture.test', 'publishing again moves the pins');
+-- Designation: kept for the same person when not sent, cleared when sent empty. No mailto parameters.
+select public.dpdp_save_officer(:'client', 'Second Officerperson', 'second@fixture.test', 'Manager');
+select public.dpdp_save_officer(:'client', 'Second Officerperson', 'second@fixture.test');
+select zz_pp.ok((select designation = 'Manager' from dpdp.grievance_officer where org_id = :'client' and superseded_at is null), 'same person keeps the title');
+select public.dpdp_save_officer(:'client', 'Second Officerperson', 'second@fixture.test', '');
+select zz_pp.ok((select designation is null from dpdp.grievance_officer where org_id = :'client' and superseded_at is null), 'an empty title clears it');
+select zz_pp.refused(format('select public.dpdp_save_officer(%L, %L, %L)', :'client', 'Some Person', 'a@fixture.test?bcc=x%40fixture.test'), '22023');
+-- The switch turned off hides a published page at once.
+select zz_pp.as_user('pp-platform@fixture.test');
+select public.dpdp_set_public_pages(false);
+select zz_pp.ok(public.dpdp_public_page(:'slug') is null, 'switch off hides every page');
+select public.dpdp_set_public_pages(true);
+-- A billing-locked account can still take its page down. The lock is simulated and rolled back.
 select zz_pp.as_user('pp-ca@fixture.test');
+begin;
+create or replace function dpdp.assert_not_locked(p_org_id text) returns void language plpgsql stable set search_path = '' as
+$$ begin raise exception 'locked for test' using errcode = '42501'; end $$;
+select zz_pp.refused(format('select public.dpdp_save_policy(%L, %L)', :'client', 'A locked account cannot save this.'), '42501');
+select public.dpdp_unpublish_page(:'client');
+select zz_pp.ok(public.dpdp_public_page(:'slug') is null, 'a locked account can unpublish');
+rollback;
 select public.dpdp_unpublish_page(:'client');
 select zz_pp.ok(public.dpdp_public_page(:'slug') is null, 'unpublished again');
 select zz_pp.ok((select count(*) = 1 from dpdp.event where org_id = :'client' and kind = 'public_page_unpublished'), 'one event on unpublish');
 select zz_pp.ok(zz_pp.chain_ok(:'client'), 'History hash chain still valid');
+-- Leave the switch as an apply leaves it.
+update dpdp.public_page_switch set enabled = false;
 -- DPDP-039 fixture: an organisation with a profile officer and no officer row, so the dry run has one to count.
 insert into dpdp.organisation (id, name, slug, product) values ('org_pp_bf', 'PP BF', 'pp-bf', 'institution');
 insert into dpdp.account_profile (org_id, dpo_name, dpo_email) values ('org_pp_bf', 'Old Officer', 'old-officer@fixture.test');
