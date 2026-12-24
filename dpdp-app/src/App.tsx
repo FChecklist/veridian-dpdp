@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage,
-  fetchPublicPlans, openAccount, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, openAccount, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
-import type { OrgSetupPayload, PlanWirePayload } from "./lib/rpc-types"
+import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
 import { clearJoin, firstSeenAt, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
 import { PaymentDue } from "./components/PaymentDue"
+import { JoinRequests } from "./components/JoinRequests"
+import { AwaitingApproval } from "./components/AwaitingApproval"
 import { OwnerAccountsAdmin } from "./components/OwnerAccountsAdmin"
 import { TestModeBanner } from "./components/TestModeBanner"
 import { ProfileCard } from "./components/ProfileCard"
@@ -63,6 +65,8 @@ type Phase =
   | { name: "loading" }
   | { name: "app"; page: MyPage; clients: CaClient[] }
   | { name: "no-membership"; busy: boolean; error: string | null }
+  // P07 0764: no active membership yet, but a join request or an owner invitation is waiting.
+  | { name: "awaiting-approval"; requested: boolean; invites: PendingOwnerInvite[] }
   // drizzle/0734: the account is LOCKED (payment due). Working screens give way to the Payment due screen.
   | { name: "payment-due" }
   | { name: "error"; message: string }
@@ -173,10 +177,13 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     // code's own landing-page handling: a stale/typo'd code must never
     // block a person who is signing in for a completely unrelated reason.
     const pendingJoin = landing.joinCode ?? recallJoin()
+    // P07 0764: a redeemed code is a request, so the person has no access yet. Remembered here for the awaiting-approval screen.
+    let joinedPending = false
     if (pendingJoin) {
       clearJoin()
       try {
-        await joinOrgViaInvite(client, pendingJoin)
+        const joined = await joinOrgViaInvite(client, pendingJoin)
+        joinedPending = joined.pending === true
       } catch {
         // invalid/expired/already-used code: nothing to recover, load() carries on as normal
       }
@@ -218,7 +225,13 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       // errors rather than mis-labelled as a membership problem.
       const isPostgrest = e instanceof RpcFailure && !!e.code?.startsWith("PGRST")
       if (e instanceof RpcFailure && isPaymentDueError(e.message)) setPhase({ name: "payment-due" })
-      else if (e instanceof RpcFailure && !isPostgrest) setPhase({ name: "no-membership", busy: false, error: null })
+      else if (e instanceof RpcFailure && !isPostgrest) {
+        // P07 0764: a person with a waiting request, or an owner invitation to accept, is told so instead of being offered a new organisation.
+        // On a database without 0764 the invitation lookup fails and this is the old screen.
+        const invites = await myPendingOwnerInvites(client).catch(() => [] as PendingOwnerInvite[])
+        if (joinedPending || invites.length > 0) setPhase({ name: "awaiting-approval", requested: joinedPending, invites })
+        else setPhase({ name: "no-membership", busy: false, error: null })
+      }
       else setPhase({ name: "error", message: e instanceof Error ? e.message : String(e) })
     }
   }, [client, landing.joinCode, store])
@@ -406,6 +419,15 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     case "no-membership":
       screen = <OpenOrganisation email={email} initialEdition={landing.edition ?? recallEdition()} busy={phase.busy} error={phase.error} onCreate={openMyOrg} onSignOut={signOut} onOpenPartner={() => setPartnerOpen(true)} plans={plans} />
       break
+    case "awaiting-approval":
+      screen = (
+        <AwaitingApproval
+          requested={phase.requested} invites={phase.invites}
+          onAccept={async (orgId) => { await acceptOwnerInvite(client, orgId); void load() }}
+          onSignOut={signOut}
+        />
+      )
+      break
     case "payment-due":
       screen = <PaymentDue client={client} email={email} onSignOut={signOut} onRetry={load} />
       break
@@ -506,6 +528,7 @@ function Page({
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboard rows={rows} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
         <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
+        {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="jobs" />
         <OnePageView
           orgName={org.name} rows={rows} viewer={viewer} refetch={refetch}

@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.3.0",
-  "released": "2026-12-23",
-  "change": "Release 0.3.0 (not deployed): owner UX decision OD-10, option A. In the signed-in register, 'Where it is kept' and 'Who looks after it?', and in Prove, 'Where the original is kept', are a dropdown of the usual answer plus 'Other (write it)'; the same one line of text is stored. Why held, who else receives it, nominee relationship, why withdrawn and how deleted stay typed pending an owner decision. No payment-flow change; payments stay off.",
+  "version": "0.5.0",
+  "released": null,
+  "change": "Release 0.5.0 (not released yet): 0.4.0 (BRD batch 1 on top of the 0.3.2 invite approval fix) combined with 0.3.0 from main (owner UX decision OD-10, option A: in the register and in Prove, three typed answers are a dropdown of the usual answer plus 'Other (write it)'), see the changelog. No payment-flow change; payments stay off.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

@@ -1,12 +1,12 @@
 import type { IcpItem, IcpItemInput, IcpStage, IcpStatus } from "@/lib/icp"
-import type { BreachInput, BreachUpdate, ErasureInput, EvidenceInput, EvidencePack, ProveOverview, RequestInput, RequestOutcome } from "@/lib/icp-prove"
+import { grievanceOfficerDueOn, type BreachInput, type BreachUpdate, type ErasureInput, type EvidenceInput, type EvidencePack, type ProveOverview, type RequestInput, type RequestOutcome } from "@/lib/icp-prove"
 import type { GroupAnswerKind, ObligationRow, ViewerContext } from "@/lib/dpdp-onepage/view-model"
 import type { DpdpClient, RpcError } from "./client"
 import type {
   AiActionUndoPayload, AiDraftConfirmPayload, AiDraftPreviewPayload, AiLinkListItem, AiLinkPayload, AiLinkWarning, AiWorkLinkCreated,
   AreaAssignmentWire, AreaPayload, BillingStatusPayload, CaClientWire, ConfirmSetupPayload,
   CreateClientPayload, CreateMyOrgPayload, EmailActionPreview, EmailActionResult, FirstVisitPayload, GroupAnswerPayload, HistoryEntryWire, MyPagePayload,
-  ConsentAnswersResult, ConsentWithdrawResult, JoinOrgResult, MyDataPayload, RightKind, RightResult, OrgInviteLinkPayload, OrgSetupPayload, ParentConsentPreview, ParentConsentResult, ReferralCodePayload, ReferralSummaryPayload, SharePressPayload, UnsubscribeResult,
+  ConsentAnswersResult, ConsentWithdrawResult, JoinOrgResult, PendingMember, PendingOwnerInvite, MyDataPayload, RightKind, RightResult, OrgInviteLinkPayload, OrgSetupPayload, ParentConsentPreview, ParentConsentResult, ReferralCodePayload, ReferralSummaryPayload, SharePressPayload, UnsubscribeResult,
   ApprovePaymentResult, PendingClaimWire, RejectPaymentResult,
   DataExportPayload, MyAccountPayload, OpenAccountPayload, DeclaredFirmWire, PlatformModePayload, SaveProfilePayload, PlanWirePayload, PayInterval, ProfessionalBody,
   AdminMarkPaidResult, AdminPartnerRow, AdminPartnerSettings, AdminPayoutRun, PartnerDashboardPayload, PartnerDetailsInput, PartnerStatementPayload, PartnerStatus,
@@ -184,8 +184,15 @@ export async function updateBreach(client: DpdpClient, orgId: string, breachId: 
   const { error } = await client.rpc("dpdp_icp_breach_update", { p_org_id: orgId, p_breach_id: breachId, p: input })
   if (error) throw new RpcFailure(error)
 }
+// Project: DPDP (P07)   Version: 0.3.0   Change ID: CHG-DPDP-20261221-001   Date: 2026-12-21
+// logRequest: a grievance always goes to the database with an officer target date (30 days after it arrived when the caller gives none). BRD batch 1, item 3.
 export async function logRequest(client: DpdpClient, orgId: string, input: RequestInput): Promise<{ ref: string; dueOn: string }> {
-  const { data, error } = await client.rpc("dpdp_icp_request_log", { p_org_id: orgId, p: input })
+  // "Today" in India (UTC+5:30) when the caller gives no arrival date, so the 30 days start on the right day.
+  const istToday = new Date(Date.now() + 19_800_000).toISOString().slice(0, 10)
+  const p: RequestInput = input.type === "grievance"
+    ? { ...input, officerDueOn: grievanceOfficerDueOn(input.receivedOn ?? istToday, input.officerDueOn) }
+    : input
+  const { data, error } = await client.rpc("dpdp_icp_request_log", { p_org_id: orgId, p })
   if (error) throw new RpcFailure(error)
   return data as { ref: string; dueOn: string }
 }
@@ -561,7 +568,7 @@ export async function myReferralSummary(client: DpdpClient, orgId?: string | nul
 // different firm for the revenue-share programme.
 // ---------------------------------------------------------------------
 
-/** Any member's own evergreen join code for `?join=` on the public site (lazily issued, same shape as the referral code). */
+/** Owner only (P07 0764): the organisation's join code for `?join=`. It expires 7 days after it is issued; the owner can revoke it. */
 export async function myOrgInviteLink(client: DpdpClient, orgId?: string | null): Promise<OrgInviteLinkPayload> {
   const { data, error } = await client.rpc("dpdp_my_org_invite_link", orgId ? { p_org_id: orgId } : undefined)
   if (error) throw new RpcFailure(error)
@@ -573,6 +580,49 @@ export async function joinOrgViaInvite(client: DpdpClient, code: string): Promis
   const { data, error } = await client.rpc("dpdp_join_org_via_invite", { p_code: code })
   if (error) throw new RpcFailure(error)
   return data as JoinOrgResult
+}
+
+// P07 0764 (drizzle/0764): a join is a request until an owner approves it. Owners
+// see the waiting requests and decide them; a person invited as owner accepts that
+// invitation themselves. Against a database that has not applied 0764 these calls
+// fail because the function is not in the database yet; the callers below treat that as "none".
+
+/** Owner only: people who redeemed an invite code and wait for approval. */
+export async function listPendingMembers(client: DpdpClient, orgId: string): Promise<PendingMember[]> {
+  const { data, error } = await client.rpc("dpdp_list_pending_members", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+  return (data ?? []) as PendingMember[]
+}
+
+/** Owner only: approve a waiting join request. The person becomes an active member. */
+export async function approveMember(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_approve_member", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** Owner only: turn down a waiting join request. The row becomes revoked. */
+export async function declineMember(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_decline_member", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** Owner only: withdraw a pending owner invitation (for example one sent to a mistyped address). */
+export async function withdrawOwnerInvite(client: DpdpClient, orgId: string, membershipId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_withdraw_owner_invite", { p_org_id: orgId, p_membership_id: membershipId })
+  if (error) throw new RpcFailure(error)
+}
+
+/** The signed-in person's own owner invitations that they have not accepted yet. */
+export async function myPendingOwnerInvites(client: DpdpClient): Promise<PendingOwnerInvite[]> {
+  const { data, error } = await client.rpc("dpdp_my_pending_owner_invites")
+  if (error) throw new RpcFailure(error)
+  return (data ?? []) as PendingOwnerInvite[]
+}
+
+/** The invitee accepts an owner invitation. Only then do they get access, and they can sign. */
+export async function acceptOwnerInvite(client: DpdpClient, orgId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_accept_owner_invite", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
 }
 
 // ---------------------------------------------------------------------
@@ -685,7 +735,7 @@ export async function confirmOnlinePayment(resp: { razorpay_order_id: string; ra
   return { ok: false, error: `We are still waiting for Razorpay to confirm your payment. If money was taken it is safe and will show here shortly. Payment ID: ${resp.razorpay_payment_id}` }
 }
 
-/** Fires the invoice email (supabase/functions/dpdp-invoice-email) right after approval. Best-effort: a failure here never undoes the approval -- the Owner can re-send from the same row (idempotent per paymentId). */
+/** Fires the invoice email (supabase/functions/dpdp-invoice-email) right after approval. Best-effort: a failure here never undoes the approval. The app has NO re-send control: if this call fails, OwnerPaymentAdmin.tsx (line 56) shows a notice with the error text and the invoice must be sent another way (review B4-M1). The Edge Function records each send with the paymentId as its period key (dpdp-invoice-email/index.ts, dpdp_timer_record_email_send). */
 export async function sendInvoiceEmail(client: DpdpClient, paymentId: string): Promise<{ ok: boolean; error?: string }> {
   const token = await client.accessToken()
   if (!token) return { ok: false, error: "Not signed in" }

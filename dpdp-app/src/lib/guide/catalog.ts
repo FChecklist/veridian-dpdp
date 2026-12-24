@@ -63,6 +63,11 @@ export const CATALOG: GuideEntry[] = [
     w: "The address you signed in with has not been added to this organisation, or it was removed.", d: ["Sign in with the e-mail address the invitation was sent to.", "If you are not sure which one it was, ask the owner of the organisation to name your address on a control and send the link again."], g: signIn },
   { m: ["That invite link is not valid", "An invite link is required", "Could not generate an invite link"], k: "blocked", t: "This invitation link does not work",
     w: "The link may have been cut short when it was copied, or it is old and was replaced by a newer one.", d: ["Ask the person who invited you to send the link again.", "Open the new link on this device."], g: none },
+  // P07 0764: the two refusals the owner-approval calls can give. They are shown as guided text, not raw.
+  { m: ["No pending join request with that id"], k: "blocked", t: "That request has already been decided",
+    w: "Someone may have approved or turned it down already, or it was removed.", d: ["Press Try again to see the latest list."], g: retry },
+  { m: ["There is no owner invitation for you"], k: "blocked", t: "There is no owner invitation for you here",
+    w: "The invitation may have been withdrawn, or it was sent to another e-mail address.", d: ["Sign in with the e-mail address the invitation was sent to."], g: none },
   { m: ["This link has expired or was revoked", "Link not found", "Not your link", "This draft link is not valid", "This undo link is not valid"], k: "blocked", t: "This link has been used up or has expired",
     w: "For your safety each link works for a limited time, or was switched off by the person who made it.", d: ["Ask for a fresh link from the place you first got it.", "If it was an AI link, the owner can make a new one from the AI work link section."], g: none },
   // ---------- jobs ----------

@@ -1,6 +1,8 @@
 // PROVE, the third stage of the weekly routine (drizzle/0762): evidence, breach log, requests and grievances, erasure, and the evidence pack.
 // Pure types, labels and helpers (no React, no network). The database is the source of truth; nothing here decides what is overdue.
 // Wording rule: the organisation RECORDS things here. We never say a record is verified, compliant, certified or guaranteed.
+// Project: DPDP (P07)   Version: 0.3.0   Change ID: CHG-DPDP-20261221-001   Date: 2026-12-21
+// Purpose (BRD batch 1, item 3): default the grievance officer target to 30 days when the caller gives no date (grievanceOfficerDueOn).
 
 export type EvidenceKind = "policy" | "notice" | "consent" | "agreement" | "training" | "assessment" | "breach_report" | "request_log" | "other"
 export type RequestType = "access" | "correction" | "erasure" | "nominee" | "grievance"
@@ -30,8 +32,38 @@ export type ProveOverview = { weekStart: string; counts: ProveCounts; evidence: 
 export type EvidenceInput = { kind: EvidenceKind; title: string; reference?: string; filename?: string; sha256?: string; sizeBytes?: number; evidenceOn?: string; itemId?: string; obligationId?: string }
 export type BreachInput = { description: string; becameAwareAt?: string; peopleAffected?: number; nature?: string; extent?: string; location?: string; likelyImpact?: string }
 export type BreachUpdate = { boardNotified?: boolean; boardDetailed?: boolean; individualsNotified?: boolean; certInReported?: boolean; certInReference?: string; mitigation?: string; cause?: string; remedialSteps?: string; peopleAffected?: number; closed?: boolean }
-export type RequestInput = { type: RequestType; arrivedVia?: ArrivedVia; receivedOn?: string; summary?: string }
+// officerDueOn is the internal target date for a grievance (YYYY-MM-DD). When the caller leaves it out, grievanceOfficerDueOn() fills it in.
+export type RequestInput = { type: RequestType; arrivedVia?: ArrivedVia; receivedOn?: string; summary?: string; officerDueOn?: string }
 export type ErasureInput = { scope: string; trigger?: ErasureTrigger; dueOn?: string; itemId?: string }
+
+// The internal target for a grievance officer: 30 days after the grievance arrived.
+// This is NOT the statutory clock. The 90-day clock in dueOn (the request log) stays as it is.
+export const GRIEVANCE_OFFICER_TARGET_DAYS = 30
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** The officer target date for a grievance. If the caller gives a date, that date is kept. If not, it is receivedOn plus 30 days.
+ *  A date that is not YYYY-MM-DD throws, so a typo never silently gets the default. */
+export function grievanceOfficerDueOn(receivedOn: string, given?: string | null): string {
+  // Check the arrival date first: the 30 days are counted from it.
+  if (!ISO_DAY.test(receivedOn) || Number.isNaN(Date.parse(`${receivedOn}T00:00:00Z`))) {
+    throw new RangeError("receivedOn must be a date in the form YYYY-MM-DD")
+  }
+  // An empty value counts as "the caller gave none": use the default.
+  if (given !== undefined && given !== null && given !== "") {
+    if (!ISO_DAY.test(given) || Number.isNaN(Date.parse(`${given}T00:00:00Z`))) {
+      throw new RangeError("officerDueOn must be a date in the form YYYY-MM-DD")
+    }
+    // The target is a cap: a given date may be earlier than 30 days after arrival, never later (the database enforces the same, migration 0769).
+    if (Date.parse(`${given}T00:00:00Z`) > Date.parse(`${receivedOn}T00:00:00Z`) + GRIEVANCE_OFFICER_TARGET_DAYS * 86_400_000) {
+      throw new RangeError(`officerDueOn cannot be more than ${GRIEVANCE_OFFICER_TARGET_DAYS} days after receivedOn`)
+    }
+    return given
+  }
+  // Work in UTC whole days so the result does not depend on the server's time zone.
+  const dayMs = 86_400_000
+  return new Date(Date.parse(`${receivedOn}T00:00:00Z`) + GRIEVANCE_OFFICER_TARGET_DAYS * dayMs).toISOString().slice(0, 10)
+}
 
 export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   policy: "A policy or procedure", notice: "A privacy notice", consent: "A consent record", agreement: "A signed agreement with an outside helper", training: "Training given",

@@ -2,7 +2,82 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## 0.3.0 - 23 Dec 2026 (MINOR) - typed record answers become a choice (owner UX decision OD-10, option A)
+## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+
+- what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
+- why: both lines bumped from the same base, so one version above both is needed.
+- where: every version pin (package.json, public/version.json, health route, public-surface.mjs, site-health.mjs, page footers, version tests, KNOWLEDGE-MAP.md).
+- tests: CI on the pull request. Not deployed, not released, nothing run against a database.
+
+## 0.4.0 - not released yet (MINOR) - BRD batch 1 (change CHG-DPDP-20261221-001, 21 Dec 2026)
+
+`released` is not set. This entry does not say that anything has been deployed, migrated or tested on a live system. Nothing in this batch was run against any database.
+
+**Why.** The owner approved, on 21 Dec 2026, the first batch of the gaps between the DPDP BRD and this product (review: audit-reports `DPDP-BRD-GAP.md`, section 5 P1 items 9, 6, 7 and 1). Four small items: (1) a consent-link token is stored as a hash, not as the plain token, (2) the Grievance Officer has a designation, (3) a grievance gets a 30-day internal target when the caller gives none, (4) the Monday digest is proposed to move to 09:00 IST.
+
+**What.**
+- **Item 3, grievance officer target (app code, tested).** `dpdp-app/src/lib/icp-prove.ts:41` `GRIEVANCE_OFFICER_TARGET_DAYS = 30`; `:47` `grievanceOfficerDueOn(receivedOn, given)`: the caller's date when given, else receivedOn plus 30 days, and a malformed date throws. `dpdp-app/src/lib/api.ts:189-196` `logRequest` adds `officerDueOn` to the grievance request it sends. `dpdp-app/src/lib/icp-prove-mock.ts:175` and `:183` return it from the offline mock. The 90-day date stays the statutory clock.
+- **Item 1, consent token as a hash (proposed migration 0765).** `db/pending-migrations/0765_dpdp_consent_token_hash.sql`: defines `dpdp.token_sha256` (same rule as `dpdp.email_token_hash` in 0606), adds `consent_token.token_hash`, fills it for existing rows (`:40`), adds a unique index (`:45`), and switches the two readers that looked links up by plain token (`:51` preview, `:106` single answer) to the hash. Single use is unchanged (`:128`, `acted_at`). The plain token is NOT cleared in this batch (see Not done).
+- **Item 2, Grievance Officer designation (proposed migration 0766).** `db/pending-migrations/0766_dpdp_grievance_officer_designation.sql:14`: an optional `designation` column with a 2 to 120 character rule.
+- **Item 4, Monday digest at 09:00 IST (proposed migration 0767, DO NOT APPLY).** `db/pending-migrations/0767_dpdp_monday_digest_0900_ist.sql:16` (marked), `:28` moves `dpdp-monday-digest` to `30 3 * * 1` (03:30 UTC Monday = 09:00 IST); `:32` moves `dpdp-monday-retry` to `30 4,6,9 * * 1`. The retries must move with the digest, or the 01:30 UTC retry would send the digest at 07:00 IST.
+- **Fix round 2 (audit of PR 59, change CHG-DPDP-20261221-001, no version bump).** (M1) `0765` now stores only the hash: the plain `token` column is made nullable, existing plain tokens are cleared after their hash is filled, and a `consent_token_keep_hash_only` trigger hashes and drops any plain token on insert or update. (M2) The 30-day target is now set by the database: new `0769_dpdp_grievance_officer_target_30_days.sql` (+ down) sets `dpdp.grievance.officer_target_at` = `received_at` + 30 days by trigger, and the browser helper `grievanceOfficerDueOn` refuses a date more than 30 days out. The live `dpdp_icp_request_log` function (compliance-tracker drizzle/0762) is outside this repo and still ignores `officerDueOn`. (M3) Events written by `0764` no longer carry an e-mail address in the summary or actor label (role labels and membership ids instead), so erasure leaves none in `dpdp.event`. (Minor) `0764` and `0768` forward files now start with `\set ON_ERROR_STOP on`. Tests: `dpdp-app/src/lib/dpdp-brd-batch1.test.ts` (describe "fix round 2"), `db/tests/0765_0769_assertions.sql`, `db/tests/0764_invite_pending_approval.test.sql` section 17; `db/tests/run-chain.sh` now applies 0765 and 0769.
+- **Down files** for all three: `db/pending-migrations/down/0765_dpdp_consent_token_hash.down.sql` (puts back the two plain-token readers; keeps the hash column because 0752 reads it), `down/0766_...down.sql:12` (drops the column), `down/0767_...down.sql:10` and `:14` (restore `30 0 * * 1` and `30 1,3,6 * * 1`).
+- **Version 0.4.0** in `dpdp-app/package.json`, `dpdp-app/public/version.json`, `dpdp-app/src/lib/public-surface.mjs`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/scripts/site-health.mjs`, the footer line on every served page, and `KNOWLEDGE-MAP.md:15`. `dpdp-app/src/lib/release-0-2-2.test.ts` pins are moved to 0.4.0 with them.
+
+**Tests.** `dpdp-app/src/lib/dpdp-brd-batch1.test.ts` covers the 30-day helper (including month, year and leap-day rollover and malformed dates), the `logRequest` wiring, the mock, the text of the three migrations and their down files (including that 0767 moves the retries too), and the 0.4.0 pins. These tests have not run yet: the first run is the CI run on the PR.
+
+**Not verified.** The SQL is not run against Postgres. The reader functions in 0765 are copies of the reference copies in `db/reference-migrations-from-compliance-tracker/` (0725 and 0609), which were taken on 3 Nov 2026; the live database may hold newer versions. `dpdp.token_sha256` is called by 0752 but is not defined anywhere in this repo.
+
+**Not done (listed so they are not mistaken for done).**
+- The writer that mints consent tokens is in compliance-tracker, not in this repo. Since fix round 2, 0765 hashes a plain token inside the database (trigger), so that writer works unchanged and no plain token is stored; it can still be switched to send only the hash.
+- (Superseded by fix round 2: 0765 now clears the plain token on existing rows. That step is irreversible, so it is in the owner's approval of 0765.)
+- The display of the Grievance Officer designation: no screen or function in this repo shows a tenant's officer from the database (the AI-link payload in `db/reference-migrations-from-compliance-tracker/0720_dpdp_ai_link_hide_emails_default.sql:194` is built by a function that lives in compliance-tracker). The VERIDIAN contact page names the company officer; its designation is an owner fact that was not supplied.
+- The grievance officer target is only stored once compliance-tracker's `dpdp_icp_request_log` reads `p.officerDueOn`. Today the database ignores the extra key.
+- Migration numbering: `db/reference-migrations-from-compliance-tracker/README.md` says the numbers belong to one global sequence owned by compliance-tracker. The 0765 to 0767 numbers follow the owner's instruction and need that owner's confirmation.
+- Version: PR 55 (0.3.2) merges first; this batch is rebased on it and moved from 0.3.0 to 0.4.0 (MINOR). Migrations 0765 to 0767 stay reserved for this PR (0768 is PR 55's).
+
+## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; receipt decision recorded
+
+`not released`: not merged, not deployed. Apply migrations 0764 and 0768 before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: the app_runtime write-revoke migration is renumbered from 0765 to 0768. Its SQL body is unchanged: app_runtime still loses INSERT, UPDATE and DELETE on `dpdp.membership`, and SELECT stays.
+- what: owner decision of 21 Dec 2026 (finding MJ-5): when an organisation's only owner is pending, the payment receipt is sent to that pending owner now. NOT built in 0.3.2. The recipient is chosen inside `dpdp_timer_invoice_details` (0764 section 10, ACTIVE owners only); changing it is a schema change, which was not made. Until then, `supabase/functions/dpdp-pay/index.ts:325` still skips the receipt when the only owner is pending.
+- where: `db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/0768_rollback_checks.sql`; `db/tests/run-chain.sh`; `docs/invite-approval-deploy-order.md`; the 0764 test file headers.
+- version: 0.3.2 in `public/version.json`, `package.json`, `functions/api/status/_health.ts`, `src/lib/public-surface.mjs`, the page footers, `src/lib/release-0-2-2.test.ts` and `KNOWLEDGE-MAP.md`.
+- tests: no new test. No CI job runs `supabase/functions/dpdp-pay` (no workflow refers to it). The database checks in `db/tests/0764_invite_pending_approval.test.sql` run in `dpdp-db-invite-tests` (lean on each pull request; full only when started by hand). The app checks run in the `dpdp-app` workflow.
+- not changed (open): the MJ-5 build (above); owner-invitation trust (owner action: Supabase Auth e-mail confirmation).
+
+## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
+
+`not released`: not merged, not deployed. Round 6 of the DPDP-A5 and DPDP-B5 audits (both FAIL on head 080b17cd). Needs migrations 0764 and 0768 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: the AI link's job rows (`dpdp__ai_link_job_rows`, 0764 section 14) never show a PENDING assignee's e-mail. With hide-emails off, an ACTIVE assignee's e-mail still shows (the owner's setting, `0720_dpdp_ai_link_hide_emails_default.sql:13`).
+- what: app_runtime loses INSERT, UPDATE and DELETE on `dpdp.membership` (migration 0768; SELECT stays). No app or Edge Function code writes the table directly, and every writer is a SECURITY DEFINER function (the scan is described in the PR description).
+- where: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (one transaction; section 7 header corrected; section 14 added); its down file (step 4d restores the 0610 job-row body); `db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql` and its down file; `db/tests/run-chain.sh` (applies 0768 in both modes and round-trips it in full mode); `db/tests/0768_rollback_checks.sql`; `docs/invite-approval-deploy-order.md`.
+- version: `public/version.json`, `package.json`, `functions/api/status/_health.ts`, `src/lib/public-surface.mjs`, the page footers and `src/lib/release-0-2-2.test.ts` (pinned to 0.3.1).
+- not changed (open): receipts when the only owner is pending (`dpdp-pay/index.ts:325`; owner decision); owner-invitation trust (owner action: Supabase Auth e-mail confirmation).
+- tests: `db/tests/0764_invite_pending_approval.test.sql` sections 15 and 16. The counts are in the 0.3.0 tests line below, at the 0.3.1 head.
+
+## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
+
+`not released`: not merged, not deployed. Security fix for review DPDP-REV-1, items G1 (open invite code) and G3 (client owner active at creation); the review file is not in this repository. MINOR because a new screen was added (awaiting approval). Needs migration 0764 applied by the owner before this app goes live: see `docs/invite-approval-deploy-order.md`.
+
+- what: a redeemed invite code creates a pending request (`dpdp_join_org_via_invite`). Owners see waiting people in the "People waiting to join" section. They approve or turn down staff requests (`dpdp_list_pending_members`, `dpdp_approve_member`, `dpdp_decline_member`), and withdraw owner invitations (`dpdp_withdraw_owner_invite`).
+- what: a person who redeemed a code sees the "awaiting approval" screen (`src/components/AwaitingApproval.tsx`) during that sign-in only (`src/App.tsx:181-186`, `:232`). A later sign-in with no membership shows the open-account screen ("Open your professional account" or "Open your organisation account", `src/components/Screens.tsx:293`), as before. A pending OWNER invitee sees the awaiting screen on every sign-in while the invitation is waiting (`src/App.tsx:231-232`). A pending owner who redeems a code gets the same "waiting" answer, even when the invitation has expired. Not fixed in 0.3.0.
+- what: invite codes expire 7 days after they are issued (`dpdp.org_invite.expires_at`). Codes issued before 0764 expire 7 days after 0764 is applied. `dpdp_revoke_org_invite` stops the current code at once and sets `revoked_at`; the Monday timer does not issue a replacement, so an owner issues the next code (`dpdp_my_org_invite_link`). Only an owner can see or issue the code. The Monday digest puts the code in OWNERS' e-mails only (`supabase/functions/dpdp-monday-email/render.ts`, `renderDigest`); staff e-mails have no invite line. An owner's digest carries only a live code: the Edge Function asks for it with `dpdp_timer_live_invite_code` (0764 section 11, `supabase/functions/dpdp-monday-email/index.ts:353-365`), so a revoked or expired code is not sent.
+- what: `dpdp_invite_owner` lets an owner invite a pending owner into an existing organisation (14 days, no e-mail is sent). No screen calls it in 0.3.0.
+- what: a person whose staff request was declined is pending again when they ask again with a live code (their old row is re-opened). The join refuses a revoked OWNER row with a code, including an owner invitation an owner withdrew (`dpdp_join_org_via_invite`, 0764 section 3); that person needs a new owner invitation (`dpdp_invite_owner`).
+- what: the owner e-mail given to `dpdp_create_client_org` is a pending owner with `can_sign` false, for 14 days. `dpdp_accept_owner_invite` makes that person active and able to sign.
+- what: invoice and receipt e-mails (`dpdp_timer_invoice_details`) are addressed to the oldest ACTIVE owner, one row per payment (a pending owner is never chosen). An organisation with NO active owner gets no receipt or invoice e-mail: `supabase/functions/dpdp-pay/index.ts:325` returns without sending, and `supabase/functions/dpdp-invoice-email/index.ts:140` answers 404. Those two functions are not changed in 0.3.0. This is a REGRESSION from 0.2.10 when an organisation's only owner row is pending (before 0764 owner rows were always active): no receipt is sent and nothing is recorded. The receipt is SKIPPED, not held: nothing queues or retries it, so it is lost until someone sends it by hand. Owner decision, not yet made (the PR keeps the skip; no safe fallback is implemented): see `docs/invite-approval-deploy-order.md`, "Receipts and invoices".
+- what: at most 50 requests or live owner invitations wait per organisation. Expired owner invitations do not count. Anyone holding a live code can fill the 50 slots until an owner clears them.
+- what: the AI-link "people" list (`dpdp_ai_link_register`, 0764 section 12, one filter added to the 0720 body) and the platform owner listing (`dpdp_owner_pending_claims`, 0764 section 13, one filter added to the 0735 body) show ACTIVE members only. Before this, a pending person, and with hide-emails off their e-mail, could appear there. The join also refuses a revoked code on `revoked_at` as well as on expiry (0764 section 3).
+- what: `.github/workflows/dpdp-app-ci.yml` also runs when `supabase/functions/dpdp-monday-email/**` changes, so a change to the digest function starts the app tests.
+- files: `db/pending-migrations/0764_dpdp_invite_pending_approval.sql` (new, not applied), its rollback in `db/pending-migrations/down/`, the test in `db/tests/`, CI in `.github/workflows/dpdp-db-invite-tests.yml`.
+- how the app copes with an older database: the new calls fail because the functions are not in the database yet, and the page keeps its old behaviour (`src/components/JoinRequests.tsx` shows nothing; `src/App.tsx` falls back to the old "no membership" screen when no invitation is found).
+- not changed: anonymous token RPCs (review item G5), the public policy page (G2), the mock's client-owner behaviour (`src/lib/mock-client.ts`, dev only).
+- tests: `db/tests/0764_invite_pending_approval.test.sql` (DB, at the 0.3.1 head: 60 `assert_true` call sites and 43 `expect_sqlstate` call sites, one of which is the helper's self-check; `git grep -c` gives 61 and 45 lines, because each count also matches the helper definition, and the `expect_sqlstate` count also matches one message line); the rollback guard check runs in both modes of `db/tests/run-chain.sh`, and the rollback round trip in `full`; `src/lib/dpdp-monday-invite-footer.test.ts` (bun: the digest shows the join link to owners only); `src/lib/mock-client.test.ts` (the invite cases at lines 364-388 expect a pending request, not a member).
+
+## 0.3.0 - 23 Dec 2026 (on main, PR 60) (MINOR) - typed record answers become a choice (owner UX decision OD-10, option A)
 
 `released` 2026-12-23. Not deployed. Branch `feat/ux-od-2026-12-23-dpdp`. No migration, no database code, no payment-flow change; payments stay off.
 
@@ -22,6 +97,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 **Tests.** `src/lib/usual-answers.test.ts` (new): the lists are the old placeholders, the stored text round-trips byte for byte, older words open on "Other", the three screens use the dropdown, and the owner-decision fields are still typed. `e2e/icp-week.spec.ts`: two new tests (register choice and "Other" with reopen; Prove "Other"); the two existing Prove tests now pick "Admin office, cabinet 3" from the dropdown instead of typing it (same words stored; one extra assertion that the record shows "kept at Admin office, cabinet 3"). Version strings moved to 0.3.0 (package.json, version.json, footers, health route, `SITE_VERSION`, `release-0-2-2.test.ts`).
 
 **Not verified.** No deploy, no live check, no browser run on the author's laptop (CI's dpdp-app-e2e job is the proof surface).
+
 
 ## 0.2.10 - 17 Dec 2026 (PATCH) - console prefix private; privacy and email wording
 

@@ -15,11 +15,13 @@ on:
   pull_request:
     paths:
       - "dpdp-app/**"
+      - "supabase/functions/dpdp-monday-email/**"
       - ".github/workflows/dpdp-app-ci.yml"
   push:
     branches: [main]
     paths:
       - "dpdp-app/**"
+      - "supabase/functions/dpdp-monday-email/**"
       - ".github/workflows/dpdp-app-ci.yml"
 
 concurrency:

@@ -231,6 +231,8 @@ type OrgState = {
   createdByVisitor?: boolean
   /** WO-DPDP-016 Step 2: emails that joined via dpdp_join_org_via_invite -- treated as staff by viewerIn, same as a real 'invited' membership. */
   invitedMembers: string[]
+  /** P07 0764: join requests waiting for an owner's approval. Not members until approved (dpdp_approve_member). */
+  pendingMembers?: string[]
   // WO-DPDP-016 §7-8: billing status (drizzle/0655's dpdp.subscription).
   // Every org gets one at creation; access never depends on any of it.
   billing: {
@@ -438,6 +440,8 @@ export function createMockClient(scenario?: string): DpdpClient {
   // drizzle/0752: the signed-in person's own rights, kept in memory for the mock.
   const mockRights: { nominee: { name: string; email: string | null; relation: string | null; recordedAt: string } | null; requests: Array<{ ref: string; kind: string; state: string; receivedAt: string; dueAt: string }> } = { nominee: null, requests: [] }
   const home = () => state.orgs[HOME_ORG]
+  // P07 0764: older saved mock state has no pendingMembers list; treat it as empty.
+  const pendingOf = (org: OrgState): string[] => (org.pendingMembers ??= [])
   const orgOf = (orgId: unknown): OrgState | null => (orgId ? (state.orgs[String(orgId)] ?? null) : home())
   const rowOf = (id: unknown): { org: OrgState; row: StoredRow } | null => {
     for (const org of Object.values(state.orgs)) {
@@ -1094,25 +1098,56 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_clear_my_nominee":
           mockRights.nominee = null
           return ok({ ok: true })
-        // --- WO-DPDP-016 Step 2 (drizzle/0657) ---
+        // --- WO-DPDP-016 Step 2 (drizzle/0657; owner only from drizzle/0764) ---
         case "dpdp_my_org_invite_link": {
           const org = orgOf(args?.p_org_id)
           if (!org || !viewerIn(org, me)) return fail("Not a member of this organisation")
+          if (viewerIn(org, me)?.kind !== "owner") return fail("Only an owner of this organisation can see or issue the invite link")
           return ok({ code: MOCK_INVITE_CODE })
         }
         case "dpdp_join_org_via_invite": {
+          // P07 0764: a join is a REQUEST. The person is not a member until an owner approves it.
           const code = String(args?.p_code ?? "").trim().toUpperCase()
           if (!code) return fail("An invite link is required")
-          if (code !== MOCK_INVITE_CODE) return fail("That invite link is not valid")
+          if (code !== MOCK_INVITE_CODE) return fail("That invite link is not valid or has expired")
           const org = home()
           const already = viewerIn(org, me) !== null
-          if (!already) {
-            org.invitedMembers.push(me)
-            log(org, "membership_joined", `${me} joined via an invite link`, "invited", me)
+          if (already) return ok({ ok: true, orgId: org.id, membershipId: `m-${org.id}-${me}`, alreadyMember: true, pending: false })
+          const pending = pendingOf(org)
+          if (!pending.includes(me)) {
+            pending.push(me)
+            log(org, "membership_requested", `${me} asked to join via an invite link (waiting for an owner to approve)`, "invited", me)
             save(state)
           }
-          return ok({ ok: true, orgId: org.id, membershipId: `m-${org.id}-${me}`, alreadyMember: already })
+          return ok({ ok: true, orgId: org.id, membershipId: `pending-${me}`, alreadyMember: false, pending: true })
         }
+        // --- P07 0764: owner approval of join requests; owners accept their own invitations ---
+        case "dpdp_list_pending_members": {
+          const org = orgOf(args?.p_org_id)
+          if (!org || viewerIn(org, me)?.kind !== "owner") return fail("Only an owner of this organisation can see join requests")
+          return ok(pendingOf(org).map((email) => ({ membershipId: `pending-${email}`, email, requestedAt: new Date().toISOString() })))
+        }
+        case "dpdp_approve_member":
+        case "dpdp_decline_member": {
+          const org = orgOf(args?.p_org_id)
+          if (!org || viewerIn(org, me)?.kind !== "owner") return fail("Only an owner of this organisation can decide join requests")
+          const email = String(args?.p_membership_id ?? "").replace(/^pending-/, "")
+          const pending = pendingOf(org)
+          if (!pending.includes(email)) return fail("No pending join request with that id in this organisation")
+          pending.splice(pending.indexOf(email), 1)
+          if (fn === "dpdp_approve_member") {
+            org.invitedMembers.push(email)
+            log(org, "membership_approved", `Owner approved ${email} to join`, "approved", me)
+          } else {
+            log(org, "membership_declined", `Owner declined ${email} joining`, "declined", me)
+          }
+          save(state)
+          return ok({ ok: true, orgId: org.id, membershipId: `pending-${email}` })
+        }
+        case "dpdp_my_pending_owner_invites":
+          return ok([])
+        case "dpdp_accept_owner_invite":
+          return fail("There is no owner invitation for you in that organisation")
         // --- WO-DPDP-016 §7-8 (drizzle/0655) ---
         case "dpdp_my_billing": {
           const org = orgOf(args?.p_org_id)

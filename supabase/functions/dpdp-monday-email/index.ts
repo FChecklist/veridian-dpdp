@@ -339,8 +339,9 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
       try {
         // WO-DPDP-016 Step 2: issue any missing referral/invite codes for
         // this org's active members BEFORE building its digest, so the
-        // ?ref=/?join= links in the email are never a dead end for a
-        // recipient who has never pressed the in-app Share/Invite button.
+        // ?ref= link in the email is not a dead end for a recipient who has
+        // never pressed the in-app Share button. An invite code an owner
+        // REVOKED is not re-issued here (0764 section 9).
         // Best-effort: a failure here must not stop the org's actual
         // digest -- the email still sends, just without a personal link
         // this once (dpdp_timer_ensure_link_codes tries again next Monday).
@@ -349,7 +350,19 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
         } catch (e) {
           console.warn(`dpdp_timer_ensure_link_codes failed for org ${id}: ${e instanceof Error ? e.message : String(e)}`)
         }
+        // 0764 section 11: the digest SQL (0657) still returns the STORED code,
+        // even one an owner revoked or one past its expiry. So the live code is
+        // asked for separately and replaces it on every digest of this org below.
+        // Fail closed: if that call fails, nobody's digest gets an invite line
+        // this week, rather than a code that may be revoked.
+        let liveInvite: string | null = null
+        try {
+          liveInvite = await rpc<string | null>(sb, "dpdp_timer_live_invite_code", { p_org_id: id })
+        } catch (e) {
+          console.warn(`dpdp_timer_live_invite_code failed for org ${id}: ${e instanceof Error ? e.message : String(e)}`)
+        }
         const digests = await rpc<Digest[]>(sb, "dpdp_timer_build_monday_digests", { p_now: now.toISOString(), p_org_id: id })
+        for (const d of digests) d.inviteCode = liveInvite
         // drizzle/0734: an account that is DUE / GRACE / LOCKED carries one calm "payment is due" line in every e-mail it sends. Best effort:
         // a failure here never withholds the digest (it goes out without the line this once).
         try {

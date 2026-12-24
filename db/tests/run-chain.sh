@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Builds a throwaway Postgres database from the reference DPDP migrations in
+# filename order, then applies 0764 and 0768, then runs the 0764 assertions.
+#
+# This is a PARTIAL reconstruction, not the live build. The live sequence is the
+# global drizzle/ set in FChecklist/compliance-tracker. That folder has numbers
+# this copy lacks (for example 0757-0760 are not in compliance-tracker, and
+# 0761-0763 are in compliance-tracker but not here), and some live tables came
+# from db:push, which writes no migration file (see 0721). So a pass here does
+# not prove that 0764 applies to the live project; the owner's pre-check in
+# docs/invite-approval-deploy-order.md is the live check.
+#
+#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh         (lean run: also runs the rollback GUARD check)
+#   DPDP_TEST_DATABASE_URL=postgres://... db/tests/run-chain.sh full    (adds the rollback round trip and re-apply checks)
+#
+# Only ever point this at an empty test database. It drops nothing itself,
+# but the rollback step in "full" mode removes the 0764 objects.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+mode="${1:-lean}"
+db_url="${DPDP_TEST_DATABASE_URL:?set DPDP_TEST_DATABASE_URL to an empty test database}"
+
+psql_run() { psql "$db_url" -v ON_ERROR_STOP=1 -q "$@"; }
+
+# A stock Postgres image has no pg_net or pg_cron. Those two extension lines are
+# skipped here; the schema stubs in bootstrap.sql stand in for them.
+apply_file() {
+  sed -E '/create extension .*pg_(net|cron)/Id' "$1" | psql "$db_url" -v ON_ERROR_STOP=1 -q
+}
+
+# The reference copies are not strictly replayable in filename order: 0658 uses
+# dpdp__require_platform_admin() inside a SQL-language body before 0658 defines
+# it (and 0735 does the same). Body validation is therefore switched off only
+# while replaying the reference chain. 0764 is applied with validation on.
+replay_reference() {
+  { echo "SET check_function_bodies = off;"; sed -E '/create extension .*pg_(net|cron)/Id' "$1"; } \
+    | psql "$db_url" -v ON_ERROR_STOP=1 -q
+}
+
+echo "== bootstrap (test stand-in for Supabase)"
+psql_run -f "$here/bootstrap.sql"
+
+echo "== reference chain (partial copy), in filename order"
+count=0
+while IFS= read -r f; do
+  replay_reference "$f"
+  count=$((count + 1))
+done < <(find "$root/db/reference-migrations-from-compliance-tracker" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
+echo "applied $count reference files"
+
+up="$root/db/pending-migrations/0764_dpdp_invite_pending_approval.sql"
+down="$root/db/pending-migrations/down/0764_dpdp_invite_pending_approval.down.sql"
+up768="$root/db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql"
+down768="$root/db/pending-migrations/down/0768_dpdp_membership_app_runtime_no_write.down.sql"
+
+echo "== 0764 up"
+apply_file "$up"
+
+# 0768 removes INSERT, UPDATE and DELETE on dpdp.membership from app_runtime (review
+# B5 MJ-6). It is applied after 0764 in both modes, as the owner applies it on the live project.
+echo "== 0768 up (app_runtime: no INSERT, UPDATE or DELETE on dpdp.membership)"
+apply_file "$up768"
+
+# Fix round 2: 0765 (consent token stored as a hash only) and 0769 (30-day officer target set by the
+# database). The fixture first writes an "old" consent link that still holds its plain token, so the
+# assertions can prove that 0765 clears it. They are applied twice to prove they can be re-run.
+up765="$root/db/pending-migrations/0765_dpdp_consent_token_hash.sql"
+up769="$root/db/pending-migrations/0769_dpdp_grievance_officer_target_30_days.sql"
+echo "== 0765 and 0769 fixture (an old consent link with its plain token)"
+psql_run -f "$here/0765_pre_fixture.sql"
+echo "== 0765 up, 0769 up (each applied twice)"
+apply_file "$up765"
+apply_file "$up765"
+apply_file "$up769"
+apply_file "$up769"
+echo "== 0765 and 0769 assertions"
+psql_run -f "$here/0765_0769_assertions.sql"
+
+# Rollback GUARD check, in BOTH modes (B3-M2). Before this, it ran only in full
+# mode, so a lean run never proved that the down file stops on pending rows.
+# The fixture makes codes for the rollback to act on (one expired, one live).
+echo "== rollback fixture (expired and live codes)"
+psql_run -f "$here/0764_rollback_fixture.sql"
+
+# The guard must stop the rollback while pending rows exist, with SQLSTATE P0001.
+# VERBOSITY verbose makes psql print the SQLSTATE in front of the message. The
+# down file sets ON_ERROR_STOP itself; -v ON_ERROR_STOP=1 is passed as well.
+echo "== rollback guard (pending rows must stop the rollback with P0001)"
+psql_run -f "$here/0764_rollback_guard_fixture.sql"
+guard_err="$(mktemp)"
+if { echo '\set VERBOSITY verbose'; cat "$down"; } \
+    | psql "$db_url" -v ON_ERROR_STOP=1 -q >/dev/null 2>"$guard_err"; then
+  echo "FAIL: the rollback ran while pending rows existed"
+  exit 1
+fi
+if ! grep -q 'ERROR:  P0001: Rollback stopped' "$guard_err"; then
+  cat "$guard_err"
+  echo "FAIL: the rollback did not stop with SQLSTATE P0001"
+  exit 1
+fi
+echo "guard stopped the rollback with P0001, as expected"
+psql_run -f "$here/0764_rollback_guard_clear.sql"
+
+if [ "$mode" = "full" ]; then
+  echo "== 0764 down (rollback round trip)"
+  psql_run -f "$down"
+  psql_run -f "$here/0764_rollback_checks.sql"
+  # 0768 down restores the 0415 grant (INSERT, UPDATE, DELETE); the check file fails if one is missing.
+  echo "== 0768 down (rollback round trip)"
+  psql_run -f "$down768"
+  psql_run -f "$here/0768_rollback_checks.sql"
+  echo "== 0764 up again (idempotency: applied twice)"
+  apply_file "$up"
+  apply_file "$up"
+  echo "== 0768 up again (idempotency: applied twice)"
+  apply_file "$up768"
+  apply_file "$up768"
+fi
+
+echo "== 0764 assertions"
+psql_run -f "$here/0764_invite_pending_approval.test.sql"
+echo "PASS: 0764 assertions ($mode)"

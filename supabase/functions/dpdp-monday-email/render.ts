@@ -402,20 +402,26 @@ function preheader(text: string): string {
 /**
  * WO-014 §4/§5, widened by WO-016 §1 (every signed-in person, not just a
  * decision-maker) and by WO-016 Step 2 (invite a colleague, not just refer
- * a stranger firm): brand line always; the invite + refer asks only when
- * `shareAsk` (a Monday digest, never a statutory-only or legal-clock one).
+ * a stranger firm): brand line always; the refer ask only when `shareAsk`
+ * (a Monday digest, never a statutory-only or legal-clock one).
+ * The INVITE line (the join code) appears only when the caller passes a code.
+ * renderDigest passes the code for OWNER digests only, so staff never receive
+ * the join link by e-mail (audit M1, 0.3.0).
  */
 function brandFooterHtml(shareAsk: boolean, referralCode?: string | null, inviteCode?: string | null): string {
   if (!shareAsk) return `<p style="color:#94A3B8;font-size:12px;margin:0 0 4px;">${esc(BRAND_LINE_FULL)}</p>`
-  const inviteUrl = personalLink(inviteCode, "join")
   const referUrl = personalLink(referralCode, "ref")
+  const inviteLine = inviteCode
+    ? `<p style="color:#94A3B8;font-size:12px;margin:4px 0 0;">${esc(INVITE_ASK)}: <a href="${esc(personalLink(inviteCode, "join"))}" style="color:#94A3B8;">${esc(displayUrl(personalLink(inviteCode, "join")))}</a></p>`
+    : ""
   return `<p style="color:#94A3B8;font-size:12px;margin:0 0 4px;">${esc(BRAND_LINE_FULL)}</p>
-    <p style="color:#94A3B8;font-size:12px;margin:4px 0 0;">${esc(INVITE_ASK)}: <a href="${esc(inviteUrl)}" style="color:#94A3B8;">${esc(displayUrl(inviteUrl))}</a></p>
+    ${inviteLine}
     <p style="color:#94A3B8;font-size:12px;margin:4px 0 0;">${esc(SHARE_ASK)}: <a href="${esc(referUrl)}" style="color:#94A3B8;">${esc(displayUrl(referUrl))}</a></p>`
 }
 function brandFooterText(shareAsk: boolean, referralCode?: string | null, inviteCode?: string | null): string[] {
   if (!shareAsk) return [BRAND_LINE_FULL]
-  return [BRAND_LINE_FULL, `${INVITE_ASK}: ${personalLink(inviteCode, "join")}`, `${SHARE_ASK}: ${personalLink(referralCode, "ref")}`]
+  const inviteLine = inviteCode ? [`${INVITE_ASK}: ${personalLink(inviteCode, "join")}`] : []
+  return [BRAND_LINE_FULL, ...inviteLine, `${SHARE_ASK}: ${personalLink(referralCode, "ref")}`]
 }
 
 function shell(title: string, bodyHtml: string, links: RenderLinks, kind: EmailKind, preview: string, shareAsk = false, referralCode?: string | null, inviteCode?: string | null): string {
@@ -728,10 +734,13 @@ export function renderDigest(digest: Digest, links: RenderLinks, kind: "monday_d
   const shareAsk = kind === "monday_digest" && !digest.aiChangesOnly
   // The preview text an inbox shows: for the changes-only email, the first change rather than the subject repeated.
   const preview = digest.aiChangesOnly && links.aiChanges?.length ? aiChangeSentence(links.aiChanges[0]) : subject
+  // The join code lets someone ask to join the organisation, so only an owner's
+  // digest carries it. Every other recipient gets no invite line (audit M1, 0.3.0).
+  const inviteCode = digest.level === "owner" ? digest.inviteCode : null
   return {
     subject,
-    html: shell(title, htmlParts.join("\n"), links, kind, preview, shareAsk, digest.referralCode, digest.inviteCode),
-    text: textShell(title, textParts.join("\n"), links, kind, shareAsk, digest.referralCode, digest.inviteCode),
+    html: shell(title, htmlParts.join("\n"), links, kind, preview, shareAsk, digest.referralCode, inviteCode),
+    text: textShell(title, textParts.join("\n"), links, kind, shareAsk, digest.referralCode, inviteCode),
   }
 }
 

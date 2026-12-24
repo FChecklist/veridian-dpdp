@@ -344,13 +344,16 @@ describe("WO-DPDP-016 §1: the share ask widens from decision-makers-only to eve
 })
 
 describe("WO-DPDP-016 Step 2: invite a colleague into my organisation (drizzle/0657)", () => {
-  test("any member can get the org's invite link, and it is the same code every time", async () => {
+  test("an owner gets the org's invite link, and it is the same code every time", async () => {
     const owner = createMockClient("owner-live")
     const first = (await owner.rpc("dpdp_my_org_invite_link")).data as { code: string }
     const second = (await owner.rpc("dpdp_my_org_invite_link")).data as { code: string }
     expect(first.code).toBe(second.code)
+  })
+
+  test("staff are refused the invite link (owner only, so a staff member cannot re-issue a revoked code)", async () => {
     const staff = createMockClient("staff")
-    expect(((await staff.rpc("dpdp_my_org_invite_link")).data as { code: string }).code).toBe(first.code)
+    expect((await staff.rpc("dpdp_my_org_invite_link")).error?.message).toContain("Only an owner")
   })
 
   test("a non-member is refused an invite link, same as the referral code", async () => {
@@ -358,30 +361,25 @@ describe("WO-DPDP-016 Step 2: invite a colleague into my organisation (drizzle/0
     expect((await c.rpc("dpdp_my_org_invite_link")).error?.message).toContain("Not a member")
   })
 
-  test("a visitor who was NOT a member can redeem the code and becomes staff", async () => {
+  test("a visitor who redeems the code is PENDING: no access until an owner approves", async () => {
+    // P07 0764 (drizzle/0764): a redeemed code creates a pending request, not a member.
     const c = createMockClient("visitor")
     expect((await c.rpc("dpdp_my_page")).error).not.toBeNull() // not a member yet
 
     const { code } = (await createMockClient("owner-live").rpc("dpdp_my_org_invite_link")).data as { code: string }
     const joined = await c.rpc("dpdp_join_org_via_invite", { p_code: code.toLowerCase() }) // case-insensitive, like ?ref=
     expect(joined.error).toBeNull()
-    expect(joined.data).toMatchObject({ ok: true, alreadyMember: false })
+    expect(joined.data).toMatchObject({ ok: true, alreadyMember: false, pending: true })
 
-    const page = (await c.rpc("dpdp_my_page")).data as { viewer: { kind: string } }
-    expect(page.viewer.kind).toBe("staff")
-
-    const history = (await c.rpc("dpdp_org_history")).data as { kind: string; summary: string }[]
-    expect(history.filter((h) => h.kind === "membership_joined" && h.summary.includes("joined via an invite link")).length).toBe(1)
+    expect((await c.rpc("dpdp_my_page")).error).not.toBeNull() // still no access while pending
   })
 
-  test("redeeming the same code twice is idempotent -- no duplicate history entry", async () => {
+  test("redeeming the same code twice is idempotent -- no duplicate request", async () => {
     const c = createMockClient("visitor")
     const { code } = (await createMockClient("owner-live").rpc("dpdp_my_org_invite_link")).data as { code: string }
     await c.rpc("dpdp_join_org_via_invite", { p_code: code })
     const second = await c.rpc("dpdp_join_org_via_invite", { p_code: code })
-    expect(second.data).toMatchObject({ ok: true, alreadyMember: true })
-    const history = (await c.rpc("dpdp_org_history")).data as { kind: string }[]
-    expect(history.filter((h) => h.kind === "membership_joined").length).toBe(1)
+    expect(second.data).toMatchObject({ ok: true, alreadyMember: false, pending: true })
   })
 
   test("an unknown code is refused, and a blank one is refused before any lookup", async () => {

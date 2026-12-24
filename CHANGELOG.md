@@ -4,9 +4,58 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
-## 0.3.0 - 23 Dec 2026 (MINOR, not deployed)
+## 0.5.0 - not released yet (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
+
+- what: merge of main (PR 60, OD-10) into the BRD batch 1 branch. Both sets of behaviour are kept; no new feature, migration or wording.
+- why: both lines bumped from the same base, so one version above both is needed.
+- where: every version pin (package.json, public/version.json, health route, public-surface.mjs, site-health.mjs, page footers, version tests, KNOWLEDGE-MAP.md).
+- tests: CI on the pull request. Not deployed, not released, nothing run against a database.
+
+## 0.4.0 - not released yet (MINOR) - BRD batch 1
+
+- Not deployed, not released. Details, file references and what is not done: dpdp-app/CHANGELOG.md, 0.4.0 entry.
+- Four BRD items in the database and app code: consent-link token stored as a hash, Grievance Officer designation, 30-day internal target for grievances, and a proposal to move the Monday digest to 09:00 IST (`db/pending-migrations/0767`, marked DO NOT APPLY).
+- Version pins moved to 0.4.0 in package.json, public/version.json, the health route, the footer on every served page and KNOWLEDGE-MAP.md.
+
+## 0.3.2 - 21 Dec 2026 (PATCH) - renumber the app_runtime migration to 0768; owner decision on the pending-owner receipt recorded
+
+`not released`: not merged, not deployed, not applied to any database. Apply migrations 0764 and 0768 before this app goes live (`docs/invite-approval-deploy-order.md`).
+
+- Changed: the app_runtime write-revoke migration is renumbered from 0765 to 0768 (`db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql`, its down file, `db/tests/0768_rollback_checks.sql`, and the references in `db/tests/run-chain.sh`, the 0764 tests and the docs). Numbers 0765 to 0767 are reserved for PR 56 under the owner's approval. The SQL body of 0768 is unchanged.
+- Decided, not built: finding MJ-5. Owner decision of 21 Dec 2026: when an organisation's only owner is still pending, the payment receipt goes to that pending owner now (option b). This version does not build it. The recipient is chosen in `dpdp_timer_invoice_details` (0764 section 10), which picks ACTIVE owners only. Changing that function is a schema change, and it was not made. Until it is, `supabase/functions/dpdp-pay/index.ts:325` still skips the receipt when the only owner is pending.
+- Version records (all 0.3.2): `dpdp-app/public/version.json`, `dpdp-app/package.json`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/src/lib/public-surface.mjs`, the page footers, `dpdp-app/src/lib/release-0-2-2.test.ts` and `KNOWLEDGE-MAP.md`.
+- Tests: no new test in 0.3.2, because no code path changed for MJ-5. No CI job runs the `dpdp-pay` Edge Function code: no workflow in `.github/workflows` refers to `dpdp-pay`.
+
+## 0.3.1 - 21 Dec 2026 (PATCH) - audit round 6 fixes to the 0.3.0 invite approval change
+
+`not released`: not merged, not deployed, not applied to any database. Round 6 answers two independent audits (DPDP-A5 and DPDP-B5), both FAIL on head 080b17cd. Apply migrations 0764 and 0768 before this app goes live (`docs/invite-approval-deploy-order.md`).
+
+- Fixed: the AI link's job rows (`dpdp__ai_link_job_rows`, 0764 section 14) no longer show a PENDING assignee's e-mail. Before, that e-mail showed when hide-emails was off. With hide-emails off, an ACTIVE assignee's e-mail still shows; that is the owner's setting (hide-emails is on by default, `0720_dpdp_ai_link_hide_emails_default.sql:13`).
+- Fixed: app_runtime can no longer INSERT, UPDATE or DELETE `dpdp.membership` directly (migration 0768, `db/pending-migrations/0768_dpdp_membership_app_runtime_no_write.sql`; SELECT is kept). Every function that writes the table is SECURITY DEFINER, so the approval RPCs keep working. Test section 15 checks the refused writes and the approval as app_runtime.
+- Corrected: the attribution of the active-owner digest filter in the 0.3.0 entry below (the digest is built for active members in `dpdp.build_monday_digests`, `0657_dpdp_wo016_step2_invite_and_link_personalization.sql:402`; `dpdp-monday-email/render.ts:739` adds the invite line only to owner digests). The test counts in `dpdp-app/CHANGELOG.md`. The 0764 section 7 header (the exact list of changes against 0609). The 0764 up file now runs in one transaction. The deploy doc's rollback, check query and hand-deploy steps.
+- Not fixed, owner decisions or actions: (a) receipts when an organisation's only owner is pending (`supabase/functions/dpdp-pay/index.ts:325`; two options in the deploy doc, "Receipts and invoices"); (b) owner-invitation trust: the code does not check e-mail confirmation; the owner must confirm it in Supabase Auth before 0764 (deploy doc, "Trust assumption").
+- Version records: `dpdp-app/public/version.json`, `dpdp-app/package.json`, `dpdp-app/functions/api/status/_health.ts`, `dpdp-app/src/lib/public-surface.mjs`, the page footers and `KNOWLEDGE-MAP.md` (all 0.3.1).
+
+## 0.3.0 - 20 Dec 2026 (MINOR) - invite codes and client owners need approval
+
+`not released`: not merged, not deployed, not applied to any database. Security fix from review DPDP-REV-1 (items G1 and G3; the review file is not in this repository). Deploy only after migration 0764 is applied by the owner (`docs/invite-approval-deploy-order.md`, step 4 comes before step 6).
+
+- An invite code now makes a pending join request. The person gets no access until an owner approves it.
+- New invite codes expire 7 days after they are issued. Codes that exist when 0764 is applied expire 7 days after that; a code already e-mailed stops working then.
+- Only an owner can see, issue or re-issue the invite code, and an owner can revoke it. The Monday digest is built for ACTIVE members only (`dpdp.build_monday_digests`, `db/reference-migrations-from-compliance-tracker/0657_dpdp_wo016_step2_invite_and_link_personalization.sql:402`). The renderer adds the invite line only to owner digests (`supabase/functions/dpdp-monday-email/render.ts:739`), so staff e-mails have no invite line. `supabase/functions/dpdp-monday-email/index.ts:353-365` sends only the live code, so a revoked or expired code is not sent. The Monday timer does not re-issue a code an owner revoked.
+- A revoked owner cannot re-join with a code. An owner can invite them again with `dpdp_invite_owner`.
+- An owner e-mail typed when a firm creates a client organisation is a pending owner. The invitation expires after 14 days. The invitee accepts it after signing in; the owner who sent it can withdraw it.
+- An owner can invite a pending owner into an existing organisation (`dpdp_invite_owner`, 14 days). It sends no e-mail, and no app screen calls it yet.
+- At most 50 requests or live owner invitations can wait in one organisation. Owner invitations older than 14 days do not count.
+- Invoice and receipt e-mails are addressed to the oldest ACTIVE owner of the organisation, one row per payment. A pending owner is never chosen. If an organisation has no active owner, no receipt or invoice e-mail is sent (`dpdp-pay/index.ts:325`, `dpdp-invoice-email/index.ts:140`). The receipt is skipped and nothing is recorded or queued, so it is lost unless someone sends it by hand (no code retries it). Those two functions are not changed. REGRESSION from 0.2.10 when an organisation's only owner row is pending (owner decision, see `docs/invite-approval-deploy-order.md`, "Receipts and invoices").
+- The AI-link people list (`dpdp_ai_link_register`, 0764 section 12) and the platform owner listing (`dpdp_owner_pending_claims`, 0764 section 13) show ACTIVE members only. The join also refuses a revoked code on `revoked_at` (0764 section 3).
+- Trust assumption: owner invitations are accepted by the e-mail in the signed-in token. Owners must confirm the Supabase sign-up settings before 0764 is applied (deploy doc, "Trust assumption").
+- Version records: dpdp-app/public/version.json, dpdp-app/CHANGELOG.md, KNOWLEDGE-MAP.md (all 0.3.0).
+
+## 0.3.0 - 23 Dec 2026 (on main, PR 60) (MINOR, not deployed)
 
 - Owner UX decision OD-10, option A: "Where it is kept", "Who looks after it?" and "Where the original is kept" are a dropdown of the usual answer plus "Other (write it)"; the stored text keeps the same shape. Five other fields stay typed pending an owner decision. Details: dpdp-app/CHANGELOG.md, 0.3.0 entry. No migration; payments stay off.
+
 
 ## 0.2.10 - 17 Dec 2026 (PATCH)
 

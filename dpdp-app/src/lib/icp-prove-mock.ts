@@ -1,6 +1,9 @@
 // PROVE for the OFFLINE MOCK client: the same rules drizzle/0762 runs, over in-memory state, so the screens and the browser tests behave like the live ones.
 // Nothing here is used against a real database. Called from icp-mock.ts (icpRpc) for the Prove functions.
+// Project: DPDP (P07)   Version: 0.3.0   Change ID: CHG-DPDP-20261221-001   Date: 2026-12-21
+// Purpose (BRD batch 1, item 3): the mock returns the grievance officer target date (30 days by default) next to the 90-day date.
 import { looksLikePerson, mondayOf, type IcpStage } from "./icp"
+import { grievanceOfficerDueOn } from "./icp-prove"
 import type { IcpMockHost, IcpMockState } from "./icp-mock"
 import type {
   ArrivedVia, BreachInput, BreachUpdate, BreachWire, ErasureInput, ErasureWire, EvidenceInput, EvidencePack, EvidenceWire, ProveCounts, ProveOverview, RequestInput, RequestOutcome, RequestWire, VendorWire,
@@ -165,10 +168,19 @@ export function proveRpc(host: IcpMockHost, fn: string, args: Record<string, unk
         if (looksLikePerson(summary)) return fail("Leave out the person's e-mail address and phone number: the log keeps the subject, not who", "22023")
       }
       const due = day(new Date(Date.parse(`${on}T00:00:00Z`) + 90 * DAY))
+      // Grievances also get the internal officer target (30 days unless the caller gives a date). The 90-day date above is the statutory clock and stays as it was.
+      let officerDueOn: string | undefined
+      if (type === "grievance") {
+        try {
+          officerDueOn = grievanceOfficerDueOn(on, text(p.officerDueOn))
+        } catch {
+          return fail("Check the officer target date", "22023")
+        }
+      }
       const ref = `${type === "grievance" ? "GR" : "RR"}-${(++seq).toString(16).padStart(8, "0").toUpperCase()}`
       ps.requests.push({ ref, type: type as RequestWire["type"], arrivedVia: via, ...(type === "grievance" ? { summary: summary ?? "" } : {}), receivedOn: on, dueOn: due, state: "open", outcome: null, pastDue: false })
       host.log("icp_request_logged", type === "grievance" ? "Logged a grievance" : "Logged a request from a person")
-      return ok({ ok: true, ref, dueOn: due })
+      return ok({ ok: true, ref, dueOn: due, ...(officerDueOn ? { officerDueOn } : {}) })
     }
     case "dpdp_icp_request_close": {
       const outcome = String(args?.p_outcome ?? "") as RequestOutcome
