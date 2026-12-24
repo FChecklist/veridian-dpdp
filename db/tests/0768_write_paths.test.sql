@@ -72,7 +72,7 @@ declare
     'public.dpdp_accept_owner_invite', 'public.dpdp_acknowledge_welcome', 'public.dpdp_approve_member',
     'public.dpdp_complete_owner_first_visit', 'public.dpdp_confirm_ai_draft', 'public.dpdp_decline_member',
     'public.dpdp_flag_not_me', 'public.dpdp_invite_owner', 'public.dpdp_join_org_via_invite',
-    'public.dpdp_owner_confirm_setup', 'public.dpdp_queue_owner_invite', 'public.dpdp_withdraw_owner_invite'];
+    'public.dpdp_owner_confirm_setup', 'public.dpdp_queue_owner_invite', 'public.dpdp_set_contact_kind', 'public.dpdp_withdraw_owner_invite'];
   v_expected_callers constant text[] := array[
     'public.dpdp__open_account_core', 'public.dpdp_assign_person', 'public.dpdp_create_client_org',
     'public.dpdp_create_my_org', 'public.dpdp_open_account'];
@@ -101,10 +101,10 @@ begin
   v_all := (select array_agg(x order by x collate "C") from unnest(v_all) x);
 
   if v_direct is distinct from (select array_agg(x order by x collate "C") from unnest(v_expected_direct) x) then
-    raise exception 'ASSERT FAILED: the functions that write dpdp.membership are not the expected 15. Found: %. Add any new one to Part 3 of this file.', v_direct;
+    raise exception 'ASSERT FAILED: the functions that write dpdp.membership are not the expected 16. Found: %. Add any new one to Part 3 of this file.', v_direct;
   end if;
   if v_all is distinct from (select array_agg(x order by x collate "C") from unnest(v_expected_direct || v_expected_callers) x) then
-    raise exception 'ASSERT FAILED: the write paths (direct writers plus their callers) are not the expected 20. Found: %', v_all;
+    raise exception 'ASSERT FAILED: the write paths (direct writers plus their callers) are not the expected 21. Found: %', v_all;
   end if;
   -- Every one of them is SECURITY DEFINER (that is why the revoke is safe).
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -241,6 +241,10 @@ insert into dpdp.ai_draft (id, ai_link_id, membership_id, org_id, verb, payload,
 select zz_wp.ok((zz_wp.as_app('wp-owner@fixture.test', $q$select public.dpdp_confirm_ai_draft('wp_draft', 'wp-draft-token')$q$) ->> 'ok') = 'true', '3.17 dpdp_confirm_ai_draft succeeds as app_runtime');
 select zz_wp.ok((select m.state = 'active' and m.joined_via = 'named_in_role' from dpdp.membership m join dpdp.identity i on i.id = m.identity_id
                  where i.primary_email = 'wp-ai-added@fixture.test' and m.org_id = 'wp_org'), '3.17 the person added by the AI draft got a membership row');
+
+-- 3.18 dpdp_set_contact_kind (0773): sets contact_kind on a member of the organisation.
+select zz_wp.ok((zz_wp.as_app('wp-owner@fixture.test', $q$select public.dpdp_set_contact_kind('wp_org', 'wp-staff@fixture.test', 'vendor')$q$) ->> 'ok') = 'true', '3.18 dpdp_set_contact_kind succeeds as app_runtime');
+select zz_wp.ok((select contact_kind = 'vendor' from dpdp.membership where id = 'm_wp_staff'), '3.18 contact_kind was written');
 
 -- ---- Part 4: the writers that app_runtime may NOT call itself ---------------------------------------------------------
 -- Internal helpers: reached only through the paths above (3.12, 3.13 for the org core; 3.14, 3.15 for find_or_create).

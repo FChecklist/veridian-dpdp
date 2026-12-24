@@ -143,7 +143,7 @@ function NoteForm({ row, onSubmit, onDone, onBusy }: FormProps) {
   )
 }
 
-function AssignForm({ row, onSubmit, onDone, onBusy }: FormProps) {
+function AssignForm({ row, onSubmit, onDone, onBusy }: Omit<FormProps, "onSubmit"> & { onSubmit: NonNullable<JobActionHandlers["onAssign"]> }) {
   const [email, setEmail] = useState("")
   const [kind, setKind] = useState<ContactKind | "">("")
   const { error, busy, submit } = useSubmit(() => checkEmail(email), (v) => onSubmit(row.id, v, kind || undefined), onDone, onBusy, (v) => `Control given to ${v}.`)
