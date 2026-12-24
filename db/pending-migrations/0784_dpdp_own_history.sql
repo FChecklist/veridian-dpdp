@@ -12,10 +12,6 @@
 \set ON_ERROR_STOP on
 begin;
 
-alter table dpdp.email_send drop constraint if exists email_send_kind_check;
-alter table dpdp.email_send add constraint email_send_kind_check
-  check (kind in ('monday_digest', 'escalation', 'leak_clock', 'rights_clock', 'statutory', 'invoice', 'owner_invite', 'decision', 'weekly_history'));
-
 create or replace function public.dpdp_my_history(p_org_id text, p_limit integer default 50)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare

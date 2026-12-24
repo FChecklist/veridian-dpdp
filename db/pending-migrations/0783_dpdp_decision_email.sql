@@ -13,8 +13,9 @@ begin;
 
 alter table dpdp.email_send drop constraint if exists email_send_kind_check;
 alter table dpdp.email_send add constraint email_send_kind_check
-  check (kind in ('monday_digest', 'escalation', 'leak_clock', 'rights_clock', 'statutory', 'invoice', 'owner_invite', 'decision'));
+  check (kind in ('monday_digest', 'escalation', 'leak_clock', 'rights_clock', 'statutory', 'invoice', 'owner_invite', 'decision', 'weekly_history'));
 
+-- 'weekly_history' (0784) is listed here too, so that running these files again over recorded rows does not fail.
 -- One row per (live decision, holder) that has no record yet.
 create or replace function public.dpdp_decision_email_due()
 returns jsonb language sql stable security definer set search_path = '' as $$
