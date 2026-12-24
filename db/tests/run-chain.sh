@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0786 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -306,4 +306,15 @@ psql_run -c "do \$\$ begin if to_regclass('dpdp.icp_decision') is not null or to
 for m in "${dh[@]}"; do apply_file "$root/db/pending-migrations/$m.sql"; done
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
+# 0787: the 14-day reply date. Old rows first, then up (twice), assertions, down, up again.
+up787="$root/db/pending-migrations/0787_dpdp_reply_14_days.sql"
+down787="$root/db/pending-migrations/down/0787_dpdp_reply_14_days.down.sql"
+echo "== 0787 old rows, up (twice), assertions, down, up again"
+psql_run -f "$here/0787_pre_fixture.sql"
+apply_file "$up787"
+apply_file "$up787"
+psql_run -f "$here/0787_reply_14_days.test.sql"
+psql_run -f "$down787"
+psql_run -c "do \$\$ begin if to_regclass('dpdp.reply_due_before_0787') is not null or (select due_at from dpdp.person_request where id = 'pr_r14_open') <> '2026-01-31+00'::timestamptz then raise exception 'ASSERT FAILED: 0787 down'; end if; end \$\$"
+apply_file "$up787"
 echo "PASS: all assertion files ($mode)"

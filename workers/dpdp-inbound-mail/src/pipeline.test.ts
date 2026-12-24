@@ -62,7 +62,7 @@ const rows = async <T = Record<string, unknown>>(sql: string, params: unknown[] 
 
 // ---- the Edge Function, with the network edge captured ----
 type Config = InboundDeps["config"]
-const baseConfig: Config = { secret: SECRET, operatorEmail: "operator@example.com", from: "VERIDIAN AI DPDP <dpdp@veridian-aios.com>", legalResponseDays: 90, dryRun: false }
+const baseConfig: Config = { secret: SECRET, operatorEmail: "operator@example.com", from: "VERIDIAN AI DPDP <dpdp@veridian-aios.com>", legalResponseDays: 14, dryRun: false }
 let sent: OutMessage[] = []
 let edgeStatuses: number[] = []
 let config: Config = baseConfig
@@ -131,7 +131,7 @@ describe("Worker -> Edge Function -> Postgres, nothing between them mocked", () 
     expect(row.from_addr).toBe("asha@example.org")
     expect(row.to_addr).toBe(MAILBOX)
     expect(String(row.classifier_reason)).toContain("keyword:data_request")
-    expect(new Date(row.due_at as string).getTime() - new Date(row.received_at as string).getTime()).toBe(90 * 24 * 3600_000)
+    expect(new Date(row.due_at as string).getTime() - new Date(row.received_at as string).getTime()).toBe(14 * 24 * 3600_000)
     expect(row.status).toBe("acknowledged")
     expect(row.ack_sent_at).not.toBeNull()
     expect(row.operator_notified_at).not.toBeNull()

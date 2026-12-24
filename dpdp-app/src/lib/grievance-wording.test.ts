@@ -13,6 +13,7 @@ import { join } from "node:path"
 import type { IcpMockHost } from "./icp-mock"
 import { icpRpc } from "./icp-mock"
 import { renderClientPage } from "./client-page"
+import { REPLY_DAYS, replyDueOn, replyIsLate, todayIst } from "./reply-time"
 import { GRIEVANCE_OFFICER_TARGET_DAYS, grievanceOfficerDueOn } from "./icp-prove"
 
 const APP = join(import.meta.dir, "..", "..")
@@ -166,10 +167,7 @@ describe("DPDP-014: the published words keep 14 days to reply and 90 days to res
     expect(bad).toEqual([])
   })
 
-  // FINDING F-6 (written up in the PR, not fixed here): src/components/MyData.tsx tells a person who sent an access, correction or erasure request
-  // "We reply within 30 days", while the Privacy Notice (section 7) promises 14. This test states the rule we want. It is marked "failing" so the suite
-  // stays green while the defect is open; when the screen is fixed this test will start to pass, bun will report that, and the "failing" mark must go.
-  test.failing("the screens in the app promise 14 days to reply, as the notice does (FINDING F-6: MyData.tsx says 30)", () => {
+  test("the screens in the app promise 14 days to reply, as the notice does", () => {
     const bad: string[] = []
     for (const f of filesUnder(join(APP, "src"), [".ts", ".tsx"])) {
       readFileSync(f, "utf8").split("\n").forEach((line, i) => {
@@ -177,6 +175,46 @@ describe("DPDP-014: the published words keep 14 days to reply and 90 days to res
       })
     }
     expect(bad).toEqual([])
+  })
+})
+
+// The owner's decision (2026-12-24): the app says AND computes a 14-day reply, and keeps 90 days for resolution.
+describe("14 days to reply: what the app computes and shows", () => {
+  const src = (p: string) => readFileSync(join(APP, "src", p), "utf8")
+
+  test("the reply date is the day of arrival plus 14 days, and only the day after it is late", () => {
+    expect(REPLY_DAYS).toBe(14)
+    expect(replyDueOn("2026-12-24")).toBe("2027-01-07")
+    expect(replyDueOn("2028-02-20T23:00:00+00:00")).toBe("2028-03-05")
+    expect(replyIsLate("2026-12-01", "2026-12-15")).toBe(false)
+    expect(replyIsLate("2026-12-01", "2026-12-16")).toBe(true)
+    expect(todayIst(new Date("2026-12-24T20:00:00Z"))).toBe("2026-12-25")
+  })
+
+  test("My data says 14 days and works the date out from the day of arrival", () => {
+    const s = src("components/MyData.tsx")
+    expect(s).toContain("We reply within ${REPLY_DAYS} days.")
+    expect(s).toContain("replyDueOn(r.receivedAt)")
+    expect(s).not.toContain("r.dueAt")
+  })
+
+  test("the request list shows a 14-day reply date and keeps the 90-day date as the resolve date", () => {
+    const s = src("components/ProvePanel.tsx")
+    expect(s).toContain("Reply within {REPLY_DAYS} days. Resolve it within 90 days at most.")
+    expect(s).toContain("reply by ${niceDate(replyDueOn(r.receivedOn))}")
+    expect(s).toContain("resolve by {niceDate(r.dueOn)}")
+  })
+
+  test("the offline server dates an own-data request 14 days after arrival", () => {
+    expect(src("lib/mock-client.ts")).toContain('receivedAt: "2026-10-15T09:00:00Z", dueAt: "2026-10-29T09:00:00Z"')
+  })
+
+  test("migration 0787 computes 14 days and leaves the 90-day resolution dates alone (text check; the database run is db/tests/0787)", () => {
+    const sql = readFileSync(join(REPO, "db", "pending-migrations", "0787_dpdp_reply_14_days.sql"), "utf8")
+    const code = sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")
+    expect(code).toContain("now(), 14, null")
+    expect(code).not.toContain("30 days")
+    expect(code).not.toMatch(/officer_due_at|officer_target_at|rights_request/)
   })
 })
 

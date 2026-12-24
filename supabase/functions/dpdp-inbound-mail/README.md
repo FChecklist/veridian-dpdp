@@ -312,7 +312,7 @@ Nothing below was applied, deployed or sent by the session that wrote it.
 | `DPDP_OPERATOR_EMAIL` | the operator notice | Where notices go. If unset the message is still recorded but the answer is 502. Must **not** be `dpdp@veridian-aios.com` itself (a notice would arrive as inbound mail; the self-sender rule stops the loop but the operator would see nothing). |
 | `DPDP_SALES_FORWARD_TO` | optional | One plain address (no name, no list). Set: every message the classifier files as `sales` is ALSO forwarded there (From `DPDP_EMAIL_FROM`, **Reply-To the original sender**, subject `[Fwd Sales S-2026-0042] original subject`, the original text, Resend `Idempotency-Key` per ticket). Unset, blank or invalid: sales mail is only recorded and listed in the daily digest. A failed forward never changes the answer (the message is recorded and in the digest). Not hardcoded anywhere. |
 | `DPDP_EMAIL_FROM` | optional | Default `VERIDIAN AI DPDP <dpdp@veridian-aios.com>`. |
-| `DPDP_LEGAL_RESPONSE_DAYS` | optional | Whole days, 1-365, default **90**. Becomes `due_at = received_at + N days` on grievance / data_request / review tickets. **The number is the owner's and counsel's to confirm.** The code asserts nothing legal; it only stops a ticket sitting unnoticed. |
+| `DPDP_LEGAL_RESPONSE_DAYS` | optional | Whole days, 1-14, default **14** (the reply time in the Privacy Notice); any other value counts as 14. Becomes `due_at = received_at + N days` on grievance / data_request / review tickets. |
 
 ## The Worker's request (the contract with `workers/dpdp-inbound-mail`)
 
