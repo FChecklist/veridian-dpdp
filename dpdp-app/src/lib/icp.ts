@@ -21,6 +21,8 @@ export type IcpItem = {
   retentionDays: number | null; retentionNote: string | null; recipients: string | null
   agreementStatus: AgreementStatus | null; agreementRef: string | null; agreementOn: string | null
   flags: IcpFlagWire[]
+  /** 0782: what was decided for this line. A record only. */
+  disposition?: "delete" | "move_to_link" | null; dispositionLink?: string | null
 }
 /** What a person may send to dpdp_icp_save_item. Keys not present are left as they are; null clears a value. */
 export type IcpItemInput = Partial<Pick<IcpItem, "kind" | "name" | "whereHeld" | "holderLabel" | "principalType" | "children" | "purpose" | "lawfulBasis" | "sensitivity" | "retentionDays" | "retentionNote" | "recipients" | "agreementStatus" | "agreementRef" | "agreementOn">> & { id?: string }
