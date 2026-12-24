@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.2.10",
-  "released": "2026-12-17",
-  "change": "Release 0.2.10: console prefix kept private everywhere (no public page or robots entry names the console); English-default guard tests; public-facing privacy and email wording (PRs 49, 50, 51). No payment-flow change; payments stay off.",
+  "version": "0.2.11",
+  "released": "2026-12-24",
+  "change": "Release 0.2.11: public website wording only. New home page headline and tagline for CA, CS and audit firms, with the matching llms.txt and llms-full.txt text. No app, function logic or database change.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

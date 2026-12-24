@@ -40,6 +40,7 @@ import {
 // hosts are different, but the edition landings are public on both -- WO-012
 // §2 landed there first and this app must not quietly disagree with it.
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
+import { HERO_TITLE } from "./home-copy.mjs"
 // S-B2 (0.2.5 follow-up): the Next.js-host import "../../../src/lib/dpdp-public-surface" was removed here, and so was the one
 // test that used it (the edition-landings check). That path does not exist in this public-safe copy, so the whole file failed
 // to load (TS2307). The same test lives in FChecklist/compliance-tracker (dpdp-app/src/lib/public-surface.test.ts, identical
@@ -323,7 +324,7 @@ describe("the home page's three points (owner, 2026-10-01)", () => {
   const main = /<main class="chooser">([\s\S]*?)<\/main>/.exec(html)![1]
 
   test("the h1 and an ordered list of exactly three, 1 to 3, in the owner's words", () => {
-    expect(main).toContain(`<h1 class="chooser-title">Clients' DPDP data hygiene, confirmed every week, by a firm they trust.</h1>`)
+    expect(main).toContain(`<h1 class="chooser-title">${HERO_TITLE}</h1>`)
     expect(main).toContain("<h2>Three things to know about DPDP compliance</h2>")
     const list = /<ol class="lead-list hm-three">([\s\S]*?)<\/ol>/.exec(main)![1]
     const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1])
