@@ -222,6 +222,7 @@ type AiWorkLinkRecord = {
 type OrgState = {
   id: string; name: string; product: "firm" | "institution"; ownerEmail: string; client: boolean
   rows: StoredRow[]; groupMembers: string[]; groupAnswers: Record<string, Record<string, GroupAnswerKind>>
+  ownerInviteState?: "created" | "queued"
   history: HistoryEntryWire[]; setUpBy: { membershipId: string; email: string } | null; ownerConfirmedAt: string | null
   viewers: Record<string, ViewerFlags>
   aiWorkLinks: AiWorkLinkRecord[]
@@ -878,7 +879,7 @@ export function createMockClient(scenario?: string): DpdpClient {
             const caSub = who?.kind === "ca" && who.caSub ? who.caSub : org.setUpBy?.email === me ? "partner" : null
             if (!caSub) continue
             const live = org.rows.filter((r) => !r.na)
-            out.push({ org: { id: org.id, name: org.name, product: org.product }, caSub, done: live.filter((r) => r.yes).length, total: live.length, whereItIs: whereItIs(org), dataLocations: 0, ownerConfirmedAt: org.ownerConfirmedAt, setUpByMe: org.setUpBy?.email === me })
+            out.push({ org: { id: org.id, name: org.name, product: org.product }, caSub, done: live.filter((r) => r.yes).length, total: live.length, whereItIs: whereItIs(org), dataLocations: 0, ownerConfirmedAt: org.ownerConfirmedAt, setUpByMe: org.setUpBy?.email === me, ownerInviteState: org.ownerConfirmedAt ? null : org.ownerInviteState ?? null })
           }
           return ok(out)
         }
@@ -917,6 +918,7 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (product !== "firm" && product !== "institution") return fail("product must be 'firm' or 'institution'")
           const orgId = `org-client-${Object.keys(state.orgs).length + 1}`
           const org = makeOrg(orgId, name, product, { owner: ownerEmail, client: true, partner: me, setUpBy: { membershipId: `m-${orgId}-${me}`, email: me } })
+          if (ownerEmail) org.ownerInviteState = "created"
           state.orgs[orgId] = org
           const jobs = org.rows.length
           log(org, "organisation_created", `Organisation "${name}" created`)
@@ -928,6 +930,15 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (ownerEmail) log(home(), "membership_named_in_role", `Named ${ownerEmail} as owner`)
           save(state)
           return ok({ ok: true, orgId, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "org", jobs, ownerMembershipId: ownerEmail ? `m-${orgId}-owner` : null })
+        }
+        case "dpdp_queue_owner_invite": {
+          const org = orgOf(args?.p_org_id)
+          if (!org?.ownerInviteState) return fail("Not a member of this organisation")
+          const changed = org.ownerInviteState === "created"
+          org.ownerInviteState = "queued"
+          if (changed) log(org, "owner_invite_queued", "Owner invitation queued")
+          save(state)
+          return ok({ ok: true, inviteState: org.ownerInviteState, changed })
         }
         case "dpdp_org_setup": {
           const org = orgOf(args?.p_org_id)

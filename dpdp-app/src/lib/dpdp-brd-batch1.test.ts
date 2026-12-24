@@ -186,7 +186,7 @@ describe("migration folder hygiene (db/pending-migrations)", () => {
       "0766_dpdp_grievance_officer_designation.sql",
       "0767_dpdp_monday_digest_0900_ist.sql",
       "0768_dpdp_membership_app_runtime_no_write.sql",
-      "0769_dpdp_grievance_officer_target_30_days.sql", "0770_dpdp_event_append_only.sql", "0771_dpdp_events_without_email.sql",
+      "0769_dpdp_grievance_officer_target_30_days.sql", "0770_dpdp_event_append_only.sql", "0771_dpdp_events_without_email.sql", "0772_dpdp_owner_invite_state.sql",
     ])
   })
 
@@ -266,7 +266,7 @@ describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-
 
   test("minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file", () => {
     const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
-    expect(forward.length).toBe(8)
+    expect(forward.length).toBe(9)
     for (const f of forward) {
       expect(pending(f), f).toContain("\\set ON_ERROR_STOP on")
       // the setting must come before the transaction starts

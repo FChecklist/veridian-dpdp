@@ -76,6 +76,7 @@ declare
     'public.dpdp_partner_save_payout_details',
     'public.dpdp_pay_confirm',
     'public.dpdp_record_confirmed_payment',
+    'public.dpdp_queue_owner_invite',
     'public.dpdp_record_share_press',
     'public.dpdp_revoke_ai_link',
     'public.dpdp_revoke_org_invite',

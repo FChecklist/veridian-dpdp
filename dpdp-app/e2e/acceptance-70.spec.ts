@@ -764,7 +764,7 @@ test.describe("troles2 -- roles", () => {
     await page.getByRole("checkbox", { name: "Set it up for them — name the owner now", exact: true }).check()
     await expect(page.getByLabel("Owner’s email", { exact: true })).toBeVisible()
     await expect(page.getByText("They get the list you set up and a “looks right — confirm” screen on their first visit.", { exact: true })).toBeVisible()
-    await expect(page.getByText("The whole DPDP list is opened for them at once. Nothing is emailed to anybody yet.", { exact: true })).toBeVisible()
+    await expect(page.getByText("The whole DPDP list is opened for them at once.", { exact: true })).toBeVisible()
     await page.getByLabel("Client name", { exact: true }).fill("Joshi Motors")
     await page.getByLabel("Owner’s email", { exact: true }).fill("not-an-address")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
@@ -805,6 +805,7 @@ test.describe("troles2 -- roles", () => {
     await page.getByLabel("Owner’s email", { exact: true }).fill("suresh@vermatex.example")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
     await expect(row(page, /Verma Textiles/).getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
+    await expect(row(page, /Verma Textiles/).getByText("Owner invite: queued", { exact: true })).toBeVisible() // 0772
     await page.getByRole("button", { name: "← Back to my page", exact: true }).click()
     await expect(page.getByText("Named suresh@vermatex.example as owner", { exact: true })).toBeVisible()
     await expect(page.getByText('Organisation "Verma Textiles" created', { exact: true })).toBeVisible()
