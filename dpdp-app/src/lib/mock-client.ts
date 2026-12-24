@@ -1,4 +1,5 @@
 import type { AuthListener, AuthSession, DpdpClient, RpcResult } from "./client"
+import { CONTACT_KINDS } from "./dpdp-onepage/job-actions"
 import type { GroupAnswerKind } from "@/lib/dpdp-onepage/view-model"
 import { NOTE_MAX, charCount, dueBounds } from "@/lib/dpdp-onepage/job-actions"
 import { recallEdition } from "./landing"
@@ -790,6 +791,11 @@ export function createMockClient(scenario?: string): DpdpClient {
           row.isGroup = false
           log(org, "obligation_assigned", `Assigned "${row.what}" to ${email}`)
           save(state)
+          return ok({ ok: true })
+        }
+        case "dpdp_set_contact_kind": {
+          // drizzle 0773. The mock keeps no contact types; it only accepts the six values.
+          if (!CONTACT_KINDS.some(([value]) => value === args?.p_kind)) return fail("Not one of the contact types")
           return ok({ ok: true })
         }
         case "dpdp_mark_not_applicable": {

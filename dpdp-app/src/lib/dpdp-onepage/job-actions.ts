@@ -11,6 +11,17 @@ import { isToday, type ObligationRow, type ViewerContext } from "./view-model"
 
 export type JobActionKind = "note" | "assign" | "due" | "na"
 
+/** The six contact types (0773, dpdp.membership.contact_kind): the stored value and the words shown. */
+export const CONTACT_KINDS = [
+  ["customer", "Customer"],
+  ["vendor", "Vendor"],
+  ["employee", "Employee"],
+  ["associate", "Associate"],
+  ["non_employee_associate", "Non-employee associate"],
+  ["third_party_associate", "Third-party associate"],
+] as const
+export type ContactKind = (typeof CONTACT_KINDS)[number][0]
+
 /** A note can be 1000 characters (dpdp_add_note). */
 export const NOTE_MAX = 1000
 /** A new due date must fall within this window of India's today (dpdp_set_due_date). */
@@ -35,7 +46,7 @@ export function availableActions(row: ObligationRow, viewer: ViewerContext): Job
 export type JobActionHandlers = {
   onSaved?: (message: string) => void
   onNote?: (obligationId: string, text: string) => Promise<void>
-  onAssign?: (obligationId: string, email: string) => Promise<void>
+  onAssign?: (obligationId: string, email: string, contactKind?: ContactKind) => Promise<void>
   onSetDue?: (obligationId: string, dueOn: string) => Promise<void>
   onNotApplicable?: (obligationId: string, reason: string) => Promise<void>
 }

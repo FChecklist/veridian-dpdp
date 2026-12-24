@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0772 and runs the assertion files in db/tests.
+# pending migrations 0764 to 0775 and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -139,6 +139,26 @@ down772="$root/db/pending-migrations/down/0772_dpdp_owner_invite_state.down.sql"
 echo "== 0772 up (owner invite state)"
 apply_file "$up772"
 apply_file "$up772"
+# An organisation that exists before 0774, for the back-fill dry run.
+psql_run -f "$here/0774_pre_fixture.sql"
+# 0773: contact type. Applied twice.
+up773="$root/db/pending-migrations/0773_dpdp_contact_kind.sql"
+down773="$root/db/pending-migrations/down/0773_dpdp_contact_kind.down.sql"
+echo "== 773 up"
+apply_file "$up773"
+apply_file "$up773"
+# 0774: starter list at creation. Applied twice.
+up774="$root/db/pending-migrations/0774_dpdp_icp_starter_at_creation.sql"
+down774="$root/db/pending-migrations/down/0774_dpdp_icp_starter_at_creation.down.sql"
+echo "== 774 up"
+apply_file "$up774"
+apply_file "$up774"
+# 0775: recipient groups. Applied twice.
+up775="$root/db/pending-migrations/0775_dpdp_recipient_groups.sql"
+down775="$root/db/pending-migrations/down/0775_dpdp_recipient_groups.down.sql"
+echo "== 775 up"
+apply_file "$up775"
+apply_file "$up775"
 echo "== 0765 and 0769 assertions"
 psql_run -f "$here/0765_0769_assertions.sql"
 echo "== 0766 assertions (designation column)"
@@ -172,6 +192,13 @@ echo "guard stopped the rollback with P0001, as expected"
 psql_run -f "$here/0764_rollback_guard_clear.sql"
 
 if [ "$mode" = "full" ]; then
+  echo "== 0775, 0774, 0773 down, then up again (rollback round trip)"
+  psql_run -f "$down775"
+  psql_run -f "$down774"
+  psql_run -f "$down773"
+  apply_file "$up773"
+  apply_file "$up774"
+  apply_file "$up775"
   echo "== 0772 down, then up again (rollback round trip)"
   psql_run -f "$down772"
   psql_run -c "do \$\$ begin if exists (select 1 from information_schema.columns where table_schema = 'dpdp' and table_name = 'membership' and column_name = 'invite_state') then raise exception 'ASSERT FAILED: invite_state still there'; end if; end \$\$"
@@ -196,6 +223,8 @@ if [ "$mode" = "full" ]; then
   echo "== 0768 up again (idempotency: applied twice)"
   apply_file "$up768"
   apply_file "$up768"
+  apply_file "$up771"
+  apply_file "$up774"
 fi
 
 # The no-e-mail check at the end looks at every History row written from here on. It starts after the rollback round trip,
@@ -215,4 +244,9 @@ echo "== 0772: owner invite state, allowlist and dry run (DPDP-025, DPDP-026)"
 psql_run -f "$here/0772_owner_invite_state.test.sql"
 echo "== 0771: no History writer puts an e-mail address into a new row (F-2)"
 psql_run -f "$here/0771_no_email_in_events.test.sql"
+echo "== 0773 to 0775: contact type, starter list, recipient groups (DPDP-029, 031, 046, 047, 049, 050)"
+psql_run -f "$here/0773_0775_contact_groups.test.sql"
+echo "== starter back-fill dry run (DPDP-048): counts only, nothing committed"
+psql_run -f "$root/db/backfill/icp_starter_backfill_dryrun.sql"
+psql_run -c "do \$\$ begin if exists (select 1 from dpdp.icp_item where org_id = 'org_bf') then raise exception 'ASSERT FAILED: the dry run wrote rows'; end if; end \$\$"
 echo "PASS: all assertion files ($mode)"

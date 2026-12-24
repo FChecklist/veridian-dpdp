@@ -70,6 +70,14 @@ test.describe("control controls on the person's own page -- by accessible names"
     await expect(page.getByText(note)).toBeVisible()
   })
 
+  test("owner: the person form offers all six contact types", async ({ page }) => {
+    await seed(page, "owner-live")
+    await openRowOffering(page, ALL_FOUR)
+    await page.getByRole("tab", { name: "Give to someone", exact: true }).click()
+    await expect(page.getByLabel("Contact type (optional)", { exact: true }).locator("option")).toHaveText(
+      ["Not set", "Customer", "Vendor", "Employee", "Associate", "Non-employee associate", "Third-party associate"])
+  })
+
   test("every row's button names its own control, so thirty of them can be told apart by ear", async ({ page }) => {
     await seed(page, "owner-live")
     const names = await page.getByRole("button", MORE_OR_CLOSE).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))
