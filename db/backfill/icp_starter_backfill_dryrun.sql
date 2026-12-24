@@ -1,4 +1,4 @@
--- DPDP-048: DRY RUN of the starter-list back-fill for existing organisations. Needs 0774. Prints counts only.
+-- DPDP-048: DRY RUN of the starter-list back-fill for existing organisations. Needs 0774 (0793 for all 12 items). Prints counts only.
 -- It adds the rows, runs the rollback that removes ONLY those rows, shows that the count is back, and then
 -- ROLLS BACK the whole transaction. Nothing is committed. There is deliberately no committing version here.
 \set ON_ERROR_STOP on
@@ -13,6 +13,9 @@ create temp table bf_added on commit drop as
                 order by (m.id = o.set_up_by_membership_id) desc nulls last, m.created_at, m.id limit 1) x on true
   join dpdp.membership m on m.id = x.id;
 select count(*) filter (where n > 0) as organisations_to_fill, coalesce(sum(n), 0) as items_to_add from bf_added;
+-- How many different names the run adds (12 with 0793, when an organisation has no list yet).
+select count(distinct lower(btrim(i.name))) as names_covered from dpdp.icp_item i where not exists (select 1 from bf_before b where b.id = i.id) \gset
+\echo names_covered: :names_covered
 -- Rollback of a back-fill: only the rows this run added, and the register rows mirrored from them.
 create temp table bf_new on commit drop as
   select i.id, i.category_id from dpdp.icp_item i where not exists (select 1 from bf_before b where b.id = i.id);
