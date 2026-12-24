@@ -17,6 +17,17 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- GUARD: the live project already has this change under other names (trigger
+-- consent_token_protect; dpdp.token_sha256(p_plain), which cannot be renamed by
+-- "create or replace"). There this file does nothing.
+do $guard$
+begin
+if exists (select 1 from pg_trigger where tgrelid = 'dpdp.consent_token'::regclass and tgname = 'consent_token_protect') then
+  raise notice 'down/0765: already applied (consent_token_protect), nothing to do';
+  return;
+end if;
+
+execute $stmt$
 create or replace function public.dpdp_parent_consent_preview(p_token text)
 returns jsonb
 language plpgsql security definer
@@ -71,7 +82,9 @@ begin
   );
 end
 $$;
+$stmt$;
 
+execute $stmt$
 create or replace function public.dpdp_parent_consent(p_token text, p_answer text)
 returns jsonb
 language plpgsql security definer
@@ -105,5 +118,8 @@ begin
   return jsonb_build_object('ok', true, 'answer', p_answer);
 end
 $$;
+$stmt$;
+end
+$guard$;
 
 commit;

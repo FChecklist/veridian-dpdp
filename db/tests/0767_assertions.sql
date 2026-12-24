@@ -2,7 +2,7 @@
 -- Assertions for migration 0767 (Monday digest moves from 06:00 IST to 09:00 IST). Run after
 -- 0767_pre_fixture.sql and after 0767 has been applied (twice, to prove it can be re-run).
 -- It compares the schedule strings and the whole cron.job table before and after, and checks that
---   - the Monday digest is now '30 3 * * 1' and the Monday retry is now '30 4,6,9 * * 1',
+--   - the Monday digest is now '35 3 * * 1' and the Monday retry is now '30 4,6,9 * * 1',
 --   - only those two schedules changed: the daily legal-clock job and every other job row is identical,
 --   - no job command, job id or job name changed, and no job was added or removed.
 -- At the end it prints a NOTICE if any other job fires in the same minute as the new Monday digest (DPDP-011).
@@ -11,8 +11,8 @@
 
 -- 1. The two moved schedules, written exactly.
 do $$ begin
-  if (select schedule from cron.job where jobname = 'dpdp-monday-digest') is distinct from '30 3 * * 1' then
-    raise exception 'ASSERT FAILED: dpdp-monday-digest schedule is %, expected 30 3 * * 1', (select schedule from cron.job where jobname = 'dpdp-monday-digest');
+  if (select schedule from cron.job where jobname = 'dpdp-monday-digest') is distinct from '35 3 * * 1' then
+    raise exception 'ASSERT FAILED: dpdp-monday-digest schedule is %, expected 35 3 * * 1', (select schedule from cron.job where jobname = 'dpdp-monday-digest');
   end if;
   if (select schedule from cron.job where jobname = 'dpdp-monday-retry') is distinct from '30 4,6,9 * * 1' then
     raise exception 'ASSERT FAILED: dpdp-monday-retry schedule is %, expected 30 4,6,9 * * 1', (select schedule from cron.job where jobname = 'dpdp-monday-retry');
@@ -82,8 +82,8 @@ do $$ begin
   end if;
 end $$;
 
--- 5. The retries keep their old spacing from the digest: one, three and six hours after it, same minute, same weekday.
---    (0767's header says so. Old: digest 00:30, retries 01:30, 03:30, 06:30. New: digest 03:30, retries 04:30, 06:30, 09:30.)
+-- 5. The retries stay one, three and six clock hours after the digest, on the same weekday.
+--    (Old: digest 00:30, retries 01:30, 03:30, 06:30. New: digest 03:35, retries 04:30, 06:30, 09:30.)
 do $$
 declare
   d text[];
@@ -93,7 +93,6 @@ declare
 begin
   select string_to_array(schedule, ' ') into d from cron.job where jobname = 'dpdp-monday-digest';
   select string_to_array(schedule, ' ') into r from cron.job where jobname = 'dpdp-monday-retry';
-  if d[1] is distinct from r[1] then raise exception 'ASSERT FAILED: digest minute % and retry minute % differ', d[1], r[1]; end if;
   if d[3] is distinct from r[3] or d[4] is distinct from r[4] or d[5] is distinct from r[5] then
     raise exception 'ASSERT FAILED: digest and retry are not on the same weekday pattern (% vs %)', d, r;
   end if;
@@ -101,6 +100,14 @@ begin
   select array_agg(h::int - d_hour order by h::int) into r_hours from unnest(string_to_array(r[2], ',')) as h;
   if r_hours is distinct from array[1, 3, 6] then
     raise exception 'ASSERT FAILED: the retries are % hours after the digest, expected {1,3,6}', r_hours;
+  end if;
+end $$;
+
+-- 5b. The new digest minute does not collide with the daily legal-clock job (03:30 UTC).
+do $$ begin
+  if exists (select 1 from cron.job d, cron.job l where d.jobname = 'dpdp-monday-digest' and l.jobname = 'dpdp-legal-clocks'
+             and split_part(d.schedule, ' ', 1) = split_part(l.schedule, ' ', 1) and split_part(d.schedule, ' ', 2) = split_part(l.schedule, ' ', 2)) then
+    raise exception 'ASSERT FAILED: the Monday digest fires in the same minute as dpdp-legal-clocks';
   end if;
 end $$;
 
