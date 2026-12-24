@@ -42,10 +42,10 @@ language sql immutable
 set search_path = ''
 as $$
   select encode(sha256(convert_to(coalesce(p_raw, ''), 'UTF8')), 'hex')
-$$
+$$;
 $stmt$;
 execute $stmt$
-revoke all on function dpdp.token_sha256(text) from public, anon, authenticated
+revoke all on function dpdp.token_sha256(text) from public, anon, authenticated;
 $stmt$;
 
 -- 2. The column that holds the hash. It is nullable on purpose: a row
@@ -53,10 +53,10 @@ $stmt$;
 --    is switched; the trigger in step 3b fills it. The plain token column
 --    must now allow null, because it is emptied below (it was NOT NULL).
 execute $stmt$
-alter table dpdp.consent_token add column if not exists token_hash text
+alter table dpdp.consent_token add column if not exists token_hash text;
 $stmt$;
 execute $stmt$
-alter table dpdp.consent_token alter column token drop not null
+alter table dpdp.consent_token alter column token drop not null;
 $stmt$;
 
 -- 3. Fill the hash for every row that already exists, so links that were
@@ -64,7 +64,7 @@ $stmt$;
 execute $stmt$
 update dpdp.consent_token
    set token_hash = dpdp.token_sha256(token)
- where token_hash is null and token is not null
+ where token_hash is null and token is not null;
 $stmt$;
 
 -- 3b. From here on the plain token is never stored. The trigger works out the
@@ -84,29 +84,29 @@ begin
   end if;
   return new;
 end
-$$
+$$;
 $stmt$;
 execute $stmt$
-revoke all on function dpdp.consent_token_keep_hash_only() from public, anon, authenticated
+revoke all on function dpdp.consent_token_keep_hash_only() from public, anon, authenticated;
 $stmt$;
 execute $stmt$
-drop trigger if exists consent_token_keep_hash_only on dpdp.consent_token
+drop trigger if exists consent_token_keep_hash_only on dpdp.consent_token;
 $stmt$;
 execute $stmt$
 create trigger consent_token_keep_hash_only
   before insert or update on dpdp.consent_token
-  for each row execute function dpdp.consent_token_keep_hash_only()
+  for each row execute function dpdp.consent_token_keep_hash_only();
 $stmt$;
 
 -- 3c. Clear the plain token on the rows that exist now (their hash was filled in step 3).
 execute $stmt$
-update dpdp.consent_token set token = null where token is not null
+update dpdp.consent_token set token = null where token is not null;
 $stmt$;
 
 -- 4. One hash, one row. Same idea as email_token_token_hash_unique (0426).
 --    Rows with no hash yet (null) do not clash with each other.
 execute $stmt$
-create unique index if not exists consent_token_token_hash_unique on dpdp.consent_token (token_hash)
+create unique index if not exists consent_token_token_hash_unique on dpdp.consent_token (token_hash);
 $stmt$;
 
 -- 5. The two readers that still looked the link up by the plain token now
@@ -167,7 +167,7 @@ begin
     'canWithdraw', (v_t.acted_at is not null)
   );
 end
-$$
+$$;
 $stmt$;
 
 execute $stmt$
@@ -203,7 +203,7 @@ begin
   perform public.dpdp__append_event(v_c.org_id, null, 'A person on a link', 'consent_recorded', 'Recorded 1 answer(s)');
   return jsonb_build_object('ok', true, 'answer', p_answer);
 end
-$$
+$$;
 $stmt$;
 end
 $guard$;

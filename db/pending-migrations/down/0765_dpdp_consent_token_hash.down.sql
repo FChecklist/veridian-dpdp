@@ -81,7 +81,7 @@ begin
     'canWithdraw', (v_t.acted_at is not null)
   );
 end
-$$
+$$;
 $stmt$;
 
 execute $stmt$
@@ -117,7 +117,7 @@ begin
   perform public.dpdp__append_event(v_c.org_id, null, 'A person on a link', 'consent_recorded', 'Recorded 1 answer(s)');
   return jsonb_build_object('ok', true, 'answer', p_answer);
 end
-$$
+$$;
 $stmt$;
 end
 $guard$;
