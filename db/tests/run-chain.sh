@@ -433,6 +433,23 @@ for f in "$p8" "$p10" "$root/db/pending-migrations/down/0798_dpdp_points_records
   if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
 done
 psql_run -c "do \$\$ begin if to_regprocedure('dpdp.client_exit_before_0801(text,text)') is null or position('undo_exit' in pg_get_functiondef('dpdp.offboarding_ends_firm_client()'::regprocedure)) = 0 or to_regprocedure('public.dpdp_client_exit_cancel(text)') is null then raise exception 'ASSERT FAILED: a refused file changed something'; end if; end \$\$"
+# Steps from 0802 on: each applied twice, rolled back, applied again, then its own assertions (a test file of the same name).
+for m in "$root"/db/pending-migrations/080[2-9]_*.sql; do
+  [ -e "$m" ] || continue
+  n="$(basename "$m" .sql)"
+  echo "== $n up (twice), down, up again, assertions"
+  apply_file "$m"
+  apply_file "$m"
+  psql_run -f "$root/db/pending-migrations/down/$n.down.sql"
+  apply_file "$m"
+  if [ -e "$here/$n.test.sql" ]; then psql_run -f "$here/$n.test.sql"; fi
+done
+if [ -e "$root/db/pending-migrations/0803_dpdp_change_firm.sql" ]; then
+  echo "== with 0802 and 0803 applied, 0800 and 0801 refuse to roll back"
+  for f in "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql" "$root/db/pending-migrations/down/0801_dpdp_billing_after_exit.down.sql"; do
+    if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
+  done
+fi
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

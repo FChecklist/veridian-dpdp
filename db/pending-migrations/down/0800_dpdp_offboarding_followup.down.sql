@@ -6,6 +6,13 @@ begin;
 set local lock_timeout = '5s';
 do $$
 begin
+  if to_regprocedure('dpdp.is_client_org(text)') is not null then
+    raise exception 'Roll back migrations 0803 and 0802 before 0800';
+  end if;
+end
+$$;
+do $$
+begin
   if to_regprocedure('dpdp.undo_exit(text)') is not null then
     raise exception 'Roll back migration 0801 before 0800';
   end if;

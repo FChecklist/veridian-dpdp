@@ -6,6 +6,7 @@ import {
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import { fetchClientRisks } from "./lib/followups"
+import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
@@ -601,6 +602,8 @@ function Page({
       </div>
       {myDataOpen && <MyData client={client} onClose={() => setMyDataOpen(false)} />}
       {viewer.kind === "owner" && <ProfileCard client={client} orgId={org.id} />}
+      {viewer.kind === "owner" && <ChangeFirm key={`firm-${org.id}`} client={client} orgId={org.id} />}
+      <FirmChangeOffers client={client} onAccepted={refetch} />
       {draft && <DraftConfirm client={client} draft={draft} onDone={refetch} onDismiss={onDraftDone} />}
       {undo && <AiUndoConfirm client={client} undo={undo} onDone={refetch} onDismiss={onUndoDone} />}
       {body}

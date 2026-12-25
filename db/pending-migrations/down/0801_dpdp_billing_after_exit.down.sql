@@ -6,6 +6,13 @@ begin;
 set local lock_timeout = '5s';
 do $$
 begin
+  if to_regprocedure('public.dpdp_firm_change_accept(text)') is not null then
+    raise exception 'Roll back migration 0803 before 0801';
+  end if;
+end
+$$;
+do $$
+begin
   if to_regprocedure('dpdp.client_exit_before_0801(text,text)') is not null then
     update dpdp.org_offboarding set state = 'cancelled' where state = 'exporting' and started_by = 'owner';
     drop function public.dpdp_client_exit(text, text);
