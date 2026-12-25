@@ -48,7 +48,7 @@ import { type Deps as LedgerDeps, type LedgerEvent, attemptStatusOfEntity, build
 import {
   type AttemptFacts, type CapturedPayment, type Interval, CONSENT_REQUIRED_BODY, buildCentralOrderBody, buildCheckoutOptions, capturedFromCentral, corsHeadersFor, decideWebhook, entityFromCentral,
   httpStatusFor, webhookStatusFor, parseCentralOrder, parseCreateRequest, parseVerifyRequest, parseWebhookEvent, readTermsConsent, receiptFor, txnIdOf,
-  verifyWebhookSignature, CENTRAL_SITE, PAYMENT_UNCONFIRMED,
+  verifyWebhookSignature, CENTRAL_SITE, PAYMENT_UNCONFIRMED, asksForOneMessage,
 } from "./logic.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
@@ -178,9 +178,17 @@ async function createLink(req: Request, cors: Record<string, string>): Promise<R
 // POST /dpdp-pay/verify -- the browser reports Razorpay's signed result; the central service checks it and asks Razorpay
 // ---------------------------------------------------------------------
 async function verify(req: Request, cors: Record<string, string>): Promise<Response> {
-  if (!PAY_SERVICE_KEY) return json({ error: PAYMENT_UNCONFIRMED, code: "not_enabled" }, 503, cors)
+  const oneMessage = asksForOneMessage(await req.clone().text())
+  const res = await verifyAnswer(req, cors)
+  if (!oneMessage || res.ok) return res
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  return json({ ...body, error: PAYMENT_UNCONFIRMED }, res.status, cors)
+}
+
+async function verifyAnswer(req: Request, cors: Record<string, string>): Promise<Response> {
+  if (!PAY_SERVICE_KEY) return json({ error: NOT_ENABLED, code: "not_enabled" }, 503, cors)
   const raw = await req.text()
-  if (raw.length > 4096) return json({ error: PAYMENT_UNCONFIRMED }, 413, cors)
+  if (raw.length > 4096) return json({ error: "Request too large" }, 413, cors)
   let body: unknown
   try {
     body = JSON.parse(raw)
@@ -188,7 +196,7 @@ async function verify(req: Request, cors: Record<string, string>): Promise<Respo
     body = null
   }
   const v = parseVerifyRequest(body)
-  if (!v.ok) return json({ error: PAYMENT_UNCONFIRMED }, 400, cors)
+  if (!v.ok) return json({ error: "We could not match this payment." }, 400, cors)
   // The central service (IT Services by Rajat Agarwal) checks Razorpay's signature, asks Razorpay what really happened, captures an authorized payment and records it
   // in its one ledger; the browser's word is never enough. We then book what IT answered, against OUR attempt (found by the order id; its amount and currency must equal what we asked for).
   let res: Response
@@ -198,26 +206,25 @@ async function verify(req: Request, cors: Record<string, string>): Promise<Respo
       body: JSON.stringify({ site: CENTRAL_SITE, razorpay_order_id: v.orderId, razorpay_payment_id: v.paymentId, razorpay_signature: v.signature }),
     })
   } catch {
-    return json({ error: PAYMENT_UNCONFIRMED }, 502, cors)
+    return json({ error: "We could not reach the payment service to confirm. Your payment is safe; check again in a minute." }, 502, cors)
   }
   const answer: unknown = await res.json().catch(() => null)
-  if (res.status === 400) return json({ error: PAYMENT_UNCONFIRMED }, 400, cors)
-  if (res.status === 404 || res.status === 409) return json({ error: PAYMENT_UNCONFIRMED }, 400, cors)
+  if (res.status === 400) return json({ error: "The payment could not be verified. If money was taken, write to us with your payment ID." }, 400, cors)
+  if (res.status === 404 || res.status === 409) return json({ error: "The payment details did not match the order." }, 400, cors)
   if (!res.ok) {
     if (res.status === 401) console.error(KEY_REJECTED)
     else console.warn(`dpdp-pay: central verify answered HTTP ${res.status}`) // status only
-    return json({ error: PAYMENT_UNCONFIRMED }, 502, cors)
+    return json({ error: "We could not reach the payment service to confirm. Your payment is safe; check again in a minute." }, 502, cors)
   }
   const outcome = capturedFromCentral(answer, v.orderId)
-  if (outcome.kind === "mismatch") return json({ error: PAYMENT_UNCONFIRMED }, 400, cors)
+  if (outcome.kind === "mismatch") return json({ error: "The payment details did not match the order." }, 400, cors)
   await recordPaymentEntity(entityFromCentral(answer)) // ledger C: this attempt, whatever its outcome (captured, authorized or failed)
   if (outcome.kind === "pending") return json({ confirming: true }, 202, cors)
-  if (outcome.kind === "failed") return json({ error: PAYMENT_UNCONFIRMED }, 402, cors)
+  if (outcome.kind === "failed") return json({ error: `The payment is ${outcome.status}. Nothing was charged to your order.` }, 402, cors)
 
   const r = await recordCaptured(outcome.payment)
   if (r.status < 300) await background(ledgerTick(ledgerDeps(serviceClient())))
-  // Booking can also refuse or fail here; the payer still reads only the agreed sentence.
-  return json(r.status < 300 ? r.body : { ...r.body, error: PAYMENT_UNCONFIRMED }, r.status, cors)
+  return json(r.body, r.status, cors)
 }
 
 // ---------------------------------------------------------------------

@@ -4,7 +4,8 @@ Newest first. One entry per release: version, release date, then what / why / wh
 
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed)
 
-- Changed: after the payment window, the panel and `dpdp-pay/verify` use one sentence when a payment cannot be confirmed. The function and the app take effect only when deployed.
+- Changed: after the payment window, the app and `dpdp-pay/verify` use one sentence when a payment cannot be confirmed, and the payment screens do not ask to pay again beside it. The frame's messages from before a payment window opens keep their own words.
+- Deploy order: the app first, then the `dpdp-pay` function. The function uses the new sentence only for an app that asks for it, so an app built earlier still gets the texts it can explain if the order is reversed.
 - Docs: corrected two sentences in `docs/invite-approval-deploy-order.md`.
 
 ## Unreleased - CHG-DPDP-20261225-001 (no version bump, not deployed)

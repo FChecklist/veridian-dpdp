@@ -737,7 +737,7 @@ export type OnlinePaymentConfirm = { ok: true } | { ok: false; error: string }
 export async function confirmOnlinePayment(resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<OnlinePaymentConfirm> {
   for (let i = 0; i < 30; i++) {
     try {
-      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/dpdp-pay/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(resp) })
+      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/dpdp-pay/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...resp, oneMessage: true }) })
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
       if (res.status === 200 && body.ok) return { ok: true }
       if (res.status !== 202 && res.status !== 502) break // whatever the server said, the window has finished: one sentence only

@@ -7,6 +7,12 @@
 
 import { PAYMENT_UNCONFIRMED } from "./payer-wording"
 
+/** The two messages the pay frame (itservices payframe/pay.js) sends before any payment can be made. */
+const NEVER_OPENED = [
+  "Could not reach the payment service. Check your internet and try again.",
+  "Could not open the payment window. Please try again.",
+]
+
 export type PaidResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
 
 /** Why the window ended without a payment. `cancelled` = the buyer closed it (nothing charged, nothing to explain). */
@@ -50,7 +56,9 @@ export function payViaFrame(hop: string, opts: Record<string, unknown>): Promise
       } else if (d.t === "dismissed") {
         done(() => reject(new PayFrameError("Payment was cancelled. Nothing was charged.", true)))
       } else if (d.t === "failed") {
-        done(() => reject(new PayFrameError(PAYMENT_UNCONFIRMED, false, true)))
+        const said = String(d.message || "")
+        // The frame also says "failed" when its window never opened. No payment was tried then, so its own words stay.
+        done(() => reject(NEVER_OPENED.includes(said) ? new PayFrameError(said) : new PayFrameError(PAYMENT_UNCONFIRMED, false, true)))
       } else if (d.t === "paid" && d.resp && d.resp.razorpay_order_id && d.resp.razorpay_payment_id && d.resp.razorpay_signature) {
         const r = d.resp as PaidResponse
         done(() => resolve(r))

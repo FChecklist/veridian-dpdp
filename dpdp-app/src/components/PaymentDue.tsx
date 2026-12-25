@@ -4,6 +4,7 @@ import { fetchMyAccount, lockedAnswerGrievance, lockedDownload, lockedRecordBrea
 import type { MyAccountPayload } from "@/lib/rpc-types"
 import { dueLine, formatRupees, PAYMENT_PENDING_FOR_STAFF, yearAsMonthlyPhrase, yearOffLabel } from "@/lib/billing-state"
 import { BillingPanel } from "./BillingPanel"
+import { readHold } from "@/lib/pay-hold"
 import { Card } from "./Screens"
 import { GuidedError } from "@/components/GuidedError"
 
@@ -36,6 +37,7 @@ function downloadJson(name: string, data: unknown) {
 export function PaymentDue({ client, email, onSignOut, onRetry }: { client: DpdpClient; email: string | null; onSignOut: () => void; onRetry: () => void }) {
   const [account, setAccount] = useState<MyAccountPayload | null | undefined>(undefined)
   const [showPay, setShowPay] = useState(false)
+  const [heldNow, setHeldNow] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -66,6 +68,7 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
   const isOwner = account?.hasAccount === true && account.money != null
   const orgId = account?.orgId ?? null
   const amount = account && account.hasAccount && account.money ? account.money : null
+  const held = heldNow || (orgId !== null && readHold(orgId) !== null) // a payment not confirmed: no words or button asking to pay
 
   return (
     <Card icon="🕊️" title="Payment due">
@@ -83,12 +86,16 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
         <b style={{ color: "var(--dpdp-ink)" }}>Pay</b>
         {isOwner ? (
           <>
+            {!held && (
+            <>
             <p style={{ margin: "6px 0 10px", fontSize: 13.5 }}>
               {amount ? <>Your plan is {formatRupees(amount.monthPaise)} a month, or {formatRupees(amount.yearPaise)} for a year{yearOffLabel(amount.yearlyMonthsCharged) ? ` (${yearOffLabel(amount.yearlyMonthsCharged)}${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged) ? `, ${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged)}` : ""})` : ""}. That is the whole amount; GST is not charged.{amount.offerLabel ? ` ${amount.offerLabel}.` : ""} </> : null}
               Pay online: Razorpay's window opens, you pay, and everything opens again as soon as the payment is confirmed.
             </p>
             <button type="button" style={primary} onClick={() => setShowPay(true)} aria-expanded={showPay}>Pay now</button>
-            {showPay && orgId && <div style={{ marginTop: 12 }}><BillingPanel client={client} orgId={orgId} inline onPaid={() => { setMsg("Opening your screens again…"); window.setTimeout(onRetry, 1800) }} /></div>}
+            </>
+            )}
+            {(showPay || held) && orgId && <div style={{ marginTop: 12 }}><BillingPanel client={client} orgId={orgId} inline onPaid={() => { setMsg("Opening your screens again…"); window.setTimeout(onRetry, 1800) }} onHold={() => setHeldNow(true)} /></div>}
           </>
         ) : (
           <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>
