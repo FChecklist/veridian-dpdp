@@ -38,7 +38,7 @@ update dpdp.account set paid_until = (now() at time zone 'UTC') + interval '30 d
 select public.dpdp_client_exit(:'client', 'Billing Client');
 select public.dpdp_client_exit_cancel(:'client');
 select zz_b.as_user('b-ca@fixture.test');
-select public.dpdp_icp_followups(:'client') is not null;
+select zz_b.ok(exists (select 1 from jsonb_array_elements(public.dpdp_my_clients()) c where c -> 'org' ->> 'id' = :'client'), 'the firm sees the client again');
 select zz_b.ok(dpdp.org_billing_state(:'client') = 'ACTIVE', 'follows the firm');
 select zz_b.ok(to_regprocedure('public.dpdp_open_own_account(text,text,boolean)') is null, 'no own-account path');
 
