@@ -5,11 +5,12 @@
 import { looksLikePerson, mondayOf, type IcpStage } from "./icp"
 import { grievanceOfficerDueOn } from "./icp-prove"
 import type { IcpMockHost, IcpMockState } from "./icp-mock"
+import type { FollowupMockState } from "./followups-mock"
 import type {
   ArrivedVia, BreachInput, BreachUpdate, BreachWire, ErasureInput, ErasureWire, EvidenceInput, EvidencePack, EvidenceWire, ProveCounts, ProveOverview, RequestInput, RequestOutcome, RequestWire, VendorWire,
 } from "./icp-prove"
 
-export type ProveMockState = { evidence: EvidenceWire[]; breaches: BreachWire[]; requests: RequestWire[]; erasures: ErasureWire[] }
+export type ProveMockState = { evidence: EvidenceWire[]; breaches: BreachWire[]; requests: RequestWire[]; erasures: ErasureWire[]; followups?: FollowupMockState }
 type Result = { data: unknown; error: null } | { data: null; error: { message: string; code?: string } }
 const ok = (data: unknown): Result => ({ data, error: null })
 const fail = (message: string, code?: string): Result => ({ data: null, error: { message, code } })

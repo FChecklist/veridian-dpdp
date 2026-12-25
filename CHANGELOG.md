@@ -4,6 +4,11 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
+
+- Added (points 21, 23, 24, 27, 30 to 37 of docs/dpdp-points-19-37.md), migration 0798: first-reply record and grievances on the daily clock list; detailed report on the breach clock; notice to affected people with four parts and a print view; retention start date and a daily step that creates one deletion task; told-on date before a deletion is marked done; inside or outside India on register lines and in the evidence pack; renewal date on proof records; a firm view of open and late items per client; a stored internal review; an owner-run client exit.
+- The new database step must be applied before the app and the dpdp-monday-email function that use it are deployed.
+
 ## Unreleased - CHG-DPDP-20261225-002 (no version bump, not run on any live database)
 
 - Added (DPDP-096): a committing back-fill of the starter list for existing organisations and its rollback by run id (`db/backfill/`). The rollback keeps any row somebody has used. Running it needs the owner's approval.

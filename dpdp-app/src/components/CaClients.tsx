@@ -1,10 +1,11 @@
 import "./onepage/dpdp-onepage-tokens.css"
-import { useState, useTransition, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react"
 import type { CaClient } from "@/lib/api"
 import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { firmRow } from "@/lib/dashboard-rules"
+import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
 
 // Plain words for the stored invite state. Invitations are only recorded so far, never sent.
 const OWNER_INVITE_LABEL: Record<string, string> = { created: "Not sent yet", queued: "Not sent yet", sent: "Sent", delivered: "Delivered", failed: "Could not be sent" }
@@ -175,8 +176,9 @@ function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
 }
 
 export function CaClients({
-  clients, onOpen, onCreate, onBack, refetch,
+  clients, onOpen, onCreate, onBack, refetch, loadRisks,
 }: {
+  loadRisks?: () => Promise<ClientRisk[]>
   clients: CaClient[]
   onOpen: (orgId: string) => void
   onCreate: (c: NewClient) => Promise<void>
@@ -186,6 +188,17 @@ export function CaClients({
   const [adding, setAdding] = useState(false)
   // The server sends no "pending since" date for a client yet, so the Age column appears only when a row really has one.
   const showAge = clients.some((c) => firmRow(c).ageDays !== null)
+  // Open and late items per client; the column and the urgency order appear only once the counts have arrived.
+  const [risks, setRisks] = useState<Map<string, ClientRisk> | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    loadRisks?.().then(
+      (list) => { if (!cancelled && list.length > 0) setRisks(new Map(list.map((r) => [r.orgId, r]))) },
+      () => {},
+    )
+    return () => { cancelled = true }
+  }, [loadRisks, clients])
+  const ordered = risks ? [...clients].sort((a, b) => riskScore(risks.get(b.org.id)) - riskScore(risks.get(a.org.id))) : clients
 
   return (
     <div className="dpdp-onepage">
@@ -211,13 +224,13 @@ export function CaClients({
             <table className="w-full border-collapse" style={{ minWidth: 640 }}>
               <thead>
                 <tr>
-                  {["Client", "As", "Done", "Where it is", "Next step with", ...(showAge ? ["Age"] : []), ""].map((h, i) => (
+                  {["Client", "As", "Done", "Where it is", "Next step with", ...(showAge ? ["Age"] : []), ...(risks ? ["Needs attention"] : []), ""].map((h, i) => (
                     <th key={i} className="text-left whitespace-nowrap" style={{ background: "#F8F9FC", color: "var(--dpdp-ink3)", fontSize: 12, fontWeight: 600, padding: 12, borderBottom: "1px solid var(--dpdp-line)" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {clients.map((c) => {
+                {ordered.map((c) => {
                   const pct = c.total ? Math.round((c.done / c.total) * 100) : 0
                   const dash = firmRow(c)
                   return (
@@ -239,6 +252,7 @@ export function CaClients({
                       </td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)" }}>{dash.withWhom ?? "Nobody. All done."}</td>
                       {showAge && <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)" }}>{dash.firstPending ? <AgeBadge days={dash.ageDays} bucket={dash.bucket} /> : <span style={{ fontSize: 13 }}>—</span>}</td>}
+                      {risks && <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)" }}>{riskText(risks.get(c.org.id))}</td>}
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", textAlign: "right" }}>
                         <button type="button" onClick={() => onOpen(c.org.id)} aria-label={`Open ${c.org.name}`} className="font-bold text-white rounded-lg" style={{ background: "var(--dpdp-v)", fontSize: 13, padding: "9px 16px" }}>
                           Open

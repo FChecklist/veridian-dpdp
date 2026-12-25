@@ -795,6 +795,8 @@ export type LeakClock = {
   deadlineAt: string
   hoursLeft: number
   boardNotified: boolean
+  /** Absent on a database without migration 0798; then the detailed report is not mentioned. */
+  boardDetailed?: boolean
   individualsNotified: boolean
   scopePersonCount: number | null
   periodKey: string
@@ -810,6 +812,8 @@ export type RightsClock = {
   receivedAt: string
   dueAt: string
   daysLeft: number
+  /** True when 14 days have passed since receipt with no first reply on record (migration 0798). */
+  noFirstReply?: boolean
   periodKey: string
   recipients: LegalRecipient[]
 }
@@ -821,6 +825,7 @@ export function renderLeakClock(item: LeakClock, recipient: LegalRecipient, link
   const left = overdue ? `The 72-hour clock ran out ${Math.abs(item.hoursLeft).toFixed(0)} hours ago.` : `${item.hoursLeft.toFixed(0)} hours left on the 72-hour clock.`
   const todo = [
     !item.boardNotified ? "tell the Data Protection Board" : null,
+    item.boardDetailed === false ? "send the detailed report to the Board" : null,
     !item.individualsNotified ? "tell the people affected" : null,
   ].filter(Boolean).join(" and ")
   const subject = `${overdue ? "OVERDUE" : "72-hour clock"}: data leak at ${item.orgName} — ${todo}`
@@ -831,11 +836,17 @@ export function renderLeakClock(item: LeakClock, recipient: LegalRecipient, link
 }
 
 export function renderRightsClock(item: RightsClock, recipient: LegalRecipient, links: RenderLinks): Rendered {
+  const grievance = item.kind === "grievance"
+  const what = grievance ? "grievance" : "rights request"
+  const Label = grievance ? "Grievance" : "Rights request"
+  const limit = grievance ? "reply date" : "90-day limit"
   const overdue = item.daysLeft < 0
-  const left = overdue ? `It passed its 90-day limit ${Math.abs(item.daysLeft)} day(s) ago.` : `${item.daysLeft} day(s) left of the 90-day limit.`
-  const subject = `${overdue ? "OVERDUE" : "Rights request"} ${item.ref} at ${item.orgName} — ${overdue ? "past its 90-day limit" : `${item.daysLeft} day(s) left`}`
-  const body = `A ${item.kind} request (${item.ref}) received on ${esc(item.receivedAt.slice(0, 10))} has not been answered. ${left} Open the page and answer it — this notice repeats daily until it is answered.`
-  const title = overdue ? "A rights request is past its 90-day limit" : "A rights request is close to its 90-day limit"
+  const left = overdue ? `It passed its ${limit} ${Math.abs(item.daysLeft)} day(s) ago.` : `${item.daysLeft} day(s) left of the ${limit}.`
+  const first = item.noFirstReply ? " No first reply is on record 14 days after it arrived." : ""
+  const subject = `${overdue ? "OVERDUE" : Label} ${item.ref} at ${item.orgName} — ${overdue ? `past its ${limit}` : `${item.daysLeft} day(s) left`}${item.noFirstReply ? ", no first reply" : ""}`
+  const body = `A ${grievance ? "grievance" : `${item.kind} request`} (${item.ref}) received on ${esc(item.receivedAt.slice(0, 10))} has not been answered. ${left}${first} Open the page and answer it — this notice repeats daily until it is answered.`
+  const close = item.daysLeft <= 10
+  const title = overdue ? `A ${what} is past its ${limit}` : close ? `A ${what} is close to its ${limit}` : `A ${what} has no first reply yet`
   const html = `<p style="color:#991B1B;font-size:14px;line-height:1.6;margin:0 0 12px;">${esc(body)}</p><p style="color:#64748B;font-size:13px;">Sent to you as ${esc(recipient.role)}.</p>`
   return { subject, html: shell(title, html, links, "rights_clock", subject), text: textShell(title, `${body}\n\nSent to you as ${recipient.role}.`, links, "rights_clock") }
 }

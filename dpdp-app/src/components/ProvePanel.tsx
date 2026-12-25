@@ -6,6 +6,7 @@ import { looksLikePerson } from "@/lib/icp"
 import { USUAL } from "@/lib/usual-answers"
 import { REPLY_DAYS, replyDueOn, replyIsLate, todayIst } from "@/lib/reply-time"
 import { ChoiceOrText } from "./ChoiceOrText"
+import { ProveFollowups } from "./ProveFollowups"
 import {
   EVIDENCE_LABEL, EVIDENCE_NOTE, OUTCOME_LABEL, PROVE_PROMISE, REQUEST_LABEL, TRIGGER_LABEL, VIA_LABEL, niceDate, packToHtml, sha256Hex, shortHash,
   type ArrivedVia, type BreachWire, type ErasureTrigger, type EvidenceKind, type ProveOverview, type RequestOutcome, type RequestType,
@@ -88,6 +89,7 @@ export function ProvePanel({ client, orgId, offline, onChanged }: { client: Dpdp
               <button type="button" disabled={disabled} onClick={() => void openPack(true)} className="rounded-lg" style={ghost}>Download as a file (JSON)</button>
             </div>
           </section>
+          <ProveFollowups client={client} orgId={orgId} ov={ov} disabled={disabled} run={run} />
         </div>
       )}
     </div>
