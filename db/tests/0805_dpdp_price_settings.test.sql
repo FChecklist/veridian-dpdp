@@ -85,7 +85,7 @@ select zz_y.ok((select bought_clients = 0 from dpdp.account where org_id = :'q')
 select zz_y.ok((select count(*) = 100 and bool_and(settled_payment_id is null) and min(amount_paise) > 49000 from dpdp.client_prorata where firm_org_id = :'q'), 'the clients beyond the included ones are due at renewal');
 -- A payment recorded without a quote covers only as far as its amount goes.
 select public.dpdp_record_confirmed_payment(:'q', 'firm', 'year', 499900) is not null;
-select zz_y.ok((select count(*) = 100 from dpdp.client_prorata where firm_org_id = :'q' and settled_payment_id is null), 'the base alone settles nothing further');
+select zz_y.ok((select count(*) = 200 and count(distinct period_ends) = 2 from dpdp.client_prorata where firm_org_id = :'q' and settled_payment_id is null), 'the base alone settles nothing, and the further clients of that year are due too');
 -- An organisation with no account row is told the amount it would be charged.
 select zz_y.as_user('y-none@fixture.test');
 select public.dpdp__create_my_org_core('No Account School', 'institution') ->> 'orgId' as none \gset
