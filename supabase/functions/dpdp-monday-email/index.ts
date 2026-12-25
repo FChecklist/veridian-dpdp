@@ -481,7 +481,12 @@ async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boo
 
 async function runLegalClocks(sb: SupabaseClient, now: Date, orgId: string | null, dryRun: boolean): Promise<Summary> {
   const summary: Summary = { job: "legal_clocks", dryRun, digests: 0, sent: 0, dry_run: 0, failed: 0, skipped: 0, orgs: 0, partial: false, ai: newAiStats(), details: [] }
-  const clocks = await rpc<LegalClocks>(sb, "dpdp_timer_legal_clocks", { p_now: now.toISOString(), p_org_id: orgId })
+  // The second list (migration 0798) when the database has it, else the first one, so this can be deployed before the migration.
+  const args = { p_now: now.toISOString(), p_org_id: orgId }
+  const clocks = await rpc<LegalClocks>(sb, "dpdp_timer_legal_clocks_v2", args).catch((e) => {
+    if (!/could not find|does not exist|PGRST202/i.test(e instanceof Error ? e.message : String(e))) throw e
+    return rpc<LegalClocks>(sb, "dpdp_timer_legal_clocks", args)
+  })
   for (const leak of clocks.leaks) {
     for (const r of leak.recipients as LegalRecipient[]) {
       summary.digests++

@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent, useSyncExternalStore } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { fetchMyAccount, lockedAnswerGrievance, lockedDownload, lockedRecordBreach } from "@/lib/api"
+import { EngagementExit } from "./EngagementExit"
 import type { MyAccountPayload } from "@/lib/rpc-types"
 import { dueLine, formatRupees, PAYMENT_PENDING_FOR_STAFF, yearAsMonthlyPhrase, yearOffLabel } from "@/lib/billing-state"
 import { BillingPanel } from "./BillingPanel"
+import { readHold, subscribeHold } from "@/lib/pay-hold"
 import { Card } from "./Screens"
 import { GuidedError } from "@/components/GuidedError"
 
@@ -36,6 +38,7 @@ function downloadJson(name: string, data: unknown) {
 export function PaymentDue({ client, email, onSignOut, onRetry }: { client: DpdpClient; email: string | null; onSignOut: () => void; onRetry: () => void }) {
   const [account, setAccount] = useState<MyAccountPayload | null | undefined>(undefined)
   const [showPay, setShowPay] = useState(false)
+  const [paid, setPaid] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -66,6 +69,8 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
   const isOwner = account?.hasAccount === true && account.money != null
   const orgId = account?.orgId ?? null
   const amount = account && account.hasAccount && account.money ? account.money : null
+  const hold = useSyncExternalStore(subscribeHold, () => (orgId ? readHold(orgId) : null))
+  const held = paid || hold !== null // a payment not confirmed (or just booked): no words or button asking to pay
 
   return (
     <Card icon="🕊️" title="Payment due">
@@ -83,12 +88,16 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
         <b style={{ color: "var(--dpdp-ink)" }}>Pay</b>
         {isOwner ? (
           <>
+            {!held && (
+            <>
             <p style={{ margin: "6px 0 10px", fontSize: 13.5 }}>
               {amount ? <>Your plan is {formatRupees(amount.monthPaise)} a month, or {formatRupees(amount.yearPaise)} for a year{yearOffLabel(amount.yearlyMonthsCharged) ? ` (${yearOffLabel(amount.yearlyMonthsCharged)}${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged) ? `, ${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged)}` : ""})` : ""}. That is the whole amount; GST is not charged.{amount.offerLabel ? ` ${amount.offerLabel}.` : ""} </> : null}
               Pay online: Razorpay's window opens, you pay, and everything opens again as soon as the payment is confirmed.
             </p>
             <button type="button" style={primary} onClick={() => setShowPay(true)} aria-expanded={showPay}>Pay now</button>
-            {showPay && orgId && <div style={{ marginTop: 12 }}><BillingPanel client={client} orgId={orgId} inline onPaid={() => { setMsg("Opening your screens again…"); window.setTimeout(onRetry, 1800) }} /></div>}
+            </>
+            )}
+            {(showPay || held) && orgId && <div style={{ marginTop: 12 }}><BillingPanel client={client} orgId={orgId} inline onPaid={() => { setPaid(true); setMsg("Opening your screens again…"); window.setTimeout(onRetry, 1800) }} /></div>}
           </>
         ) : (
           <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>
@@ -107,6 +116,9 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
         })}>Download my data</button>
         {!isOwner && account !== undefined && <p style={{ margin: "8px 0 0", fontSize: 12.5 }}>The owner of the organisation can download it.</p>}
       </div>
+
+      {/* Ending the engagement and downloading all records stay open while payment is due. */}
+      <EngagementExit client={client} />
 
       <div style={box}>
         <b style={{ color: "var(--dpdp-ink)" }}>Always open: things the law does not wait for</b>

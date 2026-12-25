@@ -4,13 +4,22 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
-## Unversioned - 24 Dec 2026 - WO-44 audit fixes checked (docs only)
+## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
 
-- No product code changed. AUD-DPD-01, 02, 03 and 05 are blocked: the audit report was not found. The three mail items are already in place. See `docs/WO-44-AUDIT-FIXES-STATUS.md`.
+- Added (points 21, 23, 24, 27, 30 to 37 of docs/dpdp-points-19-37.md), migration 0798: first-reply record and grievances on the daily clock list; detailed report on the breach clock; notice to affected people with four parts and a print view; retention start date and a daily step that creates one deletion task; told-on date before a deletion is marked done; inside or outside India on register lines and in the evidence pack; renewal date on proof records; a firm view of open and late items per client; a stored internal review; an owner-run client exit.
+- Order: 1. deploy the dpdp-monday-email function (it works with or without the new database step), 2. apply migration 0798, 3. deploy the app.
+- Also deploy dpdp-inbound-mail with step 1: it recognises the new notice wording in replies.
+- The retention sweep keeps History, audit, money, terms, consent and notice records and the organisation row, and leaves an organisation on legal hold untouched.
+- Rolling back: 0799 first, then 0798. The 0798 rollback cancels endings that owners started.
+- The first daily clock list is unchanged; the function reads the new second list. Records that existed before are not marked as missing a first reply.
 
 ## Unreleased - CHG-DPDP-20261225-002 (no version bump, not run on any live database)
 
 - Added (DPDP-096): a committing back-fill of the starter list for existing organisations and its rollback by run id (`db/backfill/`). The rollback keeps any row somebody has used. Running it needs the owner's approval.
+
+## Unversioned - 24 Dec 2026 - WO-44 audit fixes checked (docs only)
+
+- No product code changed. AUD-DPD-01, 02, 03 and 05 are blocked: the audit report was not found. The three mail items are already in place. See `docs/WO-44-AUDIT-FIXES-STATUS.md`.
 
 ## 0.5.0 - released 25 Dec 2026 (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 

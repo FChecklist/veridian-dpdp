@@ -48,7 +48,7 @@ import { type Deps as LedgerDeps, type LedgerEvent, attemptStatusOfEntity, build
 import {
   type AttemptFacts, type CapturedPayment, type Interval, CONSENT_REQUIRED_BODY, buildCentralOrderBody, buildCheckoutOptions, capturedFromCentral, corsHeadersFor, decideWebhook, entityFromCentral,
   httpStatusFor, webhookStatusFor, parseCentralOrder, parseCreateRequest, parseVerifyRequest, parseWebhookEvent, readTermsConsent, receiptFor, txnIdOf,
-  verifyWebhookSignature, CENTRAL_SITE,
+  verifyWebhookSignature, CENTRAL_SITE, PAYMENT_UNCONFIRMED, asksForOneMessage,
 } from "./logic.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
@@ -178,6 +178,14 @@ async function createLink(req: Request, cors: Record<string, string>): Promise<R
 // POST /dpdp-pay/verify -- the browser reports Razorpay's signed result; the central service checks it and asks Razorpay
 // ---------------------------------------------------------------------
 async function verify(req: Request, cors: Record<string, string>): Promise<Response> {
+  const oneMessage = asksForOneMessage(await req.clone().text())
+  const res = await verifyAnswer(req, cors)
+  if (!oneMessage || res.ok) return res
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  return json({ ...body, error: PAYMENT_UNCONFIRMED }, res.status, cors)
+}
+
+async function verifyAnswer(req: Request, cors: Record<string, string>): Promise<Response> {
   if (!PAY_SERVICE_KEY) return json({ error: NOT_ENABLED, code: "not_enabled" }, 503, cors)
   const raw = await req.text()
   if (raw.length > 4096) return json({ error: "Request too large" }, 413, cors)

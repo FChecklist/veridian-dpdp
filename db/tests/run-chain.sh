@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795 and 0797 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797 and 0798 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -382,6 +382,20 @@ apply_file "$w"
 psql_run -f "$root/db/pending-migrations/down/0797_dpdp_plain_wording.down.sql"
 apply_file "$w"
 psql_run -f "$here/0797_plain_wording.test.sql"
+# 0798: points 21, 23, 24, 27 and 30 to 37. Up twice, down, up again, then its own assertions.
+p8="$root/db/pending-migrations/0798_dpdp_points_records.sql"
+echo "== 0798 up (twice), down, up again"
+apply_file "$p8"
+apply_file "$p8"
+psql_run -f "$root/db/pending-migrations/down/0798_dpdp_points_records.down.sql"
+apply_file "$p8"
+psql_run -f "$here/0798_points_records.test.sql"
+echo "== 0798 down with an ending of each kind under way: the owner's is cancelled, the operator's is not; then up again"
+psql_run -c "insert into dpdp.org_offboarding (org_id, export_until, started_by) values ('zz_down_owner', now(), 'owner'), ('zz_down_op', now(), 'operator')"
+psql_run -f "$root/db/pending-migrations/down/0798_dpdp_points_records.down.sql"
+psql_run -c "do \$\$ begin if (select state from dpdp.org_offboarding where org_id = 'zz_down_owner') <> 'cancelled' or (select state from dpdp.org_offboarding where org_id = 'zz_down_op') <> 'exporting' or to_regprocedure('public.dpdp__offboard_delete(text,boolean)') is null or array_length(dpdp.retention_kept_tables(), 1) <> 7 then raise exception 'ASSERT FAILED: 0798 down'; end if; end \$\$"
+psql_run -c "delete from dpdp.org_offboarding where org_id in ('zz_down_owner', 'zz_down_op')"
+apply_file "$p8"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

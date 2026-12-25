@@ -445,3 +445,17 @@ export function corsHeadersFor(origin: string | null | undefined, allowed: reado
 export function rupeesLabel(paise: number): string {
   return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
+
+/** The one sentence for a payer when /verify cannot confirm. Same words as dpdp-app/src/lib/payer-wording.ts. */
+export const PAYMENT_UNCONFIRMED =
+  "Your payment could not be confirmed. Please do not pay again. If money was taken and your account does not show it, write to dpdp@veridian-aios.com."
+
+/** true when the app says it knows that sentence. An app built before it does not send this, and keeps getting the texts it can explain, so the function and the app can be deployed in either order. */
+export function asksForOneMessage(raw: string): boolean {
+  if (raw.length > 4096) return false
+  try {
+    return (JSON.parse(raw) as { oneMessage?: unknown } | null)?.oneMessage === true
+  } catch {
+    return false
+  }
+}

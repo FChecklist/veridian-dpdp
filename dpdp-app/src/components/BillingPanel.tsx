@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef, useSyncExternalStore } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { confirmOnlinePayment, fetchMyAccount, myBilling, startOnlinePayment } from "@/lib/api"
 import { PayFrameError, payViaFrame } from "@/lib/pay-frame"
+import { clearHold, readHold, subscribeHold, writeHold, UNCONFIRMED_HOURS, type PayHold } from "@/lib/pay-hold"
 import type { BillingStatusPayload, MyAccountPayload, PayInterval } from "@/lib/rpc-types"
 import { clientsLine, formatRupees, intervalWord, ladderLine, packLength, yearAsMonthlyPhrase, yearlyPerClientLine, yearOffLabel } from "@/lib/billing-state"
 import { parseDbTimestamp } from "@/lib/db-time"
@@ -79,8 +80,26 @@ function daysLeft(iso: string | null): number | null {
   return Math.max(0, Math.ceil(ms / 86_400_000))
 }
 
+/** Shown instead of every way to pay while a payment is not confirmed. */
+function HeldNotice({ hold }: { hold: PayHold }) {
+  return (
+    <div role={hold.kind === "checking" ? "status" : "alert"} style={{ fontSize: 14 }}>
+      <p style={{ margin: "0 0 6px" }}>{hold.message}</p>
+      {hold.kind === "declined" && <p style={{ margin: 0 }}>If your card or bank declined the payment and no money left your account, reload this page to try again with another card or UPI.</p>}
+      {hold.kind === "unconfirmed" && (
+        <p style={{ margin: 0 }}>
+          Reloading this page or opening a new tab does not clear this. It stays in this browser for {UNCONFIRMED_HOURS} hours, or until your account shows the payment.
+          If your bank or card statement shows that no money was taken, write to {PAY_EMAIL} and we will help.
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** onPaid: told once, right after the server has confirmed a payment made in this panel (the Payment due screen uses it to open the working screens again). */
 export function BillingPanel({ client, orgId, inline = false, onPaid }: { client: DpdpClient; orgId: string; inline?: boolean; onPaid?: () => void }) {
+  // Shared by every panel on the page: while it is set, none of them asks to pay.
+  const hold = useSyncExternalStore(subscribeHold, () => readHold(orgId))
   const [open, setOpen] = useState(inline)
   const [account, setAccount] = useState<MyAccountPayload | null>(null)
   const [billing, setBilling] = useState<BillingStatusPayload | null | undefined>(undefined)
@@ -140,7 +159,30 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
     return () => { cancelled = true }
   }, [loaded, client, orgId])
 
-  if (billing === undefined || billing === null) return null
+  // When a hold ends, read the account again: a panel that did not make the payment would otherwise show figures from before it.
+  const wasHeld = useRef(false)
+  useEffect(() => {
+    if (hold) { wasHeld.current = true; return }
+    if (!wasHeld.current) return
+    wasHeld.current = false
+    myBilling(client, orgId).then(setBilling, () => { /* keep what is shown */ })
+    fetchMyAccount(client, orgId).then(setAccount, () => { /* keep what is shown */ })
+  }, [hold, client, orgId])
+
+  // A held payment that has since been booked (a confirmed date NEWER than before paying) is no longer held.
+  // Newer, not merely different: a panel holding older figures must not release it.
+  const booked = !!hold && !!billing && billing.state === "active" && !!billing.lastConfirmedAt
+    && (hold.baseline === "none" || parseDbTimestamp(billing.lastConfirmedAt).getTime() > parseDbTimestamp(hold.baseline).getTime())
+  const held = booked ? null : hold
+  const released = useRef(false)
+  useEffect(() => {
+    if (!booked || released.current) return
+    released.current = true // once: the parent passes new callbacks on every render
+    clearHold(orgId)
+    onPaid?.()
+  }, [booked, orgId, onPaid])
+
+  if (billing === undefined || billing === null) return inline && hold ? <HeldNotice hold={hold} /> : null
 
   /** Reads the billing state AND the account again, so the pill, the plan line and the price show the payment without a page reload. A read that fails changes nothing. */
   async function reread(): Promise<void> {
@@ -149,8 +191,13 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
     if (a.status === "fulfilled" && a.value) setAccount(a.value)
   }
 
+  function holdPayment(kind: PayHold["kind"], message: string) {
+    writeHold(orgId, { kind, message, baseline: billing?.lastConfirmedAt ?? "none" })
+  }
+
   async function payOnline(interval: PayInterval) {
     if (!billing || !terms) return
+    if (readHold(orgId)) return // a payment not yet confirmed: never start another
     setBusy(true)
     setError(null)
     const r = await startOnlinePayment(client, orgId, terms, interval)
@@ -165,19 +212,22 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
     try {
       const resp = await payViaFrame(r.hop, r.opts)
       setPayStatus("waiting")
+      holdPayment("checking", "Waiting for your payment to be confirmed. Please do not pay again.")
       const c = await confirmOnlinePayment(resp)
       clearPending(orgId)
       if (!c.ok) {
         setPayStatus("idle")
-        setError(c.error)
+        holdPayment("unconfirmed", c.error)
       } else {
+        clearHold(orgId)
         await reread()
         setPayStatus("received")
         onPaid?.()
       }
     } catch (e) {
       clearPending(orgId)
-      if (!(e instanceof PayFrameError && e.cancelled)) setError(e instanceof Error ? e.message : String(e))
+      if (e instanceof PayFrameError && e.attempted) holdPayment("declined", e.message)
+      else if (!(e instanceof PayFrameError && e.cancelled)) setError(e instanceof Error ? e.message : String(e))
     }
     setBusy(false)
   }
@@ -216,7 +266,9 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
   const needsPayment = state === "DUE" || state === "GRACE" || state === "LOCKED"
   const onPack = pack?.onPack === true
   const trialDays = billing.state === "trial" ? daysLeft(billing.trialEndsAt) : null
-  const pillLabel = payStatus === "waiting"
+  const pillLabel = held
+    ? held.kind === "checking" ? "Billing: checking your payment…" : "Billing: payment not confirmed"
+    : payStatus === "waiting"
     ? "Billing: checking your payment…"
     : payStatus === "received"
     ? "Billing: payment received"
@@ -240,7 +292,7 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
           padding: "9px 14px", fontSize: 12.5, fontWeight: 600, color: "var(--dpdp-ink2)", boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
         }}
       >
-        💳 {state === "DUE" || state === "GRACE" ? "Payment due" : pillLabel}
+        💳 {!held && (state === "DUE" || state === "GRACE") ? "Payment due" : pillLabel}
       </button>
       )}
       {open && (
@@ -251,19 +303,21 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
             padding: 16, boxShadow: "0 8px 28px rgba(0,0,0,0.14)", fontSize: 13.5, color: "var(--dpdp-ink2)",
           }}
         >
-          {payStatus === "waiting" && (
+          {!held && payStatus === "waiting" && (
             <p role="status" style={{ margin: "0 0 10px", fontWeight: 600, color: "var(--dpdp-ink)" }}>Waiting for your payment to be confirmed… this usually takes under a minute.</p>
           )}
           {payStatus === "received" && (
             <p role="status" style={{ margin: "0 0 10px", fontWeight: 700, color: "var(--dpdp-g, #0a7d4f)" }}>Payment received, thank you. We email a receipt to the owner's address.</p>
           )}
-          {payStatus === "slow" && (
+          {!held && payStatus === "slow" && (
             <p role="status" style={{ margin: "0 0 10px" }}>
               We have not seen the confirmation yet. If you finished paying, it can take a few minutes: you can close this page and we will email your receipt.
               If nothing arrives within a day, write to {PAY_EMAIL}.
             </p>
           )}
-          {billing.state === "active" && !needsPayment && !onPack ? (
+          {held ? (
+            <HeldNotice hold={held} />
+          ) : billing.state === "active" && !needsPayment && !onPack ? (
             <>
               <p style={{ margin: "0 0 4px", fontWeight: 700, color: "var(--dpdp-ink)" }}>You're on the {intervalWord(billing.interval)} plan</p>
               {billing.lastConfirmedAt && <p style={{ margin: 0 }}>Confirmed {parseDbTimestamp(billing.lastConfirmedAt).toLocaleDateString("en-IN")}.</p>}
@@ -352,7 +406,7 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
             </>
           )}
           {error && <GuidedError message={error} />}
-          <button type="button" onClick={() => setOpen(false)} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", fontSize: 12, marginTop: 10, display: "block" }}>Close</button>
+          {!(inline && held) && <button type="button" onClick={() => setOpen(false)} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", fontSize: 12, marginTop: 10, display: "block" }}>Close</button>}
         </div>
       )}
     </div>
