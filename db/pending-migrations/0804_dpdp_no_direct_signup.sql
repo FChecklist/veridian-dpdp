@@ -30,5 +30,10 @@ select pg_temp.reword('public.dpdp_create_my_org(text,text,text,text,boolean)',
   $w$if p_product = 'institution' then raise exception 'Ask your CA / CS / auditor / lawyer to open your account' using errcode = '42501'; end if;
   perform dpdp.terms_require('K2', p_terms_version, p_terms_accepted);$w$);
 
+-- Adding a client needs a firm account. Without one the new organisation would belong to no account at all.
+select pg_temp.reword('public.dpdp_create_client_org(text,text,text,text)',
+  $w$v_res := public.dpdp__create_client_org_core(p_name, p_product, p_owner_email);$w$,
+  $w$if v_firm is null then raise exception 'Only a CA / CS / auditor / lawyer firm account can add a client' using errcode = '42501'; end if;
+  v_res := public.dpdp__create_client_org_core(p_name, p_product, p_owner_email);$w$);
 drop function pg_temp.reword(regprocedure, text, text);
 commit;

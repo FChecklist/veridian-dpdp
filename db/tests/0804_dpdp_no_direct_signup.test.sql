@@ -20,6 +20,20 @@ select zz_d.as_user('d-org@fixture.test');
 select zz_d.refused_with($q$select public.dpdp_open_account('institution', 'Direct School', p_terms_version => '2026-10-13', p_terms_accepted => true)$q$);
 select zz_d.refused_with($q$select public.dpdp_create_my_org('Direct School', 'institution', null, '2026-10-13', true)$q$);
 select zz_d.ok((select count(*) = 0 from dpdp.organisation where name = 'Direct School'), 'nothing was made');
+-- Being a member somewhere is not enough to add a client: a firm account is needed.
+select zz_d.as_user('d-plain@fixture.test');
+select public.dpdp__create_my_org_core('Plain Org', 'institution') ->> 'orgId' as plain \gset
+do $$
+begin
+  begin
+    perform public.dpdp_create_client_org('Free Org', 'institution', 'd-free@fixture.test');
+  exception when others then
+    if sqlerrm like 'Only a CA / CS%' then return; end if;
+    raise;
+  end;
+  raise exception 'ASSERT FAILED: a member without a firm account added a client';
+end $$;
+select zz_d.ok((select count(*) = 0 from dpdp.organisation where name = 'Free Org'), 'no organisation was made');
 select zz_d.as_user('d-ca@fixture.test');
 select public.dpdp_open_account('firm', 'Door Firm', p_terms_version => '2026-10-13', p_terms_accepted => true) ->> 'orgId' as firm \gset
 select zz_d.ok((public.dpdp_create_client_org('Door Client', 'institution', 'd-owner@fixture.test') ->> 'orgId') is not null, 'the firm opens a client account');

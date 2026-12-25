@@ -46,6 +46,7 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  { m: ["Only a CA / CS / auditor / lawyer firm account can add a client"], k: "blocked", t: "A firm account adds clients", w: "Clients are added from a CA, CS, auditor or lawyer firm account.", d: ["Sign in with the firm account and add the client there."], g: none },
   { m: ["Ask your CA / CS / auditor / lawyer to open your account"], k: "blocked", t: "Your firm opens this account", w: "An organisation does not sign up by itself. A CA, CS, auditor or lawyer firm opens its account.", d: ["Ask your CA / CS / auditor / lawyer to open your account."], g: none },
   { m: ["while a legal hold is in place"], k: "blocked", t: "A legal hold is in place", w: "While a hold is in place nothing of this organisation is removed.", d: ["Write to us if you want to know more about the hold."], g: mail },
   { m: ["There is no deletion of yours to cancel"], k: "blocked", t: "There is nothing to cancel here", w: "Only an ending that you started can be cancelled on this page.", d: ["Write to us if a deletion should be stopped."], g: mail },
