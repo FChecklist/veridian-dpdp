@@ -47,6 +47,10 @@ const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
   { m: ["Ask your CA / CS / auditor / lawyer to open your account"], k: "blocked", t: "Your firm opens this account", w: "An organisation does not sign up by itself. A CA, CS, auditor or lawyer firm opens its account.", d: ["Ask your CA / CS / auditor / lawyer to open your account."], g: none },
+  { m: ["This organisation has no firm to change"], k: "blocked", t: "There is no firm to change here", w: "Only an organisation that a firm looks after can move to another firm.", d: ["Ask your firm if you are not sure."], g: none },
+  { m: ["Cancel the ending first"], k: "blocked", t: "An ending is still under way", w: "A move and an ending cannot run at the same time.", d: ["Cancel the ending, then ask to move."], g: none },
+  { m: ["That request is not open"], k: "blocked", t: "That request is no longer open", w: "It may have been withdrawn or already accepted.", d: ["Reload the page to see the latest."], g: none },
+  { m: ["Your plan has no room for another client"], k: "blocked", t: "Your plan has no room for this client", w: "The present plan covers a set number of clients.", d: ["Change your plan, then accept."], g: none },
   { m: ["while a legal hold is in place"], k: "blocked", t: "A legal hold is in place", w: "While a hold is in place nothing of this organisation is removed.", d: ["Write to us if you want to know more about the hold."], g: mail },
   { m: ["There is no deletion of yours to cancel"], k: "blocked", t: "There is nothing to cancel here", w: "Only an ending that you started can be cancelled on this page.", d: ["Write to us if a deletion should be stopped."], g: mail },
   { m: ["This is not available in the offline demo"], k: "blocked", t: "Not part of the offline demo", w: "The demo keeps everything on this device, so this step is switched off here.", d: ["Sign in to your own account to use it."], g: none },
