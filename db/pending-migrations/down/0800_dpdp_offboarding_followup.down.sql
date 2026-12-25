@@ -4,6 +4,13 @@
 \set ON_ERROR_STOP on
 begin;
 set local lock_timeout = '5s';
+do $$
+begin
+  if to_regprocedure('dpdp.undo_exit(text)') is not null then
+    raise exception 'Roll back migration 0801 before 0800';
+  end if;
+end
+$$;
 do $do$
 declare
   v_fn regprocedure := 'public.dpdp_billing_due_worklist(timestamptz,integer,boolean)';
