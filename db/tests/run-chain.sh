@@ -426,8 +426,13 @@ apply_file "$p11"
 psql_run -f "$here/0801_billing_after_exit.test.sql"
 echo "== 0801 down undoes a waiting ending, then up again"
 psql_run -f "$root/db/pending-migrations/down/0801_dpdp_billing_after_exit.down.sql"
-psql_run -c "do \$\$ declare v text; begin select id into v from dpdp.organisation where name = 'Rollback Client'; if (select state from dpdp.org_offboarding where org_id = v) <> 'cancelled' or exists (select 1 from dpdp.membership where org_id = v and state = 'revoked') or to_regprocedure('public.dpdp_client_exit(text,text)') is null then raise exception 'ASSERT FAILED: 0801 down'; end if; end \$\$"
+psql_run -c "do \$\$ declare v text; begin select id into v from dpdp.organisation where name = 'Rollback Client'; if (select state from dpdp.org_offboarding where org_id = v) <> 'cancelled' or exists (select 1 from dpdp.membership where org_id = v and state = 'revoked') or to_regprocedure('public.dpdp_client_exit(text,text)') is null or dpdp.org_billing_state(v) <> 'LOCKED' then raise exception 'ASSERT FAILED: 0801 down'; end if; end \$\$"
 apply_file "$p11"
+echo "== with 0801 applied, the earlier files refuse to run again or to roll back"
+for f in "$p8" "$p10" "$root/db/pending-migrations/down/0798_dpdp_points_records.down.sql" "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql"; do
+  if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
+done
+psql_run -c "do \$\$ begin if to_regprocedure('dpdp.client_exit_before_0801(text,text)') is null or position('undo_exit' in pg_get_functiondef('dpdp.offboarding_ends_firm_client()'::regprocedure)) = 0 or to_regprocedure('public.dpdp_client_exit_cancel(text)') is null then raise exception 'ASSERT FAILED: a refused file changed something'; end if; end \$\$"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

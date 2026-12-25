@@ -50,7 +50,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.state = 'deleted' then
     perform dpdp.end_firm_client(new.org_id);
-  elsif new.state = 'cancelled' and new.started_by = 'owner' then
+  elsif new.state = 'cancelled' then
     perform dpdp.undo_exit(new.org_id);
   end if;
   return new;

@@ -42,6 +42,16 @@ select public.dpdp_icp_followups(:'client') is not null;
 select zz_b.ok(dpdp.org_billing_state(:'client') = 'ACTIVE', 'follows the firm');
 select zz_b.ok(to_regprocedure('public.dpdp_open_own_account(text,text,boolean)') is null, 'no own-account path');
 
+-- The operator starts an ending after the owner's exit and then withdraws it: the firm's access comes back and it is billed.
+select zz_b.as_user('b-owner@fixture.test');
+select public.dpdp_client_exit(:'client', 'Billing Client');
+insert into dpdp.platform_admin (email, note) values ('b-operator@fixture.test', 'billing') on conflict do nothing;
+select zz_b.as_user('b-operator@fixture.test');
+select public.dpdp_operator_offboard_start(:'client');
+select zz_b.ok(exists (select 1 from dpdp.account_client where client_org_id = :'client'), 'linked while the operator''s ending waits');
+update dpdp.org_offboarding set state = 'cancelled' where org_id = :'client';
+select zz_b.ok(zz_b.people(:'client') = :'people_before' and exists (select 1 from dpdp.account_client where client_org_id = :'client'), 'withdrawn: access back, still billed');
+
 -- Carried out: only then does the link end.
 select zz_b.as_user('b-owner@fixture.test');
 select public.dpdp_client_exit(:'client', 'Billing Client');
@@ -58,5 +68,7 @@ drop schema zz_b cascade;
 select set_config('request.jwt.claims', '{"email":"b-ca@fixture.test"}', false);
 select public.dpdp_create_client_org('Rollback Client', 'institution', 'b-roll@fixture.test') ->> 'orgId' as roll \gset
 update dpdp.membership set state = 'active', can_sign = true where org_id = :'roll' and level = 'owner';
+insert into dpdp.account_client (client_org_id, firm_org_id) values (:'roll', :'firm') on conflict do nothing;
+update dpdp.account set paid_until = null where org_id = :'firm';
 select set_config('request.jwt.claims', '{"email":"b-roll@fixture.test"}', false);
 select public.dpdp_client_exit(:'roll', 'Rollback Client');

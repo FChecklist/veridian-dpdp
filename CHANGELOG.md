@@ -7,7 +7,7 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 ## Unreleased - CHG-DPDP-20261225-006 (no version bump, not deployed, not run on any live database)
 
 - Migration 0801: while an ending waits, the client stays under the firm and billing does not change; the link to the firm ends only when the organisation has been removed; cancelling an ending gives the firm its access back. A firm's client is never asked to pay.
-- Apply 0801 after 0800. Roll 0801 back before 0800.
+- Apply 0801 after 0800. Roll back in the order 0801, 0800, 0799, 0798; the earlier files now refuse to run or roll back while a later step is in place.
 
 ## Unreleased - CHG-DPDP-20261225-005 (no version bump, not deployed, not run on any live database)
 

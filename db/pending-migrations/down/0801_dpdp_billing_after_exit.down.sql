@@ -1,6 +1,6 @@
 -- Project: DPDP (P07)   Change ID: CHG-DPDP-20261225-006. Rollback of 0801. Roll this back BEFORE 0800.
 -- Cancels every ending that an owner started and is still waiting (so the firm's access comes back), then puts back the
--- earlier exit and trigger functions. The table of what was removed and the history of ended links are KEPT.
+-- earlier exit and trigger functions. Cancelling first keeps the firm link, so the billing state does not change. The table of what was removed and the history of ended links are KEPT.
 \set ON_ERROR_STOP on
 begin;
 set local lock_timeout = '5s';
