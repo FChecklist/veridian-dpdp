@@ -619,7 +619,6 @@ declare
     ['artefact_id', 'select id from dpdp.artefact where org_id = $1'],
     ['erasure_id', 'select id from dpdp.erasure_request where org_id = $1'],
     ['task_id', 'select id from dpdp.task where org_id = $1'],
-    ['suggestion_id', 'select id from dpdp.ai_suggestion where org_id = $1'],
     ['group_id', 'select id from dpdp.staff_group where org_id = $1']
   ];
   v_where text;
