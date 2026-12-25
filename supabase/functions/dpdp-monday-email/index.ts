@@ -64,6 +64,7 @@ import { type IcpBlock, icpBlockUsable } from "./icp-block.ts"
 import { type OutboundEnvelope, buildOutbound, foreignSenderWarning, logOutbound, resendPayload, resolveFrom } from "../_shared/mail-outbound.ts"
 import { SUPPRESSED_MESSAGE_ID, mailGate } from "../_shared/mail-gate.ts"
 import { type MailClass, newRef, withSubjectPrefix } from "../_shared/mail-taxonomy.ts"
+import { sendWithBusyRetry } from "../_shared/resend-retry.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
 const SUPABASE_URL = env("SUPABASE_URL")
@@ -182,11 +183,12 @@ function unsubscribeUrl(token: string): string {
 
 async function sendViaResend(to: string, rendered: Rendered, out: OutboundEnvelope): Promise<string> {
   if (!(await mailGate(to, "dpdp-monday-email")).send) return SUPPRESSED_MESSAGE_ID // Test mode: not on the allowlist (drizzle/0735)
-  const res = await fetch("https://api.resend.com/emails", {
+  // "Too many requests" is waited out here (resend-retry.ts); the message was not accepted, so asking again cannot send it twice.
+  const res = await sendWithBusyRetry(() => fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(resendPayload(to, out, rendered)),
-  })
+  }))
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(`Resend ${res.status}: ${JSON.stringify(body).slice(0, 300)}`)
   return String((body as { id?: string }).id ?? "")
