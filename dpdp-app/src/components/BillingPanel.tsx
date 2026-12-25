@@ -182,6 +182,8 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
     onPaid?.()
   }, [booked, orgId, onPaid])
 
+  // A client of a firm pays nothing and sees nothing about billing: that is on the firm's own screen.
+  if (account && (("clientOfFirm" in account && account.clientOfFirm) || (account.hasAccount && account.coveredByFirm))) return null
   if (billing === undefined || billing === null) return inline && hold ? <HeldNotice hold={hold} /> : null
 
   /** Reads the billing state AND the account again, so the pill, the plan line and the price show the payment without a page reload. A read that fails changes nothing. */
