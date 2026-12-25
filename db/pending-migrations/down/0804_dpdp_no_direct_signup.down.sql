@@ -14,5 +14,8 @@ select pg_temp.reword('public.dpdp_open_account(text,text,text,text,text,text,te
 select pg_temp.reword('public.dpdp_create_my_org(text,text,text,text,boolean)',
   $w$if p_product = 'institution' then raise exception 'Ask your CA / CS / auditor / lawyer to open your account' using errcode = '42501'; end if;
   $w$);
+select pg_temp.reword('public.dpdp_create_client_org(text,text,text,text)',
+  $w$if v_firm is null then raise exception 'Only a CA / CS / auditor / lawyer firm account can add a client' using errcode = '42501'; end if;
+  $w$);
 drop function pg_temp.reword(regprocedure, text);
 commit;

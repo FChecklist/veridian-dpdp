@@ -46,6 +46,7 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  { m: ["Only a CA / CS / auditor / lawyer firm account can add a client"], k: "blocked", t: "A firm account adds clients", w: "Clients are added from a CA, CS, auditor or lawyer firm account.", d: ["Sign in with the firm account and add the client there."], g: none },
   { m: ["Ask your CA / CS / auditor / lawyer to open your account"], k: "blocked", t: "Your firm opens this account", w: "An organisation does not sign up by itself. A CA, CS, auditor or lawyer firm opens its account.", d: ["Ask your CA / CS / auditor / lawyer to open your account."], g: none },
   { m: ["This organisation has no firm to change"], k: "blocked", t: "There is no firm to change here", w: "Only an organisation that a firm looks after can move to another firm.", d: ["Ask your firm if you are not sure."], g: none },
   { m: ["Cancel the ending first"], k: "blocked", t: "An ending is still under way", w: "A move and an ending cannot run at the same time.", d: ["Cancel the ending, then ask to move."], g: none },
