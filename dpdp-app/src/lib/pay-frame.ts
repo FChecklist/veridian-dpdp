@@ -5,14 +5,19 @@
 // The frame page only answers an origin on its own allow-list (itservices-site/build.py). A message from any other window, or from a different
 // frame, is ignored here as well.
 
+import { PAYMENT_UNCONFIRMED } from "./payer-wording"
+
 export type PaidResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
 
 /** Why the window ended without a payment. `cancelled` = the buyer closed it (nothing charged, nothing to explain). */
 export class PayFrameError extends Error {
   readonly cancelled: boolean
-  constructor(message: string, cancelled = false) {
+  /** true when the window took a payment attempt and ended in failure: the payer may still have been charged. */
+  readonly attempted: boolean
+  constructor(message: string, cancelled = false, attempted = false) {
     super(message)
     this.cancelled = cancelled
+    this.attempted = attempted
   }
 }
 
@@ -45,7 +50,7 @@ export function payViaFrame(hop: string, opts: Record<string, unknown>): Promise
       } else if (d.t === "dismissed") {
         done(() => reject(new PayFrameError("Payment was cancelled. Nothing was charged.", true)))
       } else if (d.t === "failed") {
-        done(() => reject(new PayFrameError(String(d.message || "The payment failed. Nothing was charged.").slice(0, 300))))
+        done(() => reject(new PayFrameError(PAYMENT_UNCONFIRMED, false, true)))
       } else if (d.t === "paid" && d.resp && d.resp.razorpay_order_id && d.resp.razorpay_payment_id && d.resp.razorpay_signature) {
         const r = d.resp as PaidResponse
         done(() => resolve(r))

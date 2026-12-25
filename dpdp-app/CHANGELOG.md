@@ -2,6 +2,11 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed)
+
+- Changed: after the payment window, the panel and `dpdp-pay/verify` use one sentence when a payment cannot be confirmed. The function and the app take effect only when deployed.
+- Docs: corrected two sentences in `docs/invite-approval-deploy-order.md`.
+
 ## Unreleased - CHG-DPDP-20261225-001 (no version bump, not deployed)
 
 - The weekly e-mail waits and asks again when the mail provider answers "too many requests" (429), up to four tries. File: supabase/functions/_shared/resend-retry.ts.

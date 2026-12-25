@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { confirmOnlinePayment, fetchMyAccount, myBilling, startOnlinePayment } from "@/lib/api"
 import { PayFrameError, payViaFrame } from "@/lib/pay-frame"
+import { PAYMENT_UNCONFIRMED } from "@/lib/payer-wording"
 import type { BillingStatusPayload, MyAccountPayload, PayInterval } from "@/lib/rpc-types"
 import { clientsLine, formatRupees, intervalWord, ladderLine, packLength, yearAsMonthlyPhrase, yearlyPerClientLine, yearOffLabel } from "@/lib/billing-state"
 import { parseDbTimestamp } from "@/lib/db-time"
@@ -351,7 +352,8 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
               </div>
             </>
           )}
-          {error && <GuidedError message={error} />}
+          {/* After the payment window, only the agreed sentence is shown: the guide would add words of its own around it. */}
+          {error && (error.startsWith(PAYMENT_UNCONFIRMED) ? <p role="alert" style={{ margin: "8px 0", fontSize: 14 }}>{error}</p> : <GuidedError message={error} />)}
           <button type="button" onClick={() => setOpen(false)} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", fontSize: 12, marginTop: 10, display: "block" }}>Close</button>
         </div>
       )}

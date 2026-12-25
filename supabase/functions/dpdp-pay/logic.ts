@@ -445,3 +445,7 @@ export function corsHeadersFor(origin: string | null | undefined, allowed: reado
 export function rupeesLabel(paise: number): string {
   return `₹${(paise / 100).toLocaleString("en-IN")}`
 }
+
+/** What a payer is told by /verify, which is only ever called after the payment window finished. Same words as dpdp-app/src/lib/payer-wording.ts. */
+export const PAYMENT_UNCONFIRMED =
+  "Your payment could not be confirmed. Please do not pay again. If money was taken and your account does not show it, write to dpdp@veridian-aios.com."
