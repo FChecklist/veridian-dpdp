@@ -148,8 +148,8 @@ select public.dpdp_client_exit_export(:'client') is not null;
 select zz_p.ok((select started_by = 'operator' and state = 'exporting' and exported_at is null from dpdp.org_offboarding where org_id = :'client'), 'still the operator''s');
 
 -- Records that must survive: money, terms, consent.
-insert into dpdp.terms_acceptance (id, checkbox_id, terms_version, context, identity_id, org_id)
-select 'ta_r', 'K2', '2026-10-13', 'signup', identity_id, org_id from dpdp.membership where org_id = :'client' and level = 'owner';
+insert into dpdp.terms_acceptance (id, identity_id, org_id, kind, reference, terms_version, box_text_hash)
+select 'ta_r', identity_id, org_id, 'K2', 'signup', '2026-10-13', repeat('a', 64) from dpdp.membership where org_id = :'client' and level = 'owner';
 update dpdp.org_offboarding set export_until = now() - interval '1 day', exported_at = now() where org_id = :'client';
 
 -- A legal hold: the live sweep touches nothing of that organisation, and an exit is refused.
