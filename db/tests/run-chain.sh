@@ -450,6 +450,17 @@ if [ -e "$root/db/pending-migrations/0803_dpdp_change_firm.sql" ]; then
     if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
   done
 fi
+if [ -e "$root/db/pending-migrations/0805_dpdp_price_settings.sql" ]; then
+  echo "== with 0805 applied, 0802 and 0803 refuse to roll back or run again"
+  for f in "$root/db/pending-migrations/down/0802_dpdp_client_never_billed.down.sql" "$root/db/pending-migrations/down/0803_dpdp_change_firm.down.sql" "$root/db/pending-migrations/0802_dpdp_client_never_billed.sql"; do
+    if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
+  done
+  echo "== 0805 down puts the earlier plan values back; up takes the settings again"
+  psql_run -f "$root/db/pending-migrations/down/0805_dpdp_price_settings.down.sql"
+  psql_run -c "do \$\$ begin if (select included_clients from dpdp.plan where key = 'firm') <> 10 then raise exception 'ASSERT FAILED: 0805 down left the included clients'; end if; end \$\$"
+  apply_file "$root/db/pending-migrations/0805_dpdp_price_settings.sql"
+  psql_run -c "do \$\$ begin if (select included_clients from dpdp.plan where key = 'firm') <> 20 then raise exception 'ASSERT FAILED: 0805 up after down'; end if; end \$\$"
+fi
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

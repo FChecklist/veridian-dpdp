@@ -1491,7 +1491,7 @@ export function createMockClient(scenario?: string): DpdpClient {
           ])
         }
         case "dpdp_my_account":
-          return ok({ orgId: String(args?.p_org_id ?? HOME_ORG), hasAccount: false, state: "ACTIVE" })
+          return ok({ orgId: String(args?.p_org_id ?? HOME_ORG), hasAccount: false, state: "ACTIVE", noAccountYearPaise: PRICES.firmYearlyPaise })
         default: {
           if (fn === "dpdp_my_client_risks") return ok([])
           // Migration 0799, offline: no saved notice and no consent requests.

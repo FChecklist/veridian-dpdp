@@ -244,7 +244,7 @@ export type PayInterval = "pack" | "month" | "year"
 
 /** dpdp_my_account: any member sees the state; only the owner of the paying account sees money. hasAccount=false is an older organisation: never locked. */
 export type MyAccountPayload =
-  | { orgId: string; hasAccount: false; clientOfFirm?: boolean; state: "ACTIVE" }
+  | { orgId: string; hasAccount: false; clientOfFirm?: boolean; noAccountYearPaise?: number; state: "ACTIVE" }
   | {
       orgId: string
       hasAccount: true

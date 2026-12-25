@@ -298,7 +298,7 @@ describe("the migration and the app agree", () => {
   })
   test("BillingPanel types no price of its own: its fallback is the generated file, and the server charges from the settings table", () => {
     const panel = readFileSync(repoFile + "dpdp-app/src/components/BillingPanel.tsx", "utf8")
-    expect(panel).toContain("PRICES.firmYearlyPaise")
+    expect(panel).toContain("account.noAccountYearPaise")
     expect(panel).not.toMatch(/(MONTHLY|YEARLY)_PAISE\s*=/)
     const s805 = readFileSync(repoFile + "db/pending-migrations/0805_dpdp_price_settings.sql", "utf8")
     expect(s805).toContain("function public.dpdp_prices()")

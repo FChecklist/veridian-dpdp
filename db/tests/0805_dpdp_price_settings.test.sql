@@ -71,6 +71,22 @@ select zz_y.ok(zz_y.year(:'firm') = 599900 + 59900 + (select amount_paise from d
 select public.dpdp_record_confirmed_payment(:'firm', 'firm', 'year', zz_y.year(:'firm')) is not null;
 select zz_y.ok((select count(*) = 0 from dpdp.client_prorata where settled_payment_id is null and firm_org_id = :'firm'), 'settled by the payment');
 select zz_y.ok((select bought_clients = 21 and bought_extra_client_paise = 59900 from dpdp.account where org_id = :'firm'), 'new terms noted');
+-- An online quote settles only what it priced: clients added before the money arrives are not free.
+select zz_y.as_user('y-two@fixture.test');
+select public.dpdp_open_account('firm', 'Quoting Firm', p_terms_version => '2026-10-13', p_terms_accepted => true) ->> 'orgId' as q \gset
+select public.dpdp_pay_begin('year', :'q', '2026-10-13', true) ->> 'attemptId' as att \gset
+insert into dpdp.organisation (id, name, slug, product) select 'y_q' || g, 'Q client ' || g, 'y-q-client-' || g, 'firm' from generate_series(1, 120) g;
+insert into dpdp.account_client (client_org_id, firm_org_id) select 'y_q' || g, :'q' from generate_series(1, 120) g;
+select zz_y.ok((public.dpdp_pay_confirm('evt_q', 'payment.captured', 'pay_q', null, null, :'att', 499900, 'INR', 'card') ->> 'ok')::boolean, 'the old quote is paid');
+select zz_y.ok((select bought_clients = 0 from dpdp.account where org_id = :'q'), 'only the quoted number is covered');
+select zz_y.ok((select count(*) = 100 and bool_and(settled_payment_id is null) and min(amount_paise) > 49000 from dpdp.client_prorata where firm_org_id = :'q'), 'the clients beyond the included ones are due at renewal');
+-- A payment recorded without a quote covers only as far as its amount goes.
+select public.dpdp_record_confirmed_payment(:'q', 'firm', 'year', 499900) is not null;
+select zz_y.ok((select count(*) = 100 from dpdp.client_prorata where firm_org_id = :'q' and settled_payment_id is null), 'the base alone settles nothing further');
+-- An organisation with no account row is told the amount it would be charged.
+select zz_y.as_user('y-none@fixture.test');
+select public.dpdp__create_my_org_core('No Account School', 'institution') ->> 'orgId' as none \gset
+select zz_y.ok(public.dpdp_my_account(:'none') ->> 'noAccountYearPaise' = public.dpdp_plan_price_paise('institution', 'year')::text, 'the charged amount is said');
 -- Put the confirmed prices back for the steps after this one.
 update dpdp.price_setting set firm_yearly_paise = 499900, firm_extra_client_yearly_paise = 49900;
 drop schema zz_y cascade;

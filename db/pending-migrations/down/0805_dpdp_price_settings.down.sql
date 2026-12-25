@@ -7,6 +7,13 @@ set local lock_timeout = '5s';
 drop trigger if exists zz_firm_year_paid on dpdp.payment;
 drop trigger if exists account_client_prorata on dpdp.account_client;
 drop trigger if exists price_changed on dpdp.price_setting;
+drop trigger if exists payment_attempt_note_quote on dpdp.payment_attempt;
+-- The older columns go back to what they held before 0805.
+update dpdp.billing_setting b set pack_price_paise = x.pack_price_paise, pack_days = x.pack_days, pack_max_clients = x.pack_max_clients, yearly_months_charged = x.yearly_months_charged
+  from dpdp.price_before_0805 k, lateral jsonb_populate_record(null::dpdp.billing_setting, k.value) x where k.kind = 'billing_setting' and b.id = 1;
+update dpdp.plan p set included_clients = x.included_clients, list_monthly_paise = x.list_monthly_paise, offer_monthly_paise = x.offer_monthly_paise
+  from dpdp.price_before_0805 k, lateral jsonb_populate_record(null::dpdp.plan, k.value) x where k.kind = 'plan_' || p.key;
+delete from dpdp.price_before_0805;
 create function pg_temp.reword(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $f$
 declare v_def text := pg_get_functiondef(p_fn);
 begin
@@ -86,6 +93,8 @@ begin
 end
 $$;
 drop function if exists dpdp.with_yearly_terms(jsonb);
+drop function if exists dpdp.with_no_account_price(jsonb);
+drop function if exists dpdp.note_quote();
 drop function if exists public.dpdp_prices();
 drop function if exists dpdp.note_client_prorata();
 drop function if exists dpdp.firm_year_paid();

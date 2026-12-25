@@ -237,7 +237,9 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
   // A firm account has no monthly price: monthPaise is then absent and only the year (and the trial pack) is offered.
   const firmYearly = !price || price.monthPaise === null
   const monthPaise = price?.monthPaise ?? 0
-  const yearPaise = price ? price.yearPaise : PRICES.firmYearlyPaise
+  // No account row: the server says what it charges that organisation. Before it answers, the older flat year is shown.
+  const noAccountYear = account && !account.hasAccount ? account.noAccountYearPaise : undefined
+  const yearPaise = price ? price.yearPaise : (noAccountYear ?? PRICES.organisationMonthlyPaise * PRICES.organisationYearlyMonths)
   const pack = price ? price.pack : null
   const packOffered = pack?.available === true
   const yearlyMonths = price ? price.yearlyMonthsCharged : PRICES.organisationYearlyMonths
