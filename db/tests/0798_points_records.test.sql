@@ -137,11 +137,43 @@ select zz_p.ok((select state = 'cancelled' from dpdp.org_offboarding where org_i
 select zz_p.refused(format('select public.dpdp_client_exit_export(%L)', :'client'));
 select zz_p.ok((select (dpdp.icp_chain_check(:'client') ->> 'intact')::boolean), 'History chain intact');
 
--- The live retention sweep finishes with an ended organisation that has audit rows.
-insert into dpdp.org_offboarding (org_id, export_until, exported_at) values (:'client', now() - interval '1 day', now())
-  on conflict (org_id) do update set state = 'exporting', export_until = excluded.export_until, exported_at = excluded.exported_at;
+-- An ending the operator started cannot be cancelled by the owner, and the owner's download does not count as its export.
+insert into dpdp.platform_admin (email, note) values ('r-operator@fixture.test', 'records') on conflict do nothing;
+select zz_p.as_user('r-operator@fixture.test');
+select public.dpdp_operator_offboard_start(:'client');
+select zz_p.as_user('r-owner@fixture.test');
+select zz_p.ok(not (public.dpdp_client_exit_state() -> 0 ->> 'canCancel')::boolean, 'no cancel offered');
+select zz_p.refused(format('select public.dpdp_client_exit_cancel(%L)', :'client'));
+select public.dpdp_client_exit_export(:'client') is not null;
+select zz_p.ok((select started_by = 'operator' and state = 'exporting' and exported_at is null from dpdp.org_offboarding where org_id = :'client'), 'still the operator''s');
+
+-- Records that must survive: money, terms, consent.
+insert into dpdp.terms_acceptance (id, identity_id, org_id, kind, reference, terms_version, box_text_hash)
+select 'ta_r', identity_id, org_id, 'K2', 'signup', '2026-10-13', repeat('a', 64) from dpdp.membership where org_id = :'client' and level = 'owner';
+update dpdp.org_offboarding set export_until = now() - interval '1 day', exported_at = now() where org_id = :'client';
+
+-- A legal hold: the live sweep touches nothing of that organisation, and an exit is refused.
+insert into dpdp.audit_org_policy (org_id, legal_hold, legal_hold_reason) values (:'client', true, 'fixture hold')
+  on conflict (org_id) do update set legal_hold = true;
+select count(*) as items_before from dpdp.icp_item where org_id = :'client' \gset
+select count(*) as members_before from dpdp.membership where org_id = :'client' \gset
 update dpdp.retention_setting set live = true where id = 1;
 select public.dpdp_timer_retention_sweep() ->> 'live' as swept \gset
 select zz_p.ok(:'swept' = 'true', 'the sweep ran');
+select zz_p.ok((select count(*) = :items_before from dpdp.icp_item where org_id = :'client') and (select count(*) = :members_before from dpdp.membership where org_id = :'client'), 'held: nothing deleted');
+select zz_p.ok((select legal_hold from dpdp.audit_org_policy where org_id = :'client'), 'the hold stays');
+select zz_p.ok((select state = 'exporting' from dpdp.org_offboarding where org_id = :'client'), 'still waiting');
+select zz_p.refused(format('select public.dpdp_client_exit(%L, %L)', :'client', 'Records Client'));
+
+-- Hold released: the sweep removes the working records and keeps the rest.
+update dpdp.audit_org_policy set legal_hold = false where org_id = :'client';
+select public.dpdp_timer_retention_sweep() ->> 'live' as swept \gset
 update dpdp.retention_setting set live = false where id = 1;
+select zz_p.ok((select state = 'deleted' from dpdp.org_offboarding where org_id = :'client'), 'ended: ' || (select report::text from dpdp.org_offboarding where org_id = :'client'));
+select zz_p.ok((select count(*) = 0 from dpdp.icp_item where org_id = :'client'), 'register removed');
+select zz_p.ok(exists (select 1 from dpdp.organisation where id = :'client') and exists (select 1 from dpdp.event where org_id = :'client'), 'organisation and History kept');
+select zz_p.ok(exists (select 1 from dpdp.terms_acceptance where id = 'ta_r') and exists (select 1 from dpdp.audit_org_policy where org_id = :'client'), 'terms and hold row kept');
+select zz_p.ok(exists (select 1 from dpdp.consent_campaign where id = 'cc_r') and exists (select 1 from dpdp.consent_token where id = 'ct_r')
+  and exists (select 1 from dpdp.consent_record where id = 'cr_r') and exists (select 1 from dpdp.notice_version where id = 'nv_r'), 'consent records kept');
+select zz_p.ok((select (dpdp.icp_chain_check(:'client') ->> 'intact')::boolean), 'History chain intact after the sweep');
 drop schema zz_p cascade;

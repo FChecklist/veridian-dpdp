@@ -53,6 +53,12 @@ select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null
 select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'other@fixture.test', null, :'key', :'src') ->> 'reason' = 'limit', 'one source is limited');
 select zz_q.ok((public.dpdp_public_request(:'slug', 'access', 'other@fixture.test', null, :'key', :'src2') ->> 'ok')::boolean, 'another source still gets through');
 reset role;
+-- A day full of other sources does not stop a first request, and the same contact is not locked out.
+insert into dpdp.public_request_hit (org_id, source) select :'client', md5(g::text) || md5(g::text) from generate_series(1, 300) g;
+set role anon;
+select zz_q.ok((public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null, :'key', repeat('c', 64)) ->> 'ok')::boolean, 'a new source still gets through');
+select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'third@fixture.test', null, :'key', :'src2') ->> 'reason' = 'limit', 'a repeat sender meets the ceiling');
+reset role;
 select zz_q.as_user('q-owner@fixture.test');
 select zz_q.ok(public.dpdp_icp_reply_contacts(:'client') ->> :'rr' = 'person@fixture.test', 'the client sees the contact');
 select zz_q.ok(public.dpdp_icp_evidence_pack(:'client')::text not like '%person@fixture.test%', 'not in the pack');

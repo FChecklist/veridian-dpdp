@@ -49,13 +49,13 @@ function One({ client, s, reload }: { client: DpdpClient; s: ExitState; reload: 
       {problem && <p role="alert" style={{ color: "#8a1c1c" }}>{problem}</p>}
       {note && <p role="status">{note}</p>}
       {s.pendingUntil ? <>
-        <p>The engagement has ended. Download your records by {niceDate(s.pendingUntil)}. After that date the data may be deleted. You can cancel the deletion until it happens.</p>
+        <p>The engagement has ended. Download your records by {niceDate(s.pendingUntil)}. After that date the data may be deleted. {s.canCancel ? "You can cancel the deletion until it happens." : "This ending was started for you by the service. Write to us if it should be stopped."}</p>
         <div className="flex gap-2 flex-wrap">
           <button type="button" className="rounded-lg" style={ghost} disabled={busy} onClick={() => void download()}>Download all records</button>
-          <button type="button" className="rounded-lg" style={ghost} disabled={busy} onClick={() => void run(async () => { await clientExitCancel(client, s.orgId); return "The deletion is cancelled. The firm's access stays removed." })}>Cancel the deletion</button>
+          {s.canCancel && <button type="button" className="rounded-lg" style={ghost} disabled={busy} onClick={() => void run(async () => { await clientExitCancel(client, s.orgId); return "The deletion is cancelled. The firm's access stays removed." })}>Cancel the deletion</button>}
         </div>
       </> : <>
-        <p style={{ color: "var(--dpdp-ink2)" }}>Access ends at once for the person from the firm who set this up, those named as CA partner or manager, and members of the firm&apos;s account. Check your people list for anyone else. You then have 30 days to download all records, after which the data may be deleted. The History record is kept.</p>
+        <p style={{ color: "var(--dpdp-ink2)" }}>Access ends at once for the person from the firm who set this up, those named as CA partner or manager, and members of the firm&apos;s account. Check your people list for anyone else. You then have 30 days to download all records, after which the working data may be deleted. History, consent, payment and audit records are kept.</p>
         <div className="flex gap-2 flex-wrap">
           <label>Type your organisation&apos;s name to confirm <input style={field} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <button type="button" className="rounded-lg" style={{ ...ghost, color: "#8a1c1c", fontWeight: 700 }} disabled={busy || name.trim() === ""}

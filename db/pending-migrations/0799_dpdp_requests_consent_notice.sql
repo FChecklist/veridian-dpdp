@@ -115,14 +115,16 @@ begin
   if p_type = 'grievance' and (v_msg is null or char_length(v_msg) < 3 or char_length(v_msg) > 300 or not dpdp.icp_not_contact(v_msg)) then
     return jsonb_build_object('ok', false, 'reason', 'message');
   end if;
-  -- One organisation's requests are counted one at a time, so the limits hold. The tight limits are per source,
-  -- so that one sender does not use up what others need; the organisation's own ceiling is high.
+  -- One organisation's requests are counted one at a time, so the limits hold. The limits are per source, so that one
+  -- sender does not use up what others need. The organisation's daily ceiling stops only repeat senders: a source that
+  -- has sent nothing today is still taken, up to a much higher safety limit. Nothing is counted by contact.
   perform pg_advisory_xact_lock(hashtextextended('public_request:' || v_org, 0));
   delete from dpdp.public_request_hit h where h.org_id = v_org and h.at <= v_now - interval '1 day';
   if (select count(*) from dpdp.public_request_hit h where h.org_id = v_org and h.source = p_source and h.at > v_now - interval '1 hour') >= 3
      or (select count(*) from dpdp.public_request_hit h where h.org_id = v_org and h.source = p_source) >= 10
-     or (select count(*) from dpdp.public_request_hit h where h.org_id = v_org) >= 200
-     or (select count(*) from dpdp.public_reply_contact c where c.org_id = v_org and lower(c.contact) = lower(v_contact)) >= 5 then
+     or (select count(*) from dpdp.public_request_hit h where h.org_id = v_org) >= 2000
+     or ((select count(*) from dpdp.public_request_hit h where h.org_id = v_org) >= 200
+         and exists (select 1 from dpdp.public_request_hit h where h.org_id = v_org and h.source = p_source)) then
     return jsonb_build_object('ok', false, 'reason', 'limit');
   end if;
   v_recv := v_now::date::timestamp;
@@ -156,7 +158,8 @@ $$;
 -- ---------------------------------------------------------------------
 alter table dpdp.consent_campaign add column if not exists approved_at timestamp;
 alter table dpdp.consent_campaign add column if not exists approved_by text;
-alter table dpdp.consent_campaign add column if not exists item_id text references dpdp.icp_item (id);
+-- The register line can be removed while the consent record stays (the retention sweep keeps consent records).
+alter table dpdp.consent_campaign add column if not exists item_id text references dpdp.icp_item (id) on delete set null;
 
 create or replace function public.dpdp_consent_campaign_create(p_org_id text, p jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$

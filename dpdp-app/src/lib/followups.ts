@@ -17,7 +17,7 @@ export type Reviews = { canSign: boolean; reviews: { id: string; periodFrom: str
 export type ClientRisk = { orgId: string; openRequests: number; overdueRequests: number; openBreaches: number; overdueDeletions: number; unsignedHelpers: number }
 export type NoticeInput = { consequences?: string; steps?: string; personCanDo?: string; contact?: string; sentOn?: string; sentCount?: number }
 
-export type ExitState = { orgId: string; name: string; hasFirm: boolean; pendingUntil: string | null }
+export type ExitState = { orgId: string; name: string; hasFirm: boolean; pendingUntil: string | null; canCancel: boolean }
 
 export const ZONE_LABEL: Record<string, string> = { in_india: "Inside India", outside_india: "Outside India", not_sure: "Not sure" }
 
