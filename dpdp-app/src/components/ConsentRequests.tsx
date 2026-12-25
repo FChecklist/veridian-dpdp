@@ -18,7 +18,7 @@ async function call<T>(client: DpdpClient, fn: string, args: Record<string, unkn
   if (error) throw new RpcFailure(error)
   return data as T
 }
-const read = (client: DpdpClient, orgId: string) => readConsentState((fn, args) => call(client, fn, args), orgId)
+const read = (client: DpdpClient, orgId: string) => readConsentState<Campaign>((fn, args) => call(client, fn, args), orgId)
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean)
 
 export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClient; orgId: string; disabled: boolean }) {
