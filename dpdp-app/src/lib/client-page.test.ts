@@ -52,7 +52,39 @@ describe("/o/<slug>", () => {
     expect(href).not.toMatch(/[?&]/)
   })
   test("other methods are refused and a server error is not a page", async () => {
-    expect((await serveClientPage(req("POST"), "fixture-traders", ON, answer(ORG))).status).toBe(405)
+    expect((await serveClientPage(req("PUT"), "fixture-traders", ON, answer(ORG))).status).toBe(405)
     expect((await serveClientPage(req(), "fixture-traders", ON, async () => new Response("x", { status: 500 }))).status).toBe(503)
+  })
+})
+
+describe("the request form on the public page (point 19)", () => {
+  const FORM = { ...ON, PUBLIC_REQUEST_KEY: "k".repeat(32), TURNSTILE_SITE_KEY: "site-key", TURNSTILE_SECRET_KEY: "secret-key" }
+  const post = (body: string) => new Request("https://fixture.test/o/fixture-traders", { method: "POST", body })
+  const stub = (person: boolean, answer: string, seen: Array<{ url: string; body: string }> = []) => async (url: string, init?: RequestInit) => {
+    seen.push({ url, body: String(init?.body) })
+    return new Response(url.includes("siteverify") ? `{"success":${person}}` : answer)
+  }
+  const page = async (env: typeof ON, ready: string) => (await serveClientPage(req(), "fixture-traders", env, async (url) => new Response(url.endsWith("_ready") ? ready : JSON.stringify(ORG)))).text()
+
+  test("shown only with a bot check configured and a database that is ready", async () => {
+    expect(await page(FORM, "true")).toContain("Send the request")
+    expect(await page(FORM, "false")).not.toContain("Send the request")
+    expect(await page(FORM, '{"code":"PGRST202"}')).not.toContain("Send the request")
+    expect(await page(ON, "true")).not.toContain("Send the request")
+  })
+  test("a passed check sends the fields with the key and shows the reference", async () => {
+    const seen: Array<{ url: string; body: string }> = []
+    const res = await serveClientPage(post("type=access&contact=a%40fixture.test&cf-turnstile-response=x"), "fixture-traders", FORM, stub(true, '{"ok":true,"ref":"RR-1"}', seen))
+    expect(seen[1].url).toEndWith("/rest/v1/rpc/dpdp_public_request")
+    expect(seen[1].body).toContain('"p_contact":"a@fixture.test"')
+    expect(seen[1].body).toContain('"p_source":"')
+    expect(await res.text()).toContain("RR-1")
+  })
+  test("a failed check sends nothing to the database; refusals are said plainly; without setup there is no form to post to", async () => {
+    const seen: Array<{ url: string; body: string }> = []
+    expect((await serveClientPage(post("type=access&cf-turnstile-response=x"), "fixture-traders", FORM, stub(false, "null", seen))).status).toBe(400)
+    expect(seen.length).toBe(1)
+    expect((await serveClientPage(post("type=access&cf-turnstile-response=x"), "fixture-traders", FORM, stub(true, '{"ok":false,"reason":"limit"}'))).status).toBe(429)
+    expect((await serveClientPage(post("type=access"), "fixture-traders", ON, stub(true, "null"))).status).toBe(404)
   })
 })
