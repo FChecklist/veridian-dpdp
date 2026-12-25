@@ -1,4 +1,5 @@
 import type { AuthListener, AuthSession, DpdpClient, RpcResult } from "./client"
+import { PRICES } from "./price-config.mjs"
 import type { GroupAnswerKind } from "@/lib/dpdp-onepage/view-model"
 import { NOTE_MAX, charCount, dueBounds } from "@/lib/dpdp-onepage/job-actions"
 import { recallEdition } from "./landing"
@@ -1483,10 +1484,10 @@ export function createMockClient(scenario?: string): DpdpClient {
         }
         case "dpdp_public_plans": {
           // drizzle/0755: one Professional plan (ten clients included, a price for each client beyond) and one Organisation plan, both with the same trial pack.
-          const pack = { packPricePaise: 9900, packDays: 90, packMaxClients: 10 }
+          const pack = { packPricePaise: PRICES.packPricePaise, packDays: PRICES.packDays, packMaxClients: PRICES.packMaxClients }
           return ok([
-            { key: "institution", accountType: "institution", name: "Organisation", maxClients: 0, requiresDeclaration: false, listMonthlyPaise: 99900, monthlyPaise: 99900, offerLabel: null, yearlyMonthsCharged: 6, includedClients: 0, extraClientMonthlyPaise: 0, ...pack },
-            { key: "firm", accountType: "firm", name: "Professional", maxClients: 10, requiresDeclaration: false, listMonthlyPaise: 99900, monthlyPaise: 99900, offerLabel: null, yearlyMonthsCharged: 6, includedClients: 10, extraClientMonthlyPaise: 5000, ...pack },
+            { key: "institution", accountType: "institution", name: "Organisation", maxClients: 0, requiresDeclaration: false, listMonthlyPaise: PRICES.organisationMonthlyPaise, monthlyPaise: PRICES.organisationMonthlyPaise, offerLabel: null, yearlyMonthsCharged: PRICES.organisationYearlyMonths, includedClients: 0, extraClientMonthlyPaise: 0, ...pack },
+            { key: "firm", accountType: "firm", name: "Professional", maxClients: 10, requiresDeclaration: false, listMonthlyPaise: null, monthlyPaise: null, offerLabel: null, yearlyMonthsCharged: 6, yearlyPaise: PRICES.firmYearlyPaise, includedClients: PRICES.firmIncludedClients, extraClientMonthlyPaise: null, extraClientYearlyPaise: PRICES.firmExtraClientYearlyPaise, ...pack },
           ])
         }
         case "dpdp_my_account":

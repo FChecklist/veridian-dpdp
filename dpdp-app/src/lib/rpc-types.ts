@@ -272,10 +272,10 @@ export type MyAccountPayload =
         baseMonthlyPaise: number
         listMonthlyPaise: number
         offerLabel: string | null
-        monthPaise: number
-        yearPaise: number
+        monthPaise: number | null
+        yearPaise: number; baseYearlyPaise?: number; prorataPaise?: number
         paidUntil: string | null
-        perClient: { includedClients: number; extraMonthlyPaise: number; clientsCounted: number; extraClients: number }
+        perClient: { includedClients: number; extraMonthlyPaise: number | null; extraYearlyPaise?: number; clientsCounted: number; extraClients: number }
         pack: { available: boolean; pricePaise: number; days: number; maxClients: number; onPack: boolean }
         yearlyMonthsCharged: number
       }

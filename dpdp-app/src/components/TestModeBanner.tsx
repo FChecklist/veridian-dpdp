@@ -34,8 +34,8 @@ export function TestModeBanner({ client, orgId, isOwner }: { client: DpdpClient;
     setError(null)
     setDone(null)
     try {
-      await testPayment(client, "month", orgId)
-      setDone("Recorded. This test account is now paid up for a month.")
+      await testPayment(client, "year", orgId)
+      setDone("Recorded. This test account is now paid up for a year.")
       setAccount(await fetchMyAccount(client, orgId))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

@@ -91,7 +91,8 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
             {!held && (
             <>
             <p style={{ margin: "6px 0 10px", fontSize: 13.5 }}>
-              {amount ? <>Your plan is {formatRupees(amount.monthPaise)} a month, or {formatRupees(amount.yearPaise)} for a year{yearOffLabel(amount.yearlyMonthsCharged) ? ` (${yearOffLabel(amount.yearlyMonthsCharged)}${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged) ? `, ${yearAsMonthlyPhrase(amount.monthPaise, amount.yearlyMonthsCharged)}` : ""})` : ""}. That is the whole amount; GST is not charged.{amount.offerLabel ? ` ${amount.offerLabel}.` : ""} </> : null}
+              {amount && amount.monthPaise === null ? <>Your plan is {formatRupees(amount.yearPaise)} for a year. That is the whole amount; GST is not charged. </> : null}
+              {amount && amount.monthPaise !== null ? <>Your plan is {formatRupees(amount.monthPaise ?? 0)} a month, or {formatRupees(amount.yearPaise)} for a year{yearOffLabel(amount.yearlyMonthsCharged) ? ` (${yearOffLabel(amount.yearlyMonthsCharged)}${yearAsMonthlyPhrase(amount.monthPaise ?? 0, amount.yearlyMonthsCharged) ? `, ${yearAsMonthlyPhrase(amount.monthPaise ?? 0, amount.yearlyMonthsCharged)}` : ""})` : ""}. That is the whole amount; GST is not charged.{amount.offerLabel ? ` ${amount.offerLabel}.` : ""} </> : null}
               Pay online: Razorpay's window opens, you pay, and everything opens again as soon as the payment is confirmed.
             </p>
             <button type="button" style={primary} onClick={() => setShowPay(true)} aria-expanded={showPay}>Pay now</button>

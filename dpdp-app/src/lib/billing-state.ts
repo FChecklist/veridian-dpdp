@@ -90,7 +90,10 @@ export type PlanWire = {
   requiresDeclaration: boolean
   listMonthlyPaise: number
   /** What a NEW sign-up pays today: the offer price while an offer is running, else the list price. */
+  /** Null for a firm: it pays by the year (yearlyPaise). */
   monthlyPaise: number
+  yearlyPaise?: number
+  extraClientYearlyPaise?: number
   offerLabel: string | null
   yearlyMonthsCharged: number
   /** Clients the monthly price already covers (a Professional: 10; an Organisation has no clients). */
@@ -181,13 +184,20 @@ export function ladderLine(p: Pick<PlanWire, "monthlyPaise" | "yearlyMonthsCharg
  * trial pack is not on offer (it was bought, or the account has paid). Nothing is blocked by it; it only says what the pack is and what follows it.
  */
 export function packNudgeLines(
-  m: { monthPaise: number; yearlyMonthsCharged: number; pack: { available: boolean; pricePaise: number; days: number; maxClients: number }; perClient: { includedClients: number; extraMonthlyPaise: number } },
+  m: { monthPaise: number | null; yearPaise?: number; baseYearlyPaise?: number; yearlyMonthsCharged: number; pack: { available: boolean; pricePaise: number; days: number; maxClients: number }; perClient: { includedClients: number; extraMonthlyPaise: number | null; extraYearlyPaise?: number } },
   accountType: "firm" | "institution",
 ): string[] | null {
   if (!m.pack.available) return null
+  if (m.monthPaise === null) {
+    return [
+      yearlyLadderLine({ yearlyPaise: m.baseYearlyPaise ?? m.yearPaise ?? 0, packPricePaise: m.pack.pricePaise, packDays: m.pack.days }),
+      yearlyClientsLine({ includedClients: m.perClient.includedClients, extraClientYearlyPaise: m.perClient.extraYearlyPaise ?? 0 }),
+      `The trial pack covers up to ${m.pack.maxClients} clients.`,
+    ]
+  }
   const lines = [ladderLine({ monthlyPaise: m.monthPaise, yearlyMonthsCharged: m.yearlyMonthsCharged, packPricePaise: m.pack.pricePaise, packDays: m.pack.days })]
   if (accountType === "firm") {
-    const c = clientsLine({ includedClients: m.perClient.includedClients, extraClientMonthlyPaise: m.perClient.extraMonthlyPaise, yearlyMonthsCharged: m.yearlyMonthsCharged })
+    const c = clientsLine({ includedClients: m.perClient.includedClients, extraClientMonthlyPaise: m.perClient.extraMonthlyPaise ?? 0, yearlyMonthsCharged: m.yearlyMonthsCharged })
     if (c) lines.push(c)
     const y = yearlyPerClientLine({ monthlyPaise: m.monthPaise, yearlyMonthsCharged: m.yearlyMonthsCharged, includedClients: m.perClient.includedClients })
     if (y) lines.push(y)
@@ -206,6 +216,20 @@ export function clientsLine(p: Pick<PlanWire, "includedClients" | "extraClientMo
   return `Includes ${p.includedClients} clients, then ${formatRupees(p.extraClientMonthlyPaise)} a month${year} for each further client.`
 }
 
+// ---- a firm account: one price a year (migration 0805). Every number is passed in; none is written here. ----
+export type YearlyTerms = { yearlyPaise: number; includedClients: number; extraClientYearlyPaise: number; packPricePaise: number; packDays: number }
+/** The ladder a firm sees: the trial pack, then the year. */
+export function yearlyLadderLine(t: Pick<YearlyTerms, "yearlyPaise" | "packPricePaise" | "packDays">): string {
+  return `${formatRupees(t.packPricePaise)} for ${packLength(t.packDays)}, then ${formatRupees(t.yearlyPaise)} a year.`
+}
+export function yearlyClientsLine(t: Pick<YearlyTerms, "includedClients" | "extraClientYearlyPaise">): string {
+  return `Includes ${t.includedClients} clients, then ${formatRupees(t.extraClientYearlyPaise)} a year for each further client.`
+}
+/** What a year costs a firm with this many clients. */
+export function yearlyTotalPaise(t: Pick<YearlyTerms, "yearlyPaise" | "includedClients" | "extraClientYearlyPaise">, clients: number): number {
+  return t.yearlyPaise + Math.max(clients - t.includedClients, 0) * t.extraClientYearlyPaise
+}
+
 /** The wording for a running offer. Never "discount applied": the offer is simply the price. */
 export function offerLabel(listPaise: number, offerPaise: number): string | null {
   if (!(listPaise > 0) || !(offerPaise < listPaise)) return null
@@ -218,8 +242,8 @@ export function canAddClient(used: number, cap: number | null): boolean {
 }
 
 /** The words for the one limit left: the trial pack covers a few clients. Must equal the refusal in dpdp_create_client_org (drizzle/0755). */
-export function capMessage(cap: number, includedClients: number, extraClientMonthlyPaise: number): string {
-  return `Your trial pack covers up to ${cap} client organisations. To add more, start the monthly or yearly plan: it covers any number of clients (${formatRupees(extraClientMonthlyPaise)} a month for each client beyond ${includedClients}).`
+export function capMessage(cap: number, includedClients: number, extraClientYearlyPaise: number): string {
+  return `Your trial pack covers up to ${cap} client organisations. To add more, start the yearly plan: it covers any number of clients (${formatRupees(extraClientYearlyPaise)} a year for each client beyond ${includedClients}).`
 }
 
 export function formatRupees(paise: number): string {

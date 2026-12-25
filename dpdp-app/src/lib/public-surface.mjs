@@ -24,6 +24,7 @@
 // canonical, X-Robots-Tag noindex, absent from the sitemap and llms*.txt,
 // linked from nowhere -- but NOT a private prefix (no robots Disallow, so a
 // crawler that finds it can still read the noindex).
+import { FIRM_HERO, ORGANISATION_HERO } from "./price-config.mjs"
 import { HOME_COPY } from "./home-copy.mjs"
 import { ORG_DIRECT_ENABLED } from "./org-direct.mjs"
 import { companyFooterParts, loadFacts, pageTitle, subjectTopicsClause } from "./facts.mjs"
@@ -301,9 +302,9 @@ export const PUBLIC_PAGES = [
     h1: "DPDP compliance for all your clients, in one place",
     jsonLd: ["Organization", "WebSite", "SoftwareApplication", "BreadcrumbList", "FAQPage"],
     mustContain: [
-      "For CA, CS, audit and legal firms",
+      "For CA / CS / auditor / lawyer firms",
       "Give each client a set of controls. Chase the answers by email. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet; up to 10 clients), then ₹999 a month with 10 clients included and ₹50 for each further client, or half price by the year (effectively about ₹499 a month, under ₹50 per client per month for 10 clients).",
+      FIRM_HERO,
       "Add each client",
       "Every client has its own file",
       "Checks and sign-off",
@@ -323,7 +324,7 @@ export const PUBLIC_PAGES = [
     mustContain: [
       "For companies, institutions, schools and NGOs",
       "Get a set of controls. Give each control to a person. Keep a dated record that is added to, not edited.",
-      "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet), then ₹999 a month, or ₹5,994 a year (half price, effectively about ₹499 a month).",
+      ORGANISATION_HERO,
       "Open your organisation",
       "Parents' consent, on one page",
       "Start with what you hold",

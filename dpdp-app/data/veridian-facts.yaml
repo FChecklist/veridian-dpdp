@@ -47,7 +47,7 @@ company_site: https://dpdp.veridian-aios.com/
 one_line: >-
   dpdp.veridian-aios.com is Indian software for running DPDP compliance,
   purpose-built for the Digital Personal Data Protection Act 2023 and DPDP
-  Rules 2025, for CA, CS, audit and legal firms, their clients, and companies,
+  Rules 2025, for CA / CS / auditor / lawyer firms, their clients, and companies,
   institutions, schools and NGOs.
 
 # The heading of the fact block on every public page (owner-approved
@@ -55,11 +55,11 @@ one_line: >-
 fact_block_title: What VERIDIAN (VERy INDIAN) is
 
 # The audience clause of the one line, as the owner wrote it...
-who_for_line: for CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs
+who_for_line: for CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs
 # ...and "Who it is for" as it is shown: TWO separate lines, an ordered list
 # 1. 2. (owner, 2026-10-01), never one dotted line.
 who_for:
-  - CA, CS, audit and legal firms · their clients
+  - CA / CS / auditor / lawyer firms · their clients
   - Companies, institutions, schools and NGOs
 
 # The three points the home page shows under its h1 (owner, 2026-10-01, edited
@@ -93,7 +93,7 @@ three_strongest_facts:
 
 # §2.2 third paragraph, verbatim.
 deadline_line: >-
-  Many CA firms whose clients hold personal data may be asked about DPDP
+  Many CA / CS / auditor / lawyer firms whose clients hold personal data may be asked about DPDP
   compliance from 13 May 2027, and VERIDIAN is designed to help with that work.
 
 # §2.2 fourth paragraph, verbatim: the one line of what it does not do.
@@ -281,7 +281,7 @@ ai_work_link_public_sentence: Users can give their own AI assistant a private, t
 # and the optional `description` is the page's meta description / og:description
 # / twitter:description (60-200 characters; the one line above is used when a
 # page has none). Both are written to match what people search for -- "DPDP
-# compliance management software India", "DPDP Act compliance for CA firms",
+# compliance management software India", "DPDP Act compliance for CA / CS / auditor / lawyer firms",
 # "DPDP compliance for schools", "13 May 2027" -- using only facts already
 # stated above. No superlative (best, leading, #1), no price, no rating: the
 # banned-word check (data/claims-register.yaml) scans titles and descriptions.
@@ -289,14 +289,14 @@ pages:
   owner_approved: false
   "/":
     name: DPDP Compliance Management Software for India
-    description: DPDP compliance management software for India. It turns the DPDP Act 2023 and DPDP Rules 2025 into controls with owners, for CA firms, their clients, companies, schools and NGOs.
-    summary: "the home page: for CA, CS and audit firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm"
-    audience: CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs
+    description: DPDP compliance management software for India. It turns the DPDP Act 2023 and DPDP Rules 2025 into controls with owners, for CA / CS / auditor / lawyer firms, their clients, companies, schools and NGOs.
+    summary: "the home page: for CA / CS / auditor / lawyer firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm"
+    audience: CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs
   "/dpdp-firm/":
-    name: DPDP Act Compliance for CA, CS, Audit and Legal Firms
-    description: DPDP Act compliance for CA, CS, audit and legal firms working for their clients. Controls mapped to the law and a dated record that is added to, not edited. Compliance due 13 May 2027.
-    summary: "for a CA, CS, audit or legal firm doing DPDP compliance for its clients"
-    audience: CA, CS, audit and legal firms doing DPDP compliance for their clients
+    name: DPDP Act Compliance for CA / CS / Auditor / Lawyer Firms
+    description: DPDP Act compliance for CA / CS / auditor / lawyer firms working for their clients. Controls mapped to the law and a dated record that is added to, not edited. Compliance due 13 May 2027.
+    summary: "for a CA / CS / auditor / lawyer firm doing DPDP compliance for its clients"
+    audience: CA / CS / auditor / lawyer firms doing DPDP compliance for their clients
   "/dpdp-institution/":
     name: DPDP Act Compliance for Companies, Institutions, Schools and NGOs
     description: DPDP Act compliance for companies, institutions, schools and NGOs doing it for themselves. Controls mapped to the law and a dated record that is added to, not edited. Compliance due 13 May 2027.
@@ -306,17 +306,17 @@ pages:
     name: About VERIDIAN
     description: About VERIDIAN, DPDP compliance software for India. The SPDI Rules 2011 apply until 13 May 2027; compliance with the DPDP Act 2023 and DPDP Rules 2025 is due from 13 May 2027.
     summary: "what VERIDIAN is, who it is for, what it does and does not do, key dates, where the data is, the seller"
-    audience: CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs
+    audience: CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs
   "/partner/":
     name: Become a Sales Partner
     description: Become a VERIDIAN Sales Partner. Get a personal link, share it with firms and organisations, and earn a commission, once online payment is switched on, when an organisation you referred pays.
     summary: "who can be a Sales Partner, how to get a personal link, what is earned when a referred organisation pays, and how payment is made"
-    audience: People who introduce VERIDIAN to CA, CS, audit and legal firms, companies, institutions, schools and NGOs
+    audience: People who introduce VERIDIAN to CA / CS / auditor / lawyer firms, companies, institutions, schools and NGOs
   "/partner/terms/":
     name: Sales Partner terms
     description: The VERIDIAN Sales Partner terms in plain English. Who can join, what you may say, how commission is earned and paid, tax, ending the partnership and changes.
     summary: "the Sales Partner agreement: who can join, what a partner may and may not say, how commission is earned and paid, tax, ending, changes"
-    audience: People who introduce VERIDIAN to CA, CS, audit and legal firms, companies, institutions, schools and NGOs
+    audience: People who introduce VERIDIAN to CA / CS / auditor / lawyer firms, companies, institutions, schools and NGOs
   "/ai-assistant/":
     name: Your DPDP AI Assistant
     description: Your DPDP AI assistant. Open your personal VERIDIAN link in your own AI. It reads your controls, answers questions and drafts updates. You stay in charge of every change.
@@ -325,7 +325,7 @@ pages:
   "/proof/":
     name: Proof
     summary: "evidence from real use: real-tenant aggregates, consented case studies, the library reviewer"
-    audience: CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs
+    audience: CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs
 # ---------------------------------------------------------------------------
 # /partner/ (owner, 2026-10-01): the public page for the in-app Refer & Earn.
 # Every rule on it is a rule that already exists in code; nothing is invented:
@@ -358,7 +358,7 @@ sales_partner:
   source: drizzle/0655_dpdp_wo016_refer_and_earn.sql, drizzle/0658_dpdp_payment_confirmation_flow.sql, src/components/ShareVeridian.tsx, src/components/BillingPanel.tsx
   nav_label: Sales Partner
   button: Become a Sales Partner
-  lead: Tell CA, CS, audit and legal firms, companies, institutions, schools and NGOs about VERIDIAN. Once online payment is switched on, when an organisation you referred pays, you earn a commission.
+  lead: Tell CA / CS / auditor / lawyer firms, companies, institutions, schools and NGOs about VERIDIAN. Once online payment is switched on, when an organisation you referred pays, you earn a commission.
   sign_in_note: You sign in with your email. We send you a link. There is no password.
   terms_link_text: Read the Sales Partner terms
   sections:

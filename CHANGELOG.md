@@ -4,6 +4,21 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-010 (no version bump, not deployed, not run on any live database)
+
+- Migration 0805: one price settings table with history that only the database owner can write. A firm pays by the year: a base price with a number of clients included and a price for each further client; a client added during a paid year is charged for the rest of it at the next renewal; paid periods are not changed by a price change. No monthly payment for a firm.
+- Pages, e-mail text and screen fallbacks take prices from `dpdp-app/data/prices.json` (`node scripts/generate-prices.mjs`); a test fails on a typed-in price.
+- "CA / CS / auditor / lawyer firm" on public pages.
+
+## Unreleased - CHG-DPDP-20261225-009
+
+- Migration 0804: only CA / CS / auditor / lawyer firms open accounts; organisations that already have an account keep it.
+
+## Unreleased - CHG-DPDP-20261225-008 and -007
+
+- Migration 0803: a client can change firms; the client's owner asks, the new firm accepts, nothing is deleted.
+- Migration 0802: a client is never shown a price or payment state and is not paused when its firm has not paid.
+
 ## Unreleased - CHG-DPDP-20261225-006 (no version bump, not deployed, not run on any live database)
 
 - Migration 0801: while an ending waits, the client stays under the firm and billing does not change; the link to the firm ends only when the organisation has been removed; cancelling an ending gives the firm its access back. A firm's client is never asked to pay.
