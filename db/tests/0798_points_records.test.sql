@@ -108,7 +108,7 @@ insert into dpdp.membership (id, identity_id, org_id, level, joined_via) values 
   ('m_r_col_c', 'id_r_col', :'client', 'staff', 'created');
 insert into dpdp.account_client (client_org_id, firm_org_id) select :'client', :'firm' where exists (select 1 from dpdp.account where org_id = :'firm') on conflict do nothing;
 insert into dpdp.data_category (id, org_id, category) values ('dc_r', :'client', 'Records');
-insert into dpdp.data_location (id, category_id, system_name) values ('dl_r', 'dc_r', 'Cupboard');
+insert into dpdp.data_location (id, category_id, system_name, holder_kind) values ('dl_r', 'dc_r', 'Cupboard', 'internal_person');
 insert into dpdp.principal_group (id, org_id, label) values ('pg_r', :'client', 'People');
 insert into dpdp.notice_version (id, org_id, doc_kind, version, released_on, effective_from, state) values ('nv_r', :'client', 'consent_notice', '1', current_date, now(), 'saved');
 insert into dpdp.consent_campaign (id, org_id, group_id, notice_version_id) values ('cc_r', :'client', 'pg_r', 'nv_r');
