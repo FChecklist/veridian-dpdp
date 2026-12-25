@@ -46,6 +46,23 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  // ---------- follow-ups on records, internal review, client exit (migration 0798) ----------
+  { m: ["Record the date the recipients were told or confirmed"], k: "blocked", t: "Tell the recipients first", w: "This deletion covers data that others also receive, so the date they were told is needed.", d: ["Under Follow-ups, enter the date they were told or confirmed.", "Then mark the deletion done."], g: none },
+  { m: ["Pick inside India, outside India or not sure"], k: "field", t: "Choose where the data is kept", w: "One of the three choices is needed for this line.", d: ["Choose inside India, outside India or not sure."], g: none },
+  { m: ["Give the reason in 3 to 200 characters"], k: "field", t: "The reason needs a few words", w: "The exemption reason is kept on the register line without any contact details.", d: ["Write the reason in 3 to 200 characters.", "Leave out e-mail addresses and phone numbers."], g: none },
+  { m: ["already has a first reply on record"], k: "blocked", t: "This reply is already on record", w: "The first reply is recorded once, or the request is no longer in the list.", d: ["Reload the page and check the request."], g: none },
+  { m: ["Each part can be 1000 characters at most"], k: "field", t: "One part of the notice is too long", w: "Each of the four parts has a length limit.", d: ["Shorten the part to 1000 characters or fewer."], g: none },
+  { m: ["Give the date sent and the number of people"], k: "field", t: "The date and the number go together", w: "A sent notice is recorded with both the date and how many people got it.", d: ["Enter the date it was sent.", "Enter the number of people."], g: none },
+  { m: ["Fill all four parts of the notice"], k: "field", t: "The notice is not complete yet", w: "All four parts are needed before it can be recorded as sent.", d: ["Fill in every part of the notice.", "Then enter the date and number."], g: none },
+  { m: ["That job was not found"], k: "blocked", t: "That job is no longer in the list", w: "The list of jobs may have changed since the page was opened.", d: ["Reload the page and choose the job again."], g: none },
+  { m: ["Only a reviewer from the firm can sign off a review"], k: "blocked", t: "The firm signs this review", w: "An internal review is signed by a person from the firm that looks after this file.", d: ["Ask the firm to sign off the review."], g: none },
+  { m: ["Choose the period"], k: "field", t: "Choose the review period", w: "A review covers a period with a first day and a last day.", d: ["Choose the two dates, the first one not after the second."], g: none },
+  { m: ["Type the reviewer's name"], k: "field", t: "The reviewer's name is needed", w: "A review is signed by a named person.", d: ["Type the name, without an e-mail address."], g: none },
+  { m: ["Keep the remarks to 500 characters"], k: "field", t: "The remarks need a small change", w: "Remarks are short and carry no contact details.", d: ["Use 500 characters or fewer.", "Leave out e-mail addresses and phone numbers."], g: none },
+  { m: ["A signed review cannot be changed"], k: "blocked", t: "A signed review stays as it is", w: "The copy kept at sign-off is a record of that day.", d: ["Sign off a new review if something has changed."], g: none },
+  { m: ["Only the owner of this organisation can do this"], k: "blocked", t: "The owner does this step", w: "This step belongs to the owner of the organisation.", d: ["Ask the owner to sign in and do it."], g: none },
+  { m: ["Type the organisation's name exactly to confirm"], k: "field", t: "The name does not match yet", w: "Typing the name confirms that you mean to end the engagement.", d: ["Type the organisation's name as it is shown on your page."], g: none },
+  { m: ["There is no open export period"], k: "blocked", t: "There is nothing to download here", w: "The download is open for a set period after the engagement ends.", d: ["Write to us if you still need your records."], g: none },
   // ---------- policy text and Grievance Officer (drizzle 0776, 0777) ----------
   { m: ["Public pages are not switched on yet"], k: "blocked", t: "Public pages are not available yet",
     w: "Publishing a page is not switched on yet, so nothing has been published.", d: ["Please try again after VERIDIAN has switched it on."], g: { none: true } },

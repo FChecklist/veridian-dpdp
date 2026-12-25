@@ -266,7 +266,7 @@ describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-
 
   test("minor: every forward file, including 0764 and 0768, sets ON_ERROR_STOP like its down file", () => {
     const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
-    expect(forward.length).toBe(28) // 0764-0787, 0790, 0793, 0795, 0797
+    expect(forward.length).toBe(29) // 0764-0787, 0790, 0793, 0795, 0797, 0798
     for (const f of forward) {
       expect(pending(f), f).toContain("\\set ON_ERROR_STOP on")
       // the setting must come before the transaction starts

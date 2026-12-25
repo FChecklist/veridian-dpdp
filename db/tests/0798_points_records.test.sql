@@ -21,7 +21,7 @@ select public.dpdp__create_my_org_core('Records Firm', 'firm') ->> 'orgId' as fi
 select public.dpdp_create_client_org('Records Client', 'firm', 'r-owner@fixture.test') ->> 'orgId' as client \gset
 update dpdp.membership set state = 'active', can_sign = true where org_id = :'client' and level = 'owner';
 insert into dpdp.icp_item (org_id, kind, name, first_seen_week, recipients, retention_days, retention_start)
-values (:'client', 'data', 'Old forms', dpdp.icp_week(), 'Storage helper', 10, current_date - 40) returning id as item \gset
+values (:'client', 'data_set', 'Old forms', dpdp.icp_week(), 'Storage helper', 10, current_date - 40) returning id as item \gset
 insert into dpdp.icp_item (org_id, kind, name, first_seen_week, agreement_status)
 values (:'client', 'vendor', 'Storage helper', dpdp.icp_week(), 'none') returning id as vendor \gset
 
