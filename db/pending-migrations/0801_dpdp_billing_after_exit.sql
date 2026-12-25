@@ -1,10 +1,10 @@
 -- Project: DPDP (P07)   Change ID: CHG-DPDP-20261225-006   Date: 2026-12-25
 -- Migration 0801. Apply AFTER 0800. Status: NOT APPLIED to any live database.
 --
--- Purpose (owner decision): after a cancelled ending, the client stays billed until it opens its own account.
---   1. Cancelling puts the client back on the firm's account. The firm's access stays removed.
---   2. While an ending is waiting, a client with no account of its own keeps the billing state it had. The firm is not charged for it.
---   3. The owner can then open the organisation's own account. It continues from where the firm's period stood: no new trial.
+-- Purpose (owner rule): the service charges CA/CS firms only; a firm's client is never asked to pay.
+--   1. While an ending waits, the client stays under the firm: what the firm is billed and the billing state do not change.
+--   2. The link to the firm ends only when the organisation has been removed.
+--   3. Cancelling an ending undoes it: the firm's access that the ending removed comes back.
 --
 -- Rollback (before rolling back 0800): db/pending-migrations/down/0801_dpdp_billing_after_exit.down.sql
 -- Safe to run again.
@@ -14,99 +14,85 @@ begin;
 -- Give up rather than queue behind running work.
 set local lock_timeout = '5s';
 
--- The account that covers an organisation: its firm's while it is a managed client; else its own; else, after an ending,
--- the account that covered it before.
-create or replace function dpdp.account_for_org(p_org_id text)
-returns dpdp.account
-language sql stable
-set search_path = ''
-as $$
-  select a.*
-  from dpdp.account a
-  where a.org_id = coalesce(
-    (select c.firm_org_id from dpdp.account_client c where c.client_org_id = p_org_id),
-    (select o.org_id from dpdp.account o where o.org_id = p_org_id),
-    (select e.firm_org_id from dpdp.account_client_ended e where e.client_org_id = p_org_id order by e.ended_at desc limit 1))
-$$;
+-- What an owner's ending took away, so that cancelling it can give exactly that back.
+create table if not exists dpdp.exit_revoked (
+  org_id text not null references dpdp.organisation (id),
+  membership_id text not null,
+  previous_state text not null,
+  primary key (org_id, membership_id)
+);
+alter table dpdp.exit_revoked enable row level security;
+revoke all on table dpdp.exit_revoked from public, anon, authenticated;
 
-create or replace function dpdp.resume_firm_client(p_client_org_id text)
-returns void language sql volatile security definer set search_path = '' as $$
+create or replace function dpdp.undo_exit(p_org_id text)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r record;
+begin
+  for r in select x.membership_id, x.previous_state from dpdp.exit_revoked x where x.org_id = p_org_id loop
+    -- Someone added again in the meantime keeps the newer membership.
+    update dpdp.membership m set state = r.previous_state::dpdp.membership_state
+     where m.id = r.membership_id and m.state = 'revoked'
+       and not exists (select 1 from dpdp.membership n where n.org_id = m.org_id and n.identity_id = m.identity_id and n.id <> m.id and n.state <> 'revoked');
+  end loop;
+  delete from dpdp.exit_revoked where org_id = p_org_id;
+  -- A link that was already moved to history goes back.
   insert into dpdp.account_client (client_org_id, firm_org_id, added_at)
   select e.client_org_id, e.firm_org_id, e.added_at from dpdp.account_client_ended e
-   where e.client_org_id = p_client_org_id and not exists (select 1 from dpdp.account a where a.org_id = p_client_org_id)
-   order by e.ended_at desc limit 1
-  on conflict (client_org_id) do nothing
+   where e.client_org_id = p_org_id order by e.ended_at desc limit 1
+  on conflict (client_org_id) do nothing;
+end
 $$;
-revoke all on function dpdp.resume_firm_client(text) from public, anon, authenticated;
+revoke all on function dpdp.undo_exit(text) from public, anon, authenticated;
 
 create or replace function dpdp.offboarding_ends_firm_client()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if (new.state = 'exporting' and new.started_by = 'owner') or new.state = 'deleted' then
+  if new.state = 'deleted' then
     perform dpdp.end_firm_client(new.org_id);
   elsif new.state = 'cancelled' and new.started_by = 'owner' then
-    perform dpdp.resume_firm_client(new.org_id);
+    perform dpdp.undo_exit(new.org_id);
   end if;
   return new;
 end
 $$;
 revoke all on function dpdp.offboarding_ends_firm_client() from public, anon, authenticated;
 
--- Endings already cancelled before this file.
-select dpdp.resume_firm_client(f.org_id) from dpdp.org_offboarding f where f.state = 'cancelled' and f.started_by = 'owner';
-
--- Where the caller may open an own account: owner, the ending was cancelled, and there is no own account yet.
-create or replace function public.dpdp_own_account_offers()
-returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare
-  v_identity text := public.dpdp__caller_identity_id();
+-- The exit as it was, called from a new one that notes what it removed.
+do $$
 begin
-  if v_identity is null then raise exception 'Sign in first' using errcode = '42501'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('orgId', o.id, 'name', o.name) order by o.name), '[]'::jsonb)
-    from dpdp.membership m
-    join dpdp.organisation o on o.id = m.org_id
-    join dpdp.org_offboarding f on f.org_id = o.id and f.state = 'cancelled' and f.started_by = 'owner'
-   where m.identity_id = v_identity and m.state = 'active' and m.level = 'owner'
-     and not exists (select 1 from dpdp.account a where a.org_id = o.id));
+  if to_regprocedure('dpdp.client_exit_before_0801(text,text)') is null then
+    alter function public.dpdp_client_exit(text, text) set schema dpdp;
+    alter function dpdp.dpdp_client_exit(text, text) rename to client_exit_before_0801;
+    revoke all on function dpdp.client_exit_before_0801(text, text) from public, anon, authenticated, app_runtime, service_role;
+  end if;
 end
 $$;
 
-create or replace function public.dpdp_open_own_account(p_org_id text, p_terms_version text default null, p_terms_accepted boolean default false)
+create or replace function public.dpdp_client_exit(p_org_id text, p_confirm_name text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
-  v_m dpdp.membership;
-  v_payer dpdp.account;
-  v_product text;
-  v_trial integer;
+  v_before jsonb;
+  v_result jsonb;
 begin
-  -- Open to a locked account: this is the way out of it.
-  perform set_config('dpdp.allow_locked', 'on', true);
-  v_m := dpdp.require_owner(p_org_id);
-  perform dpdp.terms_require('K2', p_terms_version, p_terms_accepted);
-  if not exists (select 1 from jsonb_array_elements(public.dpdp_own_account_offers()) x where x ->> 'orgId' = p_org_id) then
-    raise exception 'There is no account to open for this organisation here' using errcode = '55000';
-  end if;
-  select o.product into v_product from dpdp.organisation o where o.id = p_org_id;
-  v_payer := dpdp.account_for_org(p_org_id);
-  if not dpdp.ensure_account(p_org_id, v_product) then
-    raise exception 'There is no account to open for this organisation here' using errcode = '55000';
-  end if;
-  -- The period carries over from the account that covered the organisation, so opening an account gives no new free time.
-  if v_payer.org_id is not null then
-    select s.trial_days into v_trial from dpdp.billing_setting s where s.id = 1;
-    update dpdp.account set opened_at = dpdp.account_period_end(v_payer) - make_interval(days => v_trial), paid_until = v_payer.paid_until
-     where org_id = p_org_id;
-  end if;
-  perform dpdp.end_firm_client(p_org_id);
-  perform dpdp.terms_record('K2', v_m.identity_id, p_org_id, 'signup', p_terms_version);
-  perform public.dpdp__append_event(p_org_id, v_m.identity_id, 'Owner', 'account_opened', 'The organisation opened its own account');
-  return jsonb_build_object('ok', true, 'state', dpdp.org_billing_state(p_org_id));
+  select coalesce(jsonb_object_agg(m.id, m.state::text), '{}'::jsonb) into v_before
+    from dpdp.membership m where m.org_id = p_org_id and m.state <> 'revoked';
+  v_result := dpdp.client_exit_before_0801(p_org_id, p_confirm_name);   -- it checks who is asking and may refuse
+  insert into dpdp.exit_revoked (org_id, membership_id, previous_state)
+  select p_org_id, m.id, v_before ->> m.id from dpdp.membership m
+   where m.org_id = p_org_id and m.state = 'revoked' and v_before ? m.id
+  on conflict (org_id, membership_id) do update set previous_state = excluded.previous_state;
+  return v_result;
 end
 $$;
+revoke all on function public.dpdp_client_exit(text, text) from public, anon;
+grant execute on function public.dpdp_client_exit(text, text) to authenticated, app_runtime;
 
-revoke all on function public.dpdp_own_account_offers() from public, anon;
-grant execute on function public.dpdp_own_account_offers() to authenticated, app_runtime;
-revoke all on function public.dpdp_open_own_account(text, text, boolean) from public, anon;
-grant execute on function public.dpdp_open_own_account(text, text, boolean) to authenticated, app_runtime;
+-- Endings made before this file had their link moved away at once; those not yet carried out go back under the firm.
+insert into dpdp.account_client (client_org_id, firm_org_id, added_at)
+select distinct on (e.client_org_id) e.client_org_id, e.firm_org_id, e.added_at
+  from dpdp.account_client_ended e join dpdp.org_offboarding f on f.org_id = e.client_org_id and f.state in ('exporting', 'cancelled')
+ order by e.client_org_id, e.ended_at desc
+on conflict (client_org_id) do nothing;
 
 commit;
