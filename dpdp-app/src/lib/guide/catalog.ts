@@ -46,6 +46,7 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  { m: ["This is not available in the offline demo"], k: "blocked", t: "Not part of the offline demo", w: "The demo keeps everything on this device, so this step is switched off here.", d: ["Sign in to your own account to use it."], g: none },
   // ---------- consent requests and notice reading (migration 0799) ----------
   { m: ["The notice wording must be 20 to 5000 characters"], k: "field", t: "The notice wording needs a small change", w: "The wording has a shortest and a longest length.", d: ["Write between 20 and 5000 characters."], g: none },
   { m: ["Say who it is for in 2 to 80 characters"], k: "field", t: "Say who the request is for", w: "A short name for the group of people is needed.", d: ["Write it in 2 to 80 characters."], g: none },
@@ -64,7 +65,6 @@ export const CATALOG: GuideEntry[] = [
   { m: ["Each part can be 1000 characters at most"], k: "field", t: "One part of the notice is too long", w: "Each of the four parts has a length limit.", d: ["Shorten the part to 1000 characters or fewer."], g: none },
   { m: ["Give the date sent and the number of people"], k: "field", t: "The date and the number go together", w: "A sent notice is recorded with both the date and how many people got it.", d: ["Enter the date it was sent.", "Enter the number of people."], g: none },
   { m: ["Fill all four parts of the notice"], k: "field", t: "The notice is not complete yet", w: "All four parts are needed before it can be recorded as sent.", d: ["Fill in every part of the notice.", "Then enter the date and number."], g: none },
-  { m: ["That job was not found"], k: "blocked", t: "That job is no longer in the list", w: "The list of jobs may have changed since the page was opened.", d: ["Reload the page and choose the job again."], g: none },
   { m: ["Only a reviewer from the firm can sign off a review"], k: "blocked", t: "The firm signs this review", w: "An internal review is signed by a person from the firm that looks after this file.", d: ["Ask the firm to sign off the review."], g: none },
   { m: ["Choose the period"], k: "field", t: "Choose the review period", w: "A review covers a period with a first day and a last day.", d: ["Choose the two dates, the first one not after the second."], g: none },
   { m: ["Type the reviewer's name"], k: "field", t: "The reviewer's name is needed", w: "A review is signed by a named person.", d: ["Type the name, without an e-mail address."], g: none },
