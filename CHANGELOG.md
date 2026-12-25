@@ -4,6 +4,14 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-004 (no version bump, not deployed, not run on any live database)
+
+- Added (points 19, 25, 27, 28 of docs/dpdp-points-19-37.md), migration 0799: a request form on the published client page with a reference number and limits; consent requests that the owner approves before one link per person is made; a recorded "I have read it" for the privacy notice and a line about it in the Monday e-mail.
+- Nothing sends an e-mail by itself for consent links; the organisation passes them on, and can make a new link for anyone who has not answered.
+- The request form appears only when the website has PUBLIC_REQUEST_KEY, TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, and the platform owner has set the same key with `dpdp_set_public_request_key`.
+- Order: 1. deploy the dpdp-monday-email and dpdp-inbound-mail functions, 2. apply 0798 then 0799, 3. deploy the app, 4. set the three website variables and the key.
+- Rolling back: 0799 first, then 0798. The 0799 rollback keeps the removal of a reply contact when its request is closed.
+
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
 
 - Added (points 21, 23, 24, 27, 30 to 37 of docs/dpdp-points-19-37.md), migration 0798: first-reply record and grievances on the daily clock list; detailed report on the breach clock; notice to affected people with four parts and a print view; retention start date and a daily step that creates one deletion task; told-on date before a deletion is marked done; inside or outside India on register lines and in the evidence pack; renewal date on proof records; a firm view of open and late items per client; a stored internal review; an owner-run client exit.
