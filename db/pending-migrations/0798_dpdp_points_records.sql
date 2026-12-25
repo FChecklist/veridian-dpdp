@@ -3,14 +3,18 @@
 --
 -- Purpose (docs/dpdp-points-19-37.md, points 21, 23, 24, 27, 30 to 37):
 --   dates and places on records the organisation already keeps, a firm's view of its clients, a stored
---   internal review, and an owner-run client exit. It adds; the only functions replaced are the daily legal
---   clock list and the evidence pack (the old pack body is kept and called, not copied).
+--   internal review, and an owner-run client exit. It adds. The daily clock list gets a second version beside
+--   the old one, which is not changed; the old evidence pack body is kept and called, not copied.
+--
+-- Order: deploy the dpdp-monday-email function first (it works without this migration), then apply this, then the app.
 --
 -- Rollback: db/pending-migrations/down/0798_dpdp_points_records.down.sql
 -- Safe to run again.
 
 \set ON_ERROR_STOP on
 begin;
+-- Give up rather than queue behind running work.
+set local lock_timeout = '5s';
 
 -- New columns. All are optional so that every existing row stays valid.
 alter table dpdp.icp_item add column if not exists location_zone text check (location_zone is null or location_zone in ('in_india', 'outside_india', 'not_sure'));
@@ -19,6 +23,12 @@ alter table dpdp.icp_item add column if not exists child_exemption_reason text
   check (child_exemption_reason is null or (char_length(child_exemption_reason) between 3 and 200 and child_exemption_reason !~ '@' and child_exemption_reason !~ '[0-9][0-9 -]{8,}[0-9]'));
 alter table dpdp.grievance add column if not exists first_reply_at timestamp;
 alter table dpdp.rights_request add column if not exists first_reply_at timestamp;
+-- Rows that exist already stay empty: nobody recorded first replies then, so none of them is called late.
+-- Rows added from now on are tracked.
+alter table dpdp.grievance add column if not exists reply_tracked boolean;
+alter table dpdp.grievance alter column reply_tracked set default true;
+alter table dpdp.rights_request add column if not exists reply_tracked boolean;
+alter table dpdp.rights_request alter column reply_tracked set default true;
 alter table dpdp.icp_erasure add column if not exists told_on date;
 alter table dpdp.icp_erasure add column if not exists retention_for date;
 alter table dpdp.breach add column if not exists individuals_told_count integer check (individuals_told_count is null or individuals_told_count >= 0);
@@ -215,6 +225,9 @@ begin
   if p_obligation_id is not null and not exists (select 1 from dpdp.obligation o where o.id = p_obligation_id and o.org_id = p_org_id) then
     raise exception 'That job was not found' using errcode = 'P0002';
   end if;
+  if p_renew_on is not null and (p_renew_on < date '2000-01-01' or p_renew_on > (clock_timestamp() at time zone 'UTC')::date + 3650) then
+    raise exception 'Check the date' using errcode = '22023';
+  end if;
   if not exists (select 1 from dpdp.icp_evidence x where x.id = p_evidence_id and x.org_id = p_org_id and x.withdrawn_at is null) then
     raise exception 'That record was not found' using errcode = 'P0002';
   end if;
@@ -237,11 +250,11 @@ begin
     'isOwner', v_m.level = 'owner',
     'requests', (select coalesce(jsonb_agg(q.j order by q.ref), '[]'::jsonb) from (
         select g.ref, jsonb_build_object('ref', g.ref, 'firstReplyOn', to_char(g.first_reply_at, 'YYYY-MM-DD'),
-                 'firstReplyLate', g.state = 'open' and g.first_reply_at is null and g.received_at is not null and g.received_at::date + 14 < v_today) as j
+                 'firstReplyLate', coalesce(g.reply_tracked, false) and g.state = 'open' and g.first_reply_at is null and g.received_at is not null and g.received_at::date + 14 < v_today) as j
           from dpdp.grievance g where g.org_id = p_org_id
         union all
         select r.ref, jsonb_build_object('ref', r.ref, 'firstReplyOn', to_char(r.first_reply_at, 'YYYY-MM-DD'),
-                 'firstReplyLate', r.answered_at is null and r.first_reply_at is null and r.received_at::date + 14 < v_today)
+                 'firstReplyLate', coalesce(r.reply_tracked, false) and r.answered_at is null and r.first_reply_at is null and r.received_at::date + 14 < v_today)
           from dpdp.rights_request r where r.org_id = p_org_id) q),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'kind', i.kind, 'locationZone', i.location_zone,
         'retentionStart', to_char(i.retention_start, 'YYYY-MM-DD'), 'retentionDays', i.retention_days,
@@ -293,9 +306,10 @@ end
 $$;
 
 -- ---------------------------------------------------------------------
--- Points 21 and 23: the daily clock list. Same shape as before, with grievances, the 14-day first reply and the detailed report.
+-- Points 21 and 23: a second daily clock list, with grievances, the 14-day first reply and the detailed report.
+-- dpdp.legal_clocks stays as it is, so a mail function that does not know the new entries keeps getting what it knows.
 -- ---------------------------------------------------------------------
-create or replace function dpdp.legal_clocks(p_now timestamptz default now(), p_org_id text default null)
+create or replace function dpdp.legal_clocks_v2(p_now timestamptz default now(), p_org_id text default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   v_day text := to_char(p_now at time zone 'Asia/Kolkata', 'YYYY-MM-DD');
@@ -327,24 +341,31 @@ begin
       to_char(q.received_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "receivedAt",
       to_char(q.due_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "dueAt",
       floor(extract(epoch from (q.due_at - v_utc)) / 86400.0)::int as "daysLeft",
-      (q.first_reply_at is null and q.received_at + interval '14 days' < v_utc) as "noFirstReply",
+      (coalesce(q.reply_tracked, false) and q.first_reply_at is null and q.received_at + interval '14 days' < v_utc) as "noFirstReply",
       ('rights:' || q.id || ':' || v_day) as "periodKey",
       dpdp.org_notice_recipients(q.org_id) as recipients
     from (
-      select r.id, r.ref, r.kind, r.org_id, r.received_at, r.due_at, r.first_reply_at
+      select r.id, r.ref, r.kind, r.org_id, r.received_at, r.due_at, r.first_reply_at, r.reply_tracked
         from dpdp.rights_request r where r.answered_at is null and r.state <> 'closed'
       union all
-      select g.id, g.ref, 'grievance', g.org_id, coalesce(g.received_at, g.officer_due_at - interval '30 days'), g.officer_due_at, g.first_reply_at
+      select g.id, g.ref, 'grievance', g.org_id, coalesce(g.received_at, g.officer_due_at - interval '30 days'), g.officer_due_at, g.first_reply_at, g.reply_tracked
         from dpdp.grievance g where g.state = 'open'
     ) q join dpdp.organisation o on o.id = q.org_id
-    where (q.due_at <= v_utc + interval '10 days' or (q.first_reply_at is null and q.received_at + interval '14 days' < v_utc))
+    where (q.due_at <= v_utc + interval '10 days' or (coalesce(q.reply_tracked, false) and q.first_reply_at is null and q.received_at + interval '14 days' < v_utc))
       and (p_org_id is null or q.org_id = p_org_id)
   ) x;
 
   return jsonb_build_object('day', v_day, 'leaks', v_leaks, 'rights', v_rights);
 end
 $$;
-revoke all on function dpdp.legal_clocks(timestamptz, text) from public, anon, authenticated;
+revoke all on function dpdp.legal_clocks_v2(timestamptz, text) from public, anon, authenticated;
+
+create or replace function public.dpdp_timer_legal_clocks_v2(p_now timestamptz default now(), p_org_id text default null)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select dpdp.legal_clocks_v2(p_now, p_org_id)
+$$;
+revoke all on function public.dpdp_timer_legal_clocks_v2(timestamptz, text) from public, anon, authenticated;
+grant execute on function public.dpdp_timer_legal_clocks_v2(timestamptz, text) to service_role;
 
 -- ---------------------------------------------------------------------
 -- Point 35: the firm's view of what needs attention, for the caller's own clients only (the list comes from dpdp_my_clients).
@@ -392,7 +413,7 @@ create or replace function dpdp.icp_review_no_change()
 returns trigger language plpgsql set search_path = '' as $$
 begin
   -- The only allowed removal is the offboarding sweep removing a whole organisation that has ended.
-  if tg_op = 'DELETE' and exists (select 1 from dpdp.org_offboarding f where f.org_id = old.org_id) then return old; end if;
+  if tg_op = 'DELETE' and exists (select 1 from dpdp.org_offboarding f where f.org_id = old.org_id and f.state = 'exporting' and f.export_until < (clock_timestamp() at time zone 'UTC')) then return old; end if;
   raise exception 'A signed review cannot be changed' using errcode = '55000';
 end
 $$;
@@ -470,55 +491,186 @@ end
 $$;
 revoke all on function dpdp.require_owner(text) from public, anon, authenticated;
 
+-- The organisation's firm side. Own: it is itself a professional's organisation. Has: somebody else looks after its file.
+create or replace function dpdp.is_firm_own_org(p_org_id text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from dpdp.account a where a.org_id = p_org_id and a.account_type = 'firm')
+      or exists (select 1 from dpdp.account_client c where c.firm_org_id = p_org_id)
+      or exists (select 1 from dpdp.membership me join dpdp.membership other on other.identity_id = me.identity_id and other.org_id <> p_org_id
+                   join dpdp.organisation o on o.id = other.org_id and o.set_up_by_membership_id = other.id and other.level <> 'owner'
+                  where me.org_id = p_org_id and me.level = 'owner' and me.state = 'active')
+$$;
+revoke all on function dpdp.is_firm_own_org(text) from public, anon, authenticated;
+
+-- The people who stop having access: whoever set the file up, named CA partners and managers who work for a firm,
+-- and every member of that firm's own account. Never an active owner who is not one of these.
+create or replace function dpdp.firm_identities(p_org_id text)
+returns setof text language sql stable security definer set search_path = '' as $$
+  with seed as (
+    select m.identity_id from dpdp.organisation o join dpdp.membership m on m.id = o.set_up_by_membership_id
+     where o.id = p_org_id and m.level <> 'owner'
+    union
+    select m.identity_id from dpdp.membership m
+     where m.org_id = p_org_id and m.level <> 'owner' and dpdp.is_firm_member(m)
+       and exists (select 1 from dpdp.membership x join dpdp.organisation o on o.id = x.org_id
+                    where x.identity_id = m.identity_id and x.org_id <> p_org_id
+                      and (o.set_up_by_membership_id = x.id or exists (select 1 from dpdp.account a where a.org_id = o.id and a.account_type = 'firm')))
+  ), firms as (
+    select c.firm_org_id as org_id from dpdp.account_client c where c.client_org_id = p_org_id
+    union
+    select f.org_id from dpdp.membership f join seed s on s.identity_id = f.identity_id
+     where f.org_id <> p_org_id and f.state = 'active'
+       and exists (select 1 from dpdp.account a where a.org_id = f.org_id and a.account_type = 'firm')
+  )
+  select identity_id from seed
+  union
+  select m.identity_id from dpdp.membership m join firms f on f.org_id = m.org_id where m.state <> 'revoked'
+$$;
+revoke all on function dpdp.firm_identities(text) from public, anon, authenticated;
+
 create or replace function public.dpdp_client_exit(p_org_id text, p_confirm_name text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_m dpdp.membership;
   v_days integer;
   v_until timestamp;
+  v_now timestamp := (clock_timestamp() at time zone 'UTC');
   v_n integer;
 begin
   perform set_config('dpdp.allow_locked', 'on', true);
   v_m := dpdp.require_owner(p_org_id);
+  if dpdp.is_firm_own_org(p_org_id) then raise exception 'This is the firm''s own organisation, so there is no engagement to end here' using errcode = '55000'; end if;
+  if not exists (select 1 from dpdp.membership x where x.org_id = p_org_id and x.state <> 'revoked' and x.identity_id <> v_m.identity_id
+                   and x.identity_id in (select dpdp.firm_identities(p_org_id))) then
+    raise exception 'No firm has access to this organisation' using errcode = '55000';
+  end if;
   if lower(btrim(coalesce(p_confirm_name, ''))) <> (select lower(btrim(o.name)) from dpdp.organisation o where o.id = p_org_id) then
     raise exception 'Type the organisation''s name exactly to confirm' using errcode = '22023';
   end if;
-  update dpdp.membership x set state = 'revoked' where x.org_id = p_org_id and x.state <> 'revoked' and x.identity_id <> v_m.identity_id and dpdp.is_firm_member(x);
+  update dpdp.membership x set state = 'revoked'
+   where x.org_id = p_org_id and x.state <> 'revoked' and x.identity_id <> v_m.identity_id
+     and x.identity_id in (select dpdp.firm_identities(p_org_id));
   get diagnostics v_n = row_count;
   select offboard_export_days into v_days from dpdp.retention_setting where id = 1;
-  v_until := (clock_timestamp() at time zone 'UTC') + make_interval(days => coalesce(v_days, 30));
-  insert into dpdp.org_offboarding (org_id, export_until) values (p_org_id, v_until) on conflict (org_id) do nothing;
+  v_until := v_now + make_interval(days => coalesce(v_days, 30));
+  insert into dpdp.org_offboarding (org_id, export_until) values (p_org_id, v_until)
+    on conflict (org_id) do update set state = 'exporting', export_until = excluded.export_until, started_at = v_now, exported_at = null, report = null
+    where dpdp.org_offboarding.state = 'cancelled';
   select export_until into v_until from dpdp.org_offboarding where org_id = p_org_id;
   perform public.dpdp__append_event(p_org_id, v_m.identity_id, 'Owner', 'client_exit', 'The owner ended the engagement; the firm''s access was removed');
   return jsonb_build_object('ok', true, 'firmPeopleRemoved', v_n, 'exportUntil', to_char(v_until, 'YYYY-MM-DD'));
 end
 $$;
 
+-- The owner can stop the deletion at any time before it has happened. The firm's access stays removed.
+create or replace function public.dpdp_client_exit_cancel(p_org_id text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_m dpdp.membership;
+  v_n integer;
+begin
+  perform set_config('dpdp.allow_locked', 'on', true);
+  v_m := dpdp.require_owner(p_org_id);
+  update dpdp.org_offboarding set state = 'cancelled' where org_id = p_org_id and state = 'exporting';
+  get diagnostics v_n = row_count;
+  if v_n = 0 then raise exception 'There is no open export period for this organisation' using errcode = '55000'; end if;
+  perform public.dpdp__append_event(p_org_id, v_m.identity_id, 'Owner', 'client_exit_cancelled', 'The owner cancelled the deletion');
+  return jsonb_build_object('ok', true);
+end
+$$;
+
+-- For the screen, also when payment is due: the organisations the caller owns where an exit is possible or under way.
+create or replace function public.dpdp_client_exit_state()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_identity text := public.dpdp__caller_identity_id();
+begin
+  if v_identity is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('orgId', q.org_id, 'name', q.name, 'hasFirm', q.has_firm,
+            'pendingUntil', case when f.state = 'exporting' then to_char(f.export_until, 'YYYY-MM-DD') end) order by q.name), '[]'::jsonb)
+    from (select m.org_id, o.name,
+            not dpdp.is_firm_own_org(m.org_id) and exists (select 1 from dpdp.membership x where x.org_id = m.org_id and x.state <> 'revoked'
+              and x.identity_id <> v_identity and x.identity_id in (select dpdp.firm_identities(m.org_id))) as has_firm
+          from dpdp.membership m join dpdp.organisation o on o.id = m.org_id
+          where m.identity_id = v_identity and m.state = 'active' and m.level = 'owner') q
+    left join dpdp.org_offboarding f on f.org_id = q.org_id
+    where q.has_firm or f.state = 'exporting');
+end
+$$;
+
+-- Every record of the organisation: tables that carry org_id, and tables that hang off them.
 create or replace function public.dpdp_client_exit_export(p_org_id text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
-  v_t text;
+  v_t record;
   v_rows jsonb;
   v_out jsonb := '{}'::jsonb;
+  -- link column, and the ids of this organisation that it may point to
+  v_links constant text[][] := array[
+    ['campaign_id', 'select id from dpdp.consent_campaign where org_id = $1'],
+    ['token_id', 'select t.id from dpdp.consent_token t join dpdp.consent_campaign c on c.id = t.campaign_id where c.org_id = $1'],
+    ['category_id', 'select id from dpdp.data_category where org_id = $1'],
+    ['data_location_id', 'select l.id from dpdp.data_location l join dpdp.data_category c on c.id = l.category_id where c.org_id = $1'],
+    ['item_id', 'select id from dpdp.icp_item where org_id = $1'],
+    ['membership_id', 'select id from dpdp.membership where org_id = $1'],
+    ['obligation_id', 'select id from dpdp.obligation where org_id = $1'],
+    ['link_id', 'select id from dpdp.ai_link where org_id = $1'],
+    ['proposal_id', 'select id from dpdp.ai_proposal where org_id = $1'],
+    ['artefact_id', 'select id from dpdp.artefact where org_id = $1'],
+    ['erasure_id', 'select id from dpdp.erasure_request where org_id = $1'],
+    ['task_id', 'select id from dpdp.task where org_id = $1'],
+    ['suggestion_id', 'select id from dpdp.ai_suggestion where org_id = $1'],
+    ['group_id', 'select id from dpdp.staff_group where org_id = $1']
+  ];
+  v_where text;
+  i integer;
 begin
   perform set_config('dpdp.allow_locked', 'on', true);
   perform dpdp.require_owner(p_org_id);
-  if not exists (select 1 from dpdp.org_offboarding f where f.org_id = p_org_id and f.state = 'exporting' and f.export_until >= (clock_timestamp() at time zone 'UTC')) then
+  if not exists (select 1 from dpdp.org_offboarding f where f.org_id = p_org_id and f.state = 'exporting') then
     raise exception 'There is no open export period for this organisation' using errcode = '55000';
   end if;
   for v_t in
-    select c.table_name::text from information_schema.columns c
-      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
-     where c.table_schema = 'dpdp' and c.column_name = 'org_id' and c.table_name not in ('org_offboarding', 'retention_run', 'retention_setting')
-     order by c.table_name
+    select t.table_name::text as name,
+           exists (select 1 from information_schema.columns c where c.table_schema = 'dpdp' and c.table_name = t.table_name and c.column_name = 'org_id') as has_org
+      from information_schema.tables t
+     where t.table_schema = 'dpdp' and t.table_type = 'BASE TABLE' and t.table_name not in ('org_offboarding', 'retention_run', 'retention_setting')
+     order by t.table_name
   loop
-    execute format('select coalesce(jsonb_agg(to_jsonb(x) - ''token'' - ''token_hash'' - ''code''), ''[]''::jsonb) from dpdp.%I x where x.org_id = $1', v_t) into v_rows using p_org_id;
-    if jsonb_array_length(v_rows) > 0 then v_out := v_out || jsonb_build_object(v_t, v_rows); end if;
+    v_where := null;
+    if v_t.has_org then
+      v_where := 'x.org_id = $1';
+    else
+      for i in 1 .. array_length(v_links, 1) loop
+        continue when not exists (select 1 from information_schema.columns c where c.table_schema = 'dpdp' and c.table_name = v_t.name and c.column_name = v_links[i][1]);
+        continue when to_regclass('dpdp.' || split_part(split_part(v_links[i][2], 'from dpdp.', 2), ' ', 1)) is null;
+        v_where := coalesce(v_where || ' or ', '') || format('x.%I in (%s)', v_links[i][1], v_links[i][2]);
+      end loop;
+    end if;
+    continue when v_where is null;
+    -- Sign-in and link secrets are not records; they are left out.
+    execute format('select coalesce(jsonb_agg(to_jsonb(x) - array(select k from jsonb_object_keys(to_jsonb(x)) k where (k ~ ''token|secret|password'' and k <> ''token_id'') or k = ''code'')), ''[]''::jsonb) from dpdp.%I x where %s', v_t.name, v_where)
+      into v_rows using p_org_id;
+    if jsonb_array_length(v_rows) > 0 then v_out := v_out || jsonb_build_object(v_t.name, v_rows); end if;
   end loop;
+  v_out := v_out || jsonb_build_object(
+    'organisation', (select jsonb_agg(to_jsonb(o)) from dpdp.organisation o where o.id = p_org_id),
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('membershipId', m.id, 'email', d.primary_email, 'level', m.level, 'state', m.state)), '[]'::jsonb)
+                 from dpdp.membership m join dpdp.identity d on d.id = m.identity_id where m.org_id = p_org_id));
   update dpdp.org_offboarding set exported_at = (clock_timestamp() at time zone 'UTC') where org_id = p_org_id;
   return jsonb_build_object('exportedAt', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'tables', v_out);
 end
 $$;
+
+-- The retention sweep removes an ended organisation table by table. Records that the database keeps append-only are
+-- added to the tables it leaves alone, so that one of them does not stop the whole sweep.
+create or replace function dpdp.retention_kept_tables()
+returns text[]
+language sql immutable
+set search_path = ''
+as $$ select array['event', 'access_log', 'daily_seal', 'organisation', 'org_offboarding', 'retention_run', 'retention_setting',
+  'audit_event', 'audit_access_log', 'audit_chain_head_daily', 'audit_deletion_certificate', 'audit_notice_sent', 'ai_link_call', 'ai_suggestion_vote', 'icp_run']::text[] $$;
+revoke all on function dpdp.retention_kept_tables() from public, anon, authenticated;
 
 -- Grants: signed-in people only; each function checks who the caller is.
 do $$
@@ -529,7 +681,7 @@ begin
     'public.dpdp_icp_erasure_told(text,text,date)', 'public.dpdp_icp_item_extra(text,text,jsonb)', 'public.dpdp_icp_first_reply(text,text)',
     'public.dpdp_icp_breach_notice(text,text,jsonb)', 'public.dpdp_icp_evidence_renewal(text,text,text,date)', 'public.dpdp_icp_followups(text)',
     'public.dpdp_icp_evidence_pack(text)', 'public.dpdp_my_client_risks()', 'public.dpdp_icp_review_sign(text,jsonb)', 'public.dpdp_icp_reviews(text)',
-    'public.dpdp_client_exit(text,text)', 'public.dpdp_client_exit_export(text)'
+    'public.dpdp_client_exit(text,text)', 'public.dpdp_client_exit_export(text)', 'public.dpdp_client_exit_cancel(text)', 'public.dpdp_client_exit_state()'
   ] loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated, app_runtime', f);
