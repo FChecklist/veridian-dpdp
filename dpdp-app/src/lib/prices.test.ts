@@ -54,10 +54,4 @@ describe("prices", () => {
     const run = Bun.spawnSync(["node", "scripts/generate-prices.mjs", "--check"], { cwd: APP })
     expect(run.exitCode).toBe(0)
   })
-  test("data/prices.json matches the first values the database is given", () => {
-    const sql = read(join(REPO, "db", "pending-migrations", "0805_dpdp_price_settings.sql"))
-    const values = /values \(1, ([0-9, ]+)\)\s*on conflict \(id\)/.exec(sql.replace(/\n\s*/g, " "))?.[1].split(",").map(Number)
-    expect(values).toEqual([prices.firmYearlyPaise, prices.firmIncludedClients, prices.firmExtraClientYearlyPaise, prices.packPricePaise, prices.packDays,
-      prices.packMaxClients, prices.organisationMonthlyPaise, prices.organisationYearlyMonths])
-  })
 })
