@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import "./onepage/dpdp-onepage-tokens.css"
 import { SIGNIN_BENEFITS } from "@/lib/signin-benefits"
-import { clientsLine, firmPlan, formatRupees, ladderLine, yearlyPerClientLine } from "@/lib/billing-state"
+import { clientsLine, yearlyClientsLine, yearlyLadderLine, firmPlan, formatRupees, ladderLine, yearlyPerClientLine } from "@/lib/billing-state"
 import { EarningsCalculator } from "./EarningsCalculator"
 import { TermsCheckbox, TermsWhy } from "./TermsBox"
 import { BOX_K2 } from "@/lib/terms"
@@ -244,6 +244,10 @@ function priceLine(plans: PlanWirePayload[] | undefined, product: "firm" | "inst
   if (!plans || !product) return null
   const plan = product === "institution" ? plans.find((p) => p.key === "institution") : firmPlan(plans)
   if (!plan) return null
+  // A firm pays by the year; only an organisation's own (older) plan still has a monthly price.
+  if (plan.yearlyPaise !== undefined) {
+    return `After the 30 days: ${yearlyLadderLine({ yearlyPaise: plan.yearlyPaise, packPricePaise: plan.packPricePaise, packDays: plan.packDays })} The whole amount; GST is not charged. ${yearlyClientsLine({ includedClients: plan.includedClients, extraClientYearlyPaise: plan.extraClientYearlyPaise ?? 0 })}`
+  }
   const offer = plan.offerLabel
   const ladder = ladderLine(plan)
   const clients = clientsLine(plan)
@@ -308,7 +312,7 @@ export function OpenOrganisation({
       </p>
       {partnerDoor && (
         <p role="note" data-testid="partner-door" style={{ fontSize: 14, color: "var(--dpdp-ink2)", margin: "0 auto 14px", maxWidth: "44ch" }}>
-          An organisation joins through a Firm or an Accountant Partner. Please ask the Firm to add the organisation.
+          An organisation joins through a Firm or an Accountant Partner. Please ask your CA / CS / auditor / lawyer to open your account.
           {onOpenPartner && <>{" "}<button type="button" onClick={onOpenPartner} style={{ ...linkButton, padding: 0, display: "inline" }}>Become a Partner</button></>}
         </p>
       )}

@@ -194,13 +194,13 @@ describe("plans, prices and the client cap", () => {
     expect(String(offerLabel(80100, 39900)).toLowerCase()).not.toContain("discount")
   })
 
-  test("the cap is only the trial pack's: allowed below it, refused at it, never for a firm on a monthly or yearly plan; the message is calm and names the cap and the extra price", () => {
+  test("the cap is only the trial pack's: allowed below it, refused at it, never for a firm on a paid yearly plan; the message is calm and names the cap and the extra price", () => {
     expect(canAddClient(9, 10)).toBe(true)
     expect(canAddClient(10, 10)).toBe(false)
     expect(canAddClient(0, 0)).toBe(false)
     expect(canAddClient(5000, null)).toBe(true) // null = no limit
-    expect(capMessage(10, 10, 5000)).toBe(
-      "Your trial pack covers up to 10 client organisations. To add more, start the monthly or yearly plan: it covers any number of clients (₹50 a month for each client beyond 10).",
+    expect(capMessage(10, 20, 49_900)).toBe(
+      "Your trial pack covers up to 10 client organisations. To add more, start the yearly plan: it covers any number of clients (₹499 a year for each client beyond 20).",
     )
   })
 

@@ -4,7 +4,8 @@ import { confirmOnlinePayment, fetchMyAccount, myBilling, startOnlinePayment } f
 import { PayFrameError, payViaFrame } from "@/lib/pay-frame"
 import { clearHold, readHold, subscribeHold, writeHold, UNCONFIRMED_HOURS, type PayHold } from "@/lib/pay-hold"
 import type { BillingStatusPayload, MyAccountPayload, PayInterval } from "@/lib/rpc-types"
-import { clientsLine, formatRupees, intervalWord, ladderLine, packLength, yearAsMonthlyPhrase, yearlyPerClientLine, yearOffLabel } from "@/lib/billing-state"
+import { clientsLine, yearlyClientsLine, yearlyLadderLine, formatRupees, intervalWord, ladderLine, packLength, yearAsMonthlyPhrase, yearlyPerClientLine, yearOffLabel } from "@/lib/billing-state"
+import { PRICES } from "@/lib/price-config.mjs"
 import { parseDbTimestamp } from "@/lib/db-time"
 import { PAY_EMAIL } from "@/lib/payment-proof-mail"
 import { BOX_K3 } from "@/lib/terms"
@@ -31,8 +32,6 @@ import { GuidedError } from "@/components/GuidedError"
 // half of twelve months for a year). A real account's price is read through
 // dpdp_my_account (the plan table, the trial pack, and for a Professional the
 // number of clients); it is never typed into a screen.
-const MONTHLY_PAISE = 99_900
-const YEARLY_PAISE = 599_400
 
 // Online payment (Razorpay, supabase/functions/dpdp-pay). The fallback prices above must equal the server's own (dpdp_plan_price_paise in
 // drizzle/0755): the server charges ITS number, these are only what is shown, and src/lib/services/dpdp-pay-logic.test.ts fails if they differ.
@@ -235,22 +234,26 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
   }
 
   const price = account?.hasAccount && account.money ? account.money : null
-  const monthPaise = price ? price.monthPaise : MONTHLY_PAISE
-  const yearPaise = price ? price.yearPaise : YEARLY_PAISE
+  // A firm account has no monthly price: monthPaise is then absent and only the year (and the trial pack) is offered.
+  const firmYearly = !price || price.monthPaise === null
+  const monthPaise = price?.monthPaise ?? 0
+  // No account row: the server says what it charges that organisation. Before it answers, the older flat year is shown.
+  const noAccountYear = account && !account.hasAccount ? account.noAccountYearPaise : undefined
+  const yearPaise = price ? price.yearPaise : (noAccountYear ?? PRICES.organisationMonthlyPaise * PRICES.organisationYearlyMonths)
   const pack = price ? price.pack : null
   const packOffered = pack?.available === true
-  const yearlyMonths = price ? price.yearlyMonthsCharged : YEARLY_PAISE / MONTHLY_PAISE
-  const yearOff = yearOffLabel(yearlyMonths)
+  const yearlyMonths = price ? price.yearlyMonthsCharged : PRICES.organisationYearlyMonths
+  const yearOff = firmYearly ? null : yearOffLabel(yearlyMonths)
   // What was chosen; if nothing yet, the trial pack while it is on offer (it is the gentle first step), else a year.
   const choice: PayInterval = chosen === "pack" && !packOffered ? "year" : chosen ?? (packOffered ? "pack" : "year")
   const amountDue = choice === "pack" ? (pack?.pricePaise ?? 0) : choice === "year" ? yearPaise : monthPaise
   /** The whole ladder in one calm line, shown before anyone pays the pack so what comes after it is no surprise; built from the account's own numbers. */
-  const ladder = pack && packOffered ? ladderLine({ monthlyPaise: monthPaise, yearlyMonthsCharged: yearlyMonths, packPricePaise: pack.pricePaise, packDays: pack.days }) : null
-  const perClient = price && price.perClient.includedClients > 0 ? clientsLine({ includedClients: price.perClient.includedClients, extraClientMonthlyPaise: price.perClient.extraMonthlyPaise, yearlyMonthsCharged: yearlyMonths }) : null
+  const ladder = pack && packOffered ? (firmYearly ? yearlyLadderLine({ yearlyPaise: price?.baseYearlyPaise ?? yearPaise, packPricePaise: pack.pricePaise, packDays: pack.days }) : ladderLine({ monthlyPaise: monthPaise, yearlyMonthsCharged: yearlyMonths, packPricePaise: pack.pricePaise, packDays: pack.days })) : null
+  const perClient = price && price.perClient.includedClients > 0 ? (firmYearly ? yearlyClientsLine({ includedClients: price.perClient.includedClients, extraClientYearlyPaise: price.perClient.extraYearlyPaise ?? 0 }) : clientsLine({ includedClients: price.perClient.includedClients, extraClientMonthlyPaise: price.perClient.extraMonthlyPaise ?? 0, yearlyMonthsCharged: yearlyMonths })) : null
   /** The "per client per month" line for the YEARLY plan only (never claimed for monthly); computed from the base price, not the account's total. */
-  const yearlyPerClient = price && price.perClient.includedClients > 0 ? yearlyPerClientLine({ monthlyPaise: price.baseMonthlyPaise, yearlyMonthsCharged: yearlyMonths, includedClients: price.perClient.includedClients }) : null
+  const yearlyPerClient = !firmYearly && price && price.perClient.includedClients > 0 ? yearlyPerClientLine({ monthlyPaise: price.baseMonthlyPaise, yearlyMonthsCharged: yearlyMonths, includedClients: price.perClient.includedClients }) : null
   /** "effectively about ... a month" beside the yearly figure, said for the account's own yearly total. */
-  const yearEffective = yearAsMonthlyPhrase(monthPaise, yearlyMonths)
+  const yearEffective = firmYearly ? null : yearAsMonthlyPhrase(monthPaise, yearlyMonths)
 
   // Online payment charges the account's own price (drizzle/0755 dpdp__pay_begin_core). Only a client covered by its firm has nothing to pay itself.
   // An organisation with no account row (made before billing) can pay online for a year only; the server refuses a month or the pack for it.
@@ -364,7 +367,7 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
                   : needsPayment || trialDays === 0
                   ? "Everything still works for now, and your data is safe. Please pay when you can so it stays that way."
                   : onPack
-                  ? "Everything works. To carry on after the pack, or to add more clients than it covers, start a month or a year now: the time is added after the pack ends."
+                  ? `Everything works. To carry on after the pack, or to add more clients than it covers, start ${firmYearly ? "a year" : "a month or a year"} now: the time is added after the pack ends.`
                   : "Everything works during the trial. Paying before it ends keeps it that way."}
               </p>
               {ladder && (
@@ -373,6 +376,7 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
                 </p>
               )}
               {!ladder && perClient && <p style={{ margin: "0 0 10px" }}>{perClient}{yearlyPerClient ? ` ${yearlyPerClient}` : ""}</p>}
+              {(price?.prorataPaise ?? 0) > 0 && <p style={{ margin: "0 0 8px" }}>Includes {formatRupees(price?.prorataPaise ?? 0)} for clients added during the present year.</p>}
               {price?.offerLabel && <p style={{ margin: "0 0 8px", fontWeight: 600, color: "var(--dpdp-v)" }}>{price.offerLabel}</p>}
               <div className="flex gap-3 mb-3 flex-wrap" role="radiogroup" aria-label="Plan">
                 {packOffered && pack && (
@@ -380,9 +384,9 @@ export function BillingPanel({ client, orgId, inline = false, onPaid }: { client
                     <input type="radio" name="dpdp-plan" checked={choice === "pack"} onChange={() => setChosen("pack")} /> Trial pack -- {formatRupees(pack.pricePaise)} for {packLength(pack.days)}
                   </label>
                 )}
-                <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                {!firmYearly && <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                   <input type="radio" name="dpdp-plan" checked={choice === "month"} onChange={() => setChosen("month")} /> Monthly -- {formatRupees(monthPaise)}
-                </label>
+                </label>}
                 <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                   <input type="radio" name="dpdp-plan" checked={choice === "year"} onChange={() => setChosen("year")} /> Yearly -- {formatRupees(yearPaise)}{yearOff ? ` (${yearOff}${yearEffective ? `, ${yearEffective}` : ""})` : ""}
                 </label>

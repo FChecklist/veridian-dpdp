@@ -227,6 +227,9 @@ export type PlanWirePayload = {
   monthlyPaise: number
   offerLabel: string | null
   yearlyMonthsCharged: number
+  /** A firm's plan (migration 0805): one price a year, and the price of each further client. */
+  yearlyPaise?: number
+  extraClientYearlyPaise?: number
   /** Clients the monthly price covers (a Professional: 10) and what each client beyond adds a month (drizzle/0755 sends them; the database is updated before this screen ships). */
   includedClients: number
   extraClientMonthlyPaise: number
@@ -241,7 +244,7 @@ export type PayInterval = "pack" | "month" | "year"
 
 /** dpdp_my_account: any member sees the state; only the owner of the paying account sees money. hasAccount=false is an older organisation: never locked. */
 export type MyAccountPayload =
-  | { orgId: string; hasAccount: false; clientOfFirm?: boolean; state: "ACTIVE" }
+  | { orgId: string; hasAccount: false; clientOfFirm?: boolean; noAccountYearPaise?: number; state: "ACTIVE" }
   | {
       orgId: string
       hasAccount: true
@@ -272,10 +275,10 @@ export type MyAccountPayload =
         baseMonthlyPaise: number
         listMonthlyPaise: number
         offerLabel: string | null
-        monthPaise: number
-        yearPaise: number
+        monthPaise: number | null
+        yearPaise: number; baseYearlyPaise?: number; prorataPaise?: number
         paidUntil: string | null
-        perClient: { includedClients: number; extraMonthlyPaise: number; clientsCounted: number; extraClients: number }
+        perClient: { includedClients: number; extraMonthlyPaise: number | null; extraYearlyPaise?: number; clientsCounted: number; extraClients: number }
         pack: { available: boolean; pricePaise: number; days: number; maxClients: number; onPack: boolean }
         yearlyMonthsCharged: number
       }

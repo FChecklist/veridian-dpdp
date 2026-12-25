@@ -1,12 +1,12 @@
 # VERIDIAN DPDP
 
-> dpdp.veridian-aios.com is Indian software for running DPDP compliance, purpose-built for the Digital Personal Data Protection Act 2023 and DPDP Rules 2025, for CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs.
+> dpdp.veridian-aios.com is Indian software for running DPDP compliance, purpose-built for the Digital Personal Data Protection Act 2023 and DPDP Rules 2025, for CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs.
 
 VERIDIAN · VERy INDIAN — Built for India's DPDP Act. For India, by India.
 
 ## Who it is for
 
-1. CA, CS, audit and legal firms · their clients
+1. CA / CS / auditor / lawyer firms · their clients
 2. Companies, institutions, schools and NGOs
 
 ## What it does
@@ -19,8 +19,8 @@ It is not a law firm, does not certify (no DPDP certification exists in India), 
 
 ## Pages
 
-- [DPDP Compliance Management Software for India](https://dpdp.veridian-aios.com/): the home page: for CA, CS and audit firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm
-- [DPDP Act Compliance for CA, CS, Audit and Legal Firms](https://dpdp.veridian-aios.com/dpdp-firm/): for a CA, CS, audit or legal firm doing DPDP compliance for its clients
+- [DPDP Compliance Management Software for India](https://dpdp.veridian-aios.com/): the home page: for CA / CS / auditor / lawyer firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm
+- [DPDP Act Compliance for CA / CS / Auditor / Lawyer Firms](https://dpdp.veridian-aios.com/dpdp-firm/): for a CA / CS / auditor / lawyer firm doing DPDP compliance for its clients
 - [About VERIDIAN](https://dpdp.veridian-aios.com/about/): what VERIDIAN is, who it is for, what it does and does not do, key dates, where the data is, the seller
 - [Become a Sales Partner](https://dpdp.veridian-aios.com/partner/): who can be a Sales Partner, how to get a personal link, what is earned when a referred organisation pays, and how payment is made
 - [Sales Partner terms](https://dpdp.veridian-aios.com/partner/terms/): the Sales Partner agreement: who can join, what a partner may and may not say, how commission is earned and paid, tax, ending, changes

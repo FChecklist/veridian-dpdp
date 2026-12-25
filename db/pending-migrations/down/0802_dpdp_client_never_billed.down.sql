@@ -4,6 +4,13 @@ begin;
 set local lock_timeout = '5s';
 do $$
 begin
+  if to_regprocedure('public.dpdp_prices()') is not null then
+    raise exception 'Roll back migration 0805 before 0802';
+  end if;
+end
+$$;
+do $$
+begin
   if to_regprocedure('public.dpdp_firm_change_accept(text)') is not null then raise exception 'Roll back migration 0803 before 0802'; end if;
 end
 $$;

@@ -13,6 +13,13 @@ begin;
 set local lock_timeout = '5s';
 do $$
 begin
+  if to_regprocedure('public.dpdp_prices()') is not null then
+    raise exception 'Migration 0805 is applied: do not run 0802 again';
+  end if;
+end
+$$;
+do $$
+begin
   if to_regprocedure('dpdp.firm_identities(text)') is null or to_regprocedure('dpdp.end_firm_client(text)') is null then
     raise exception 'Apply migrations 0798 and 0800 before 0802';
   end if;

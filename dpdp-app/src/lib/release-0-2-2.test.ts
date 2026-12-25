@@ -6,6 +6,7 @@
 //   VP-8 + X8  money is written with the rupee sign, never "Rs"; and ONLY "India" is written for the seller's place --
 //              never the street, building, city, state, postal code or a personal Gmail (owner ruling X8, binding)
 //   VP-9       the footer version line, the "139" mark first in <body> on every page, and the health route /api/status/health
+import { PRICES } from "./price-config.mjs"
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -104,8 +105,8 @@ describe("VP-8: the rupee sign, never 'Rs'", () => {
 
   test("the pricing page shows rupee figures", () => {
     const text = read("public/pricing/index.html")
-    expect(text).toContain("₹99")
-    expect(text).toContain("₹999")
+    expect(text).toContain(`₹${(PRICES.packPricePaise / 100).toLocaleString("en-IN")}`)
+    expect(text).toContain(`₹${(PRICES.firmYearlyPaise / 100).toLocaleString("en-IN")}`)
   })
 })
 

@@ -365,7 +365,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   async function openMyOrg(name: string, product: "firm" | "institution", extra: OpenAccountExtra) {
     // The organisation-direct switch (src/lib/org-direct.mjs): a hidden edition is refused here too, not only hidden on the screen.
     if (!editionAllowed(product)) {
-      setPhase({ name: "no-membership", busy: false, error: "An organisation joins through a Firm or an Accountant Partner. Please ask the Firm to add the organisation." })
+      setPhase({ name: "no-membership", busy: false, error: "An organisation joins through a Firm or an Accountant Partner. Please ask your CA / CS / auditor / lawyer to open your account." })
       return
     }
     setPhase({ name: "no-membership", busy: true, error: null })

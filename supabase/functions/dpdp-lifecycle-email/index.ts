@@ -51,7 +51,7 @@ if (SENDER_WARNING) console.warn(SENDER_WARNING)
 /** Stop starting new sends after this long; the next day's run continues (the window is 3 days). */
 const TIME_BUDGET_MS = 100_000
 
-type Due = {
+type Due = { yearPaise?: number;
   orgId: string; orgName: string; product: string | null; kind: ReminderKind; reminderKey: string; dueDate: string; daysLeft: number
   ownerEmail: string; ownerMembershipId: string; ownerIdentityId: string
 }
@@ -198,7 +198,7 @@ Deno.serve(async (req: Request) => {
   for (const d of due) {
     if (Date.now() - started > TIME_BUDGET_MS) { summary.partial = true; break }
     if (!REMINDER_KINDS.includes(d.kind) || !d.ownerEmail || !isDeliverableAddress(d.ownerEmail)) { summary.skipped++; continue }
-    const rendered = renderReminder({ kind: d.kind, orgName: d.orgName, daysLeft: d.daysLeft, dueDate: d.dueDate, priceLabel, appUrl: `${APP_ORIGIN}/app/` })
+    const rendered = renderReminder({ kind: d.kind, orgName: d.orgName, daysLeft: d.daysLeft, dueDate: d.dueDate, priceLabel: d.yearPaise ? rupees(d.yearPaise) : priceLabel, appUrl: `${APP_ORIGIN}/app/` })
     if (dryRun) { summary.would_send++; summary.details.push({ orgId: d.orgId, kind: d.kind, status: "would_send" }); continue }
 
     const { data: claim, error: claimErr } = await sb.rpc("dpdp_sales_reminder_claim", { p_org_id: d.orgId, p_reminder_key: d.reminderKey, p_to_email: d.ownerEmail })

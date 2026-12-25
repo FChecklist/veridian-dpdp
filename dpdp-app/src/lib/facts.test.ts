@@ -39,18 +39,18 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
   test("carries WO-DPDP-013 v2 §2.2 verbatim (the four paragraphs)", () => {
     // 2026-10-01 (owner): the first sentence names the app host; the audience adds companies and NGOs.
     expect(facts.one_line).toBe(
-      "dpdp.veridian-aios.com is Indian software for running DPDP compliance, purpose-built for the Digital Personal Data Protection Act 2023 and DPDP Rules 2025, for CA, CS, audit and legal firms, their clients, and companies, institutions, schools and NGOs.",
+      "dpdp.veridian-aios.com is Indian software for running DPDP compliance, purpose-built for the Digital Personal Data Protection Act 2023 and DPDP Rules 2025, for CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs.",
     )
     expect(facts.fact_block_title).toBe("What VERIDIAN (VERy INDIAN) is")
     expect(facts.what_it_does).toBe(
       "It turns the law into a set of controls, gives each control to the responsible person, and coordinates every stakeholder — owners, staff, vendors, group companies — through one email a week, with no accounts or passwords. Each answer is recorded with a date and is added to the record, not edited, building the proof an organisation needs. Each control names the law it comes from, including the SPDI Rules 2011 that apply until 13 May 2027, or is marked as good practice.",
     )
-    expect(facts.deadline_line).toBe("Many CA firms whose clients hold personal data may be asked about DPDP compliance from 13 May 2027, and VERIDIAN is designed to help with that work.")
+    expect(facts.deadline_line).toBe("Many CA / CS / auditor / lawyer firms whose clients hold personal data may be asked about DPDP compliance from 13 May 2027, and VERIDIAN is designed to help with that work.")
     expect(facts.what_it_does_not_do).toBe("It is not a law firm, does not certify (no DPDP certification exists in India), does not guarantee compliance, and does not keep your compliance documents (it keeps a fingerprint of each; payment proofs you upload are the one exception).")
     // The three strongest facts are the three sentences of the second paragraph, in order.
     expect(facts.three_strongest_facts.join(" ")).toBe(facts.what_it_does)
     // Owner, 2026-10-01: "Who it is for" is TWO separate lines, never one dotted line.
-    expect(facts.who_for).toEqual(["CA, CS, audit and legal firms · their clients", "Companies, institutions, schools and NGOs"])
+    expect(facts.who_for).toEqual(["CA / CS / auditor / lawyer firms · their clients", "Companies, institutions, schools and NGOs"])
     expect(facts.one_line.endsWith(facts.who_for_line + ".")).toBe(true)
   })
 
@@ -145,8 +145,8 @@ describe("data/veridian-facts.yaml: the one source of truth", () => {
     expect(title("/")).toContain("dpdp compliance management software")
     expect(title("/")).toContain("india")
     expect(desc("/")).toContain("dpdp compliance management software for india")
-    expect(title("/dpdp-firm/")).toContain("ca, cs, audit and legal firms")
-    expect(desc("/dpdp-firm/")).toContain("ca, cs, audit and legal firms")
+    expect(title("/dpdp-firm/")).toContain("ca / cs / auditor / lawyer firms")
+    expect(desc("/dpdp-firm/")).toContain("ca / cs / auditor / lawyer firms")
     expect(desc("/dpdp-firm/")).toContain("13 may 2027")
     expect(title("/dpdp-institution/")).toContain("companies, institutions, schools and ngos")
     expect(desc("/dpdp-institution/")).toContain("schools")
@@ -384,7 +384,7 @@ describe("no internal-process wording on any public surface", () => {
       const html = read(p.source)
       expect(html, p.source).toContain('<h2 class="facts-title" id="facts-title">What VERIDIAN (VERy INDIAN) is</h2>')
       expect(html, p.source).toMatch(
-        /<div class="facts-for">\s*<b>Who it is for:<\/b>\s*<ol class="facts-for-list">\s*<li>CA, CS, audit and legal firms · their clients<\/li>\s*<li>Companies, institutions, schools and NGOs<\/li>\s*<\/ol>\s*<\/div>/,
+        /<div class="facts-for">\s*<b>Who it is for:<\/b>\s*<ol class="facts-for-list">\s*<li>CA \/ CS \/ auditor \/ lawyer firms · their clients<\/li>\s*<li>Companies, institutions, schools and NGOs<\/li>\s*<\/ol>\s*<\/div>/,
       )
       // never again one dotted line
       expect(html, p.source).not.toContain("their clients · companies")
@@ -393,8 +393,8 @@ describe("no internal-process wording on any public surface", () => {
   })
 
   test("llms.txt and llms-full.txt show 'Who it is for' as the same two numbered lines", () => {
-    expect(read("public/llms.txt")).toContain("## Who it is for\n\n1. CA, CS, audit and legal firms · their clients\n2. Companies, institutions, schools and NGOs\n")
-    expect(read("public/llms-full.txt")).toContain("Who it is for:\n1. CA, CS, audit and legal firms · their clients\n2. Companies, institutions, schools and NGOs\n")
+    expect(read("public/llms.txt")).toContain("## Who it is for\n\n1. CA / CS / auditor / lawyer firms · their clients\n2. Companies, institutions, schools and NGOs\n")
+    expect(read("public/llms-full.txt")).toContain("Who it is for:\n1. CA / CS / auditor / lawyer firms · their clients\n2. Companies, institutions, schools and NGOs\n")
     for (const rel of ["public/llms.txt", "public/llms-full.txt"]) expect(read(rel), rel).not.toContain("their clients · companies")
   })
 })
