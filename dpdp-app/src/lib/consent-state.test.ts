@@ -14,3 +14,8 @@ test("contacts are kept when the requests are not available, and the other way r
   const onlyRequests = await readConsentState(call({ dpdp_consent_campaigns: { isOwner: true, campaigns: [] } }), "o")
   expect([onlyRequests.available, onlyRequests.isOwner, Object.keys(onlyRequests.contacts).length]).toEqual([true, true, 0])
 })
+
+test("an empty answer is nothing to show, not a crash", async () => {
+  const st = await readConsentState(call({ dpdp_consent_campaigns: null, dpdp_icp_reply_contacts: null }), "o")
+  expect([st.available, Object.keys(st.contacts).length]).toEqual([false, 0])
+})

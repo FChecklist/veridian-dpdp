@@ -193,7 +193,7 @@ export function CaClients({
   useEffect(() => {
     let cancelled = false
     loadRisks?.().then(
-      (list) => { if (!cancelled && list.length > 0) setRisks(new Map(list.map((r) => [r.orgId, r]))) },
+      (list) => { if (!cancelled && Array.isArray(list) && list.length > 0) setRisks(new Map(list.map((r) => [r.orgId, r]))) },
       () => {},
     )
     return () => { cancelled = true }

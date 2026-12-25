@@ -10,7 +10,7 @@ export async function readConsentState<C>(call: Call, orgId: string): Promise<Co
     call<Record<string, string>>("dpdp_icp_reply_contacts", { p_org_id: orgId }),
   ])
   return {
-    ...(requests.status === "fulfilled" ? { ...requests.value, available: true } : { isOwner: false, campaigns: [], available: false }),
-    contacts: contacts.status === "fulfilled" ? contacts.value : {},
+    ...(requests.status === "fulfilled" && Array.isArray(requests.value?.campaigns) ? { ...requests.value, available: true } : { isOwner: false, campaigns: [], available: false }),
+    contacts: contacts.status === "fulfilled" ? (contacts.value ?? {}) : {},
   }
 }

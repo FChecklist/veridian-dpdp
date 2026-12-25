@@ -12,7 +12,7 @@ const field = { fontSize: 14, padding: "6px 8px", border: "1px solid var(--dpdp-
 /** `orgId` limits the box to one organisation; without it every organisation the person owns is listed. */
 export function EngagementExit({ client, orgId }: { client: DpdpClient; orgId?: string }) {
   const [list, setList] = useState<ExitState[]>([])
-  const load = useCallback(() => fetchExitState(client), [client])
+  const load = useCallback(() => fetchExitState(client).then((l) => (Array.isArray(l) ? l : [])), [client])
   useEffect(() => {
     let cancelled = false
     load().then((l) => { if (!cancelled) setList(l) }, () => {}) // without migration 0798 nothing is shown
