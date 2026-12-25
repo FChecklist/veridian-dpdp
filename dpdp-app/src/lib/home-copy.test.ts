@@ -41,18 +41,18 @@ describe("the standard sentences", () => {
     expect(main).toContain(`<h1 class="chooser-title">${HERO_TITLE}</h1>`)
     expect(TAGLINE).toBe("Discover, Decide, Do")
     expect(main).toContain(`<span class="hm-eyebrow">${TAGLINE}</span>`)
-    expect(HOME_COPY.lead).toBe("DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA, CS or auditor about it.")
+    expect(HOME_COPY.lead).toBe("DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA / CS / auditor / lawyer firm about it.")
     expect(HOME_COPY.lead2).toBe("VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.")
     for (const s of [HOME_COPY.h1, HOME_COPY.lead, HOME_COPY.lead2]) expect(ownText(main)).toContain(s)
   })
 
-  test("the home page addresses CA, CS and auditors, not lawyers", () => {
-    expect(JSON.stringify(HOME_COPY)).not.toMatch(/lawyer|law firm/i)
+  test("the home page names all four kinds of firm (owner, 25 Dec 2026)", () => {
+    expect(JSON.stringify(HOME_COPY)).toContain("CA / CS / auditor / lawyer")
   })
 
   test("the firm-language sections are on the page, in order, between Discover/Decide/Do and the 3 steps", () => {
     const t = ownText(main)
-    expect(HOME_COPY.whyTitle).toBe("How CA, CS and audit firms can help clients to Discover. Decide. Do.")
+    expect(HOME_COPY.whyTitle).toBe("How CA / CS / auditor / lawyer firms can help clients to Discover. Decide. Do.")
     expect(HOME_COPY.evolveTitle).toBe("How it can evolve a practice and add another service")
     expect(HOME_COPY.why).toHaveLength(5)
     expect(HOME_COPY.evolve).toHaveLength(5)

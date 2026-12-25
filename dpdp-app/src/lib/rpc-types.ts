@@ -227,6 +227,9 @@ export type PlanWirePayload = {
   monthlyPaise: number
   offerLabel: string | null
   yearlyMonthsCharged: number
+  /** A firm's plan (migration 0805): one price a year, and the price of each further client. */
+  yearlyPaise?: number
+  extraClientYearlyPaise?: number
   /** Clients the monthly price covers (a Professional: 10) and what each client beyond adds a month (drizzle/0755 sends them; the database is updated before this screen ships). */
   includedClients: number
   extraClientMonthlyPaise: number
