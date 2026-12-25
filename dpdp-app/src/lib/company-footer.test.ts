@@ -124,7 +124,7 @@ describe("the uniform footer (class uf) and the shared family block", () => {
 
   test("the block says what the owner ordered in 0.2.2: Payments and Razorpay, no public 'Test a payment' link, no retired game sites, only the two links to the same maker", () => {
     const text = textOf(FAMILY_BLOCK)
-    expect(text).toContain("Payments Online payment is not switched on yet.")
+    expect(text).toContain("Payments Pay online by UPI, card or net banking through Razorpay.")
     expect(FAMILY_BLOCK).not.toMatch(/paytest|Test a payment|uf-pay/i)
     expect(FAMILY_BLOCK).not.toMatch(/corporate-[a-z-]+\.pages\.dev|All games|Tambola|Bingo|Tic Tac Toe|Snakes|Luck by Chance/)
     expect(FAMILY_LINKS).toEqual([

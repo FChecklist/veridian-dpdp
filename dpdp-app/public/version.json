@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "released": "2026-12-25",
-  "change": "Release 0.5.0: client-owner invites, contact types and recipient groups, per-person answers with dashboard counts, decision records and history, plainer wording on screens and e-mails, and dropdowns for usual answers in the register and Prove. Payments stay off.",
+  "change": "Release 0.6.0: a yearly plan for CA / CS / auditor / lawyer firms, who open accounts for their clients; clients pay nothing; a client can change firms; records follow-ups, a request form and consent requests; online payment through Razorpay.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
