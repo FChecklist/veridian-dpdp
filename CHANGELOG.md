@@ -4,6 +4,12 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-005 (no version bump, not deployed, not run on any live database)
+
+- Migration 0800: a billing e-mail opt-out is kept when an organisation ends; organisations that are ending or have ended are left out of the payment-due e-mail list; a client that ended its engagement no longer counts towards the firm (the link is kept as history).
+- Reply contacts of open requests stay on screen when the consent requests are not available.
+- Apply 0800 after 0798 (and 0799). Roll 0800 back before 0798.
+
 ## Unreleased - CHG-DPDP-20261225-004 (no version bump, not deployed, not run on any live database)
 
 - Added (points 19, 25, 27, 28 of docs/dpdp-points-19-37.md), migration 0799: a request form on the published client page with a reference number and limits; consent requests that the owner approves before one link per person is made; a recorded "I have read it" for the privacy notice and a line about it in the Monday e-mail.

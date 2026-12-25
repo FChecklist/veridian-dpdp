@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798 and 0799 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798, 0799 and 0800 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -408,6 +408,14 @@ echo "== 0799 down keeps the removal of a reply contact on close, then up again"
 psql_run -f "$root/db/pending-migrations/down/0799_dpdp_requests_consent_notice.down.sql"
 psql_run -c "do \$\$ begin if (select count(*) from pg_trigger where tgname in ('grievance_drop_reply_contact', 'rights_request_drop_reply_contact')) <> 2 or to_regprocedure('public.dpdp_icp_reply_contacts(text)') is null or to_regprocedure('public.dpdp_consent_campaigns(text)') is not null then raise exception 'ASSERT FAILED: 0799 down'; end if; end \$\$"
 apply_file "$p9"
+# 0800: what an ended organisation leaves behind. Up twice, down, up again, then its own assertions.
+p10="$root/db/pending-migrations/0800_dpdp_offboarding_followup.sql"
+echo "== 0800 up (twice), down, up again"
+apply_file "$p10"
+apply_file "$p10"
+psql_run -f "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql"
+apply_file "$p10"
+psql_run -f "$here/0800_offboarding_followup.test.sql"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

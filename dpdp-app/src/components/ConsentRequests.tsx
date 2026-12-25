@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { RpcFailure } from "@/lib/api"
 import type { DpdpClient } from "@/lib/client"
+import { readConsentState, type ConsentState } from "@/lib/consent-state"
 
 // Project: DPDP (P07)   Change ID: CHG-DPDP-20261225-004   Date: 2026-12-25
 // Purpose: consent requests (migration 0799). Save the wording, the owner approves it, then make one link per person.
@@ -10,20 +11,14 @@ const ghost = { fontSize: 13.5, padding: "6px 12px", border: "1px solid var(--dp
 const field = { fontSize: 14, padding: "6px 8px", border: "1px solid var(--dpdp-line)", borderRadius: 8, background: "#fff", color: "var(--dpdp-ink)", width: "100%" } as const
 
 type Campaign = { id: string; audience: string; noticeText: string; purposes: string[]; children: boolean; approvedOn: string | null; issued: number; answered: number }
-type State = { isOwner: boolean; campaigns: Campaign[]; contacts: Record<string, string> }
+type State = ConsentState<Campaign>
 
 async function call<T>(client: DpdpClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.rpc(fn, args)
   if (error) throw new RpcFailure(error)
   return data as T
 }
-const read = async (client: DpdpClient, orgId: string): Promise<State> => {
-  const [a, contacts] = await Promise.all([
-    call<Omit<State, "contacts">>(client, "dpdp_consent_campaigns", { p_org_id: orgId }),
-    call<Record<string, string>>(client, "dpdp_icp_reply_contacts", { p_org_id: orgId }),
-  ])
-  return { ...a, contacts }
-}
+const read = (client: DpdpClient, orgId: string) => readConsentState((fn, args) => call(client, fn, args), orgId)
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean)
 
 export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClient; orgId: string; disabled: boolean }) {
@@ -48,7 +43,7 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
     setBusy(true); setProblem(null)
     try { await what(); await reload() } catch (e) { setProblem(e instanceof Error ? e.message : "That did not work. Nothing was changed.") } finally { setBusy(false) }
   }
-  if (!st) return null
+  if (!st || (!st.available && Object.keys(st.contacts).length === 0)) return null
   const off = busy || disabled
 
   function submit(e: FormEvent) {
@@ -67,6 +62,7 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
         <h5 style={{ fontWeight: 700, margin: "8px 0 4px" }}>Reply contacts from the public form</h5>
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>{Object.entries(st.contacts).map(([ref, c]) => <li key={ref}><b>{ref}</b> · {c}</li>)}</ul>
       </>}
+      {st.available && <>
       <ul style={{ listStyle: "none", padding: 0, margin: "0 0 10px" }}>
         {st.campaigns.length === 0 && <li style={{ color: "var(--dpdp-ink2)" }}>No consent request yet.</li>}
         {st.campaigns.map((c) => (
@@ -97,6 +93,7 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
         <label><input type="checkbox" checked={children} onChange={(e) => setChildren(e.target.checked)} /> About a child, answered by a parent or guardian</label>
         <div><button type="submit" className="font-bold text-white rounded-lg" style={btn} disabled={off || audience.trim().length < 2 || notice.trim().length < 20 || lines(purposes).length < 1}>Save for the owner&apos;s approval</button></div>
       </form>
+      </>}
     </section>
   )
 }
