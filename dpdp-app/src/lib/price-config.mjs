@@ -9,5 +9,5 @@ export const PRICES = {
   "organisationMonthlyPaise": 99900,
   "organisationYearlyMonths": 6
 }
-export const FIRM_HERO = "Start free and build your list. ₹99 for your first 3 months (not yet available; payments are not switched on yet; up to 10 clients), then ₹4,999 a year with 20 clients included and ₹499 a year for each further client."
+export const FIRM_HERO = "Start free and build your list. ₹99 for your first 3 months (up to 10 clients), then ₹4,999 a year with 20 clients included and ₹499 a year for each further client."
 export const ORGANISATION_HERO = "Start free and build your list. Your CA / CS / auditor / lawyer firm opens your account, and you pay nothing."

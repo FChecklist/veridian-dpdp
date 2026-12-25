@@ -4,6 +4,11 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.6.0 - released 25 Dec 2026 (MINOR) - CHG-DPDP-20261225-011
+
+- Released 25 Dec 2026: migrations 0798 to 0805 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email, dpdp-pay and the app deployed. The entries below that say not applied or not deployed describe the state when they were written.
+- Public pages: the "online payment is not switched on" wording is removed (owner order, 25 Dec 2026).
+
 ## Unreleased - CHG-DPDP-20261225-010 (no version bump, not deployed, not run on any live database)
 
 - Migration 0805: one price settings table with history that only the database owner can write. A firm pays by the year: a base price with a number of clients included and a price for each further client; a client added during a paid year is charged for the rest of it at the next renewal; paid periods are not changed by a price change. No monthly payment for a firm.

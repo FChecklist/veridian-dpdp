@@ -22,20 +22,19 @@ const total = (clients) => P.firmYearlyPaise + Math.max(clients - P.firmIncluded
 const pack = rupees(P.packPricePaise)
 const year = rupees(P.firmYearlyPaise)
 const extra = rupees(P.firmExtraClientYearlyPaise)
-const NOT_YET = "not yet available; payments are not switched on yet"
 
-export const FIRM_HERO = `Start free and build your list. ${pack} for your first ${months} (${NOT_YET}; up to ${P.packMaxClients} clients), then ${year} a year with ${P.firmIncludedClients} clients included and ${extra} a year for each further client.`
+export const FIRM_HERO = `Start free and build your list. ${pack} for your first ${months} (up to ${P.packMaxClients} clients), then ${year} a year with ${P.firmIncludedClients} clients included and ${extra} a year for each further client.`
 export const ORGANISATION_HERO = `Start free and build your list. Your CA / CS / auditor / lawyer firm opens your account, and you pay nothing.`
 
 const BLOCKS = {
   "public/pricing/index.html": {
-    "price-how": `<p>The price is shown in the app before you pay, in Indian rupees. Only a CA / CS / auditor / lawyer firm pays: it opens its own account and its clients' accounts, and the clients pay nothing. A firm pays by the year. A new firm account may start with the trial pack (not yet available). The amount you see is the whole amount you pay: nothing is added. Anything outside these plans is quoted in writing (a proposal, an order form or an invoice) before you pay, and we do not charge anything that was not shown or agreed.</p>
-<p><b>The trial pack (${NOT_YET}):</b> ${pack} for ${months}, once per account, for up to ${P.packMaxClients} clients. Building your list is free; the trial pack is asked for when the first e-mails are about to go out.</p>
+    "price-how": `<p>The price is shown in the app before you pay, in Indian rupees. Only a CA / CS / auditor / lawyer firm pays: it opens its own account and its clients' accounts, and the clients pay nothing. A firm pays by the year. A new firm account may start with the trial pack. The amount you see is the whole amount you pay: nothing is added. Anything outside these plans is quoted in writing (a proposal, an order form or an invoice) before you pay, and we do not charge anything that was not shown or agreed.</p>
+<p><b>The trial pack:</b> ${pack} for ${months}, once per account, for up to ${P.packMaxClients} clients. Building your list is free; the trial pack is asked for when the first e-mails are about to go out.</p>
 <table>
 <tr><th>Plan</th><th>Who it is for</th><th>Yearly</th></tr>
 <tr><td><b>Professional</b> (<a href="/dpdp-firm/">details</a>)</td><td>CA / CS / auditor / lawyer firms. Includes ${P.firmIncludedClients} clients, counted on the actual number of clients</td><td>${year} a year, plus ${extra} a year for each client beyond ${P.firmIncludedClients}</td></tr>
 </table>
-<p>A few examples (a year; not yet available): ${[20, 50, 100, 500, 1000].map((n) => `${n} clients ${rupees(total(n))}`).join("; ")}. A client added during a paid year is charged for the rest of that year at your next renewal. What you have paid for keeps its terms until it renews.</p>`,
+<p>A few examples (a year): ${[20, 50, 100, 500, 1000].map((n) => `${n} clients ${rupees(total(n))}`).join("; ")}. A client added during a paid year is charged for the rest of that year at your next renewal. What you have paid for keeps its terms until it renews.</p>`,
   },
   "dpdp-firm/index.html": { "price-hero": `        <p class="hero-note">${FIRM_HERO}</p>` },
   "dpdp-institution/index.html": { "price-hero": `        <p class="hero-note">${ORGANISATION_HERO}</p>` },

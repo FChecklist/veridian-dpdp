@@ -276,9 +276,9 @@ describe("fix round 2 (audit PR 59): server-side 30 days, hash-only token, no e-
   })
 })
 
-describe("version 0.5.0 is pinned the same everywhere", () => {
-  test("package.json and public/version.json say 0.5.0", () => {
-    expect(JSON.parse(read("dpdp-app/package.json")).version).toBe("0.5.0")
-    expect(JSON.parse(read("dpdp-app/public/version.json")).version).toBe("0.5.0")
+describe("version 0.6.0 is pinned the same everywhere", () => {
+  test("package.json and public/version.json say 0.6.0", () => {
+    expect(JSON.parse(read("dpdp-app/package.json")).version).toBe("0.6.0")
+    expect(JSON.parse(read("dpdp-app/public/version.json")).version).toBe("0.6.0")
   })
 })

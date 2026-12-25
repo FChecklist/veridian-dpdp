@@ -148,7 +148,7 @@ export const FAMILY_LINKS = [
 export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,
-  `  <p class="uf-text">Online payment is not switched on yet.</p>`,
+  `  <p class="uf-text">Pay online by UPI, card or net banking through Razorpay.</p>`,
   `  <p class="uf-title">More from the same maker</p>`,
   `  <ul class="uf-links">`,
   ...FAMILY_LINKS.map(([label, href]) => `    <li><a href="${href}" rel="noopener">${label}</a></li>`),
@@ -159,9 +159,9 @@ export const FAMILY_BLOCK_LINES = [
 export const FAMILY_BLOCK = FAMILY_BLOCK_LINES.join("\n")
 FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
-/** The site version printed in every footer ("Version 0.5.0"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
+/** The site version printed in every footer ("Version 0.6.0"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.5.0"
+export const SITE_VERSION = "0.6.0"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 
