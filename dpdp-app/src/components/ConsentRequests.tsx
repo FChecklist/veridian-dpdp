@@ -76,7 +76,7 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
             <div>{c.approvedOn ? `Approved by the owner. ${c.answered} of ${c.issued} link(s) answered.` : "Waiting for the owner to approve the wording."}</div>
             {!c.approvedOn && st.isOwner && <button type="button" className="rounded-lg" style={ghost} disabled={off} onClick={() => void run(async () => { await call(client, "dpdp_consent_campaign_approve", { p_org_id: orgId, p_campaign_id: c.id }) })}>Approve this wording</button>}
             {c.approvedOn && <MakeLinks disabled={off} audience={c.audience} make={(people) => void run(async () => {
-              const r = await call<{ links: { contact: string; token: string }[] }>(client, "dpdp_consent_links_issue", { p_org_id: orgId, p_campaign_id: c.id, p_contacts: people })
+              const r = await call<{ links: { contact: string; token: string }[]; skipped: number }>(client, "dpdp_consent_links_issue", { p_org_id: orgId, p_campaign_id: c.id, p_contacts: people })
               // New links are added to the list; a link made again replaces only that person's earlier one.
               const made = r.links.map((l) => ({ campaign: c.id, contact: l.contact, url: `${window.location.origin}/p/#${l.token}` }))
               setLinks((old) => [...old.filter((o) => !made.some((m) => m.campaign === o.campaign && m.contact === o.contact)), ...made])
