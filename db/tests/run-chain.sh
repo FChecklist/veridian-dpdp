@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798, 0799 and 0800 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798, 0799, 0800 and 0801 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -416,6 +416,14 @@ apply_file "$p10"
 psql_run -f "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql"
 apply_file "$p10"
 psql_run -f "$here/0800_offboarding_followup.test.sql"
+# 0801: billing after a cancelled ending. Up twice, down, up again, then its own assertions.
+p11="$root/db/pending-migrations/0801_dpdp_billing_after_exit.sql"
+echo "== 0801 up (twice), down, up again"
+apply_file "$p11"
+apply_file "$p11"
+psql_run -f "$root/db/pending-migrations/down/0801_dpdp_billing_after_exit.down.sql"
+apply_file "$p11"
+psql_run -f "$here/0801_billing_after_exit.test.sql"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
 import type { DpdpClient } from "@/lib/client"
-import { clientExit, clientExitCancel, clientExitExport, fetchExitState, type ExitState } from "@/lib/followups"
+import { clientExit, clientExitCancel, clientExitExport, fetchExitState, fetchOwnAccountOffers, openOwnAccount, type ExitState, type OwnAccountOffer } from "@/lib/followups"
+import { BOX_K2, TERMS_VERSION } from "@/lib/terms"
+import { TermsCheckbox } from "./TermsBox"
 import { niceDate } from "@/lib/icp-prove"
 
 // Project: DPDP (P07)   Change ID: CHG-DPDP-20261225-003   Date: 2026-12-25
@@ -19,7 +21,41 @@ export function EngagementExit({ client, orgId }: { client: DpdpClient; orgId?: 
     return () => { cancelled = true }
   }, [load])
   const shown = list.filter((x) => !orgId || x.orgId === orgId)
-  return <>{shown.map((x) => <One key={x.orgId} client={client} s={x} reload={async () => setList(await load())} />)}</>
+  return <>
+    {shown.map((x) => <One key={x.orgId} client={client} s={x} reload={async () => setList(await load())} />)}
+    <OwnAccount client={client} orgId={orgId} />
+  </>
+}
+
+/** After a cancelled ending the organisation is still billed as before. This is where its owner opens its own account. */
+function OwnAccount({ client, orgId }: { client: DpdpClient; orgId?: string }) {
+  const [offers, setOffers] = useState<OwnAccountOffer[]>([])
+  const [ticked, setTicked] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    fetchOwnAccountOffers(client).then((l) => { if (!cancelled) setOffers(l) }, () => {}) // without migration 0801 nothing is shown
+    return () => { cancelled = true }
+  }, [client])
+
+  async function open(id: string) {
+    setBusy(true); setProblem(null)
+    try { await openOwnAccount(client, id, TERMS_VERSION, ticked); setDone(true) } catch (e) { setProblem(e instanceof Error ? e.message : "That did not work. Nothing was changed.") } finally { setBusy(false) }
+  }
+
+  return <>{offers.filter((o) => !orgId || o.orgId === orgId).map((o) => (
+    <div key={o.orgId} style={{ marginTop: 14, fontSize: 13.5 }}>
+      <b>Open your own account: {o.name}</b>
+      {done ? <p role="status">Your account is open. Reload the page to see it and to pay.</p> : <>
+        <p style={{ color: "var(--dpdp-ink2)" }}>This organisation is still billed as it was before. Its own account continues from the same date: there is no new free period.</p>
+        {problem && <p role="alert" style={{ color: "#8a1c1c" }}>{problem}</p>}
+        <TermsCheckbox box={BOX_K2} checked={ticked} onChange={setTicked} disabled={busy} />
+        <button type="button" className="rounded-lg" style={ghost} disabled={busy || !ticked} onClick={() => void open(o.orgId)}>Open the account</button>
+      </>}
+    </div>
+  ))}</>
 }
 
 function One({ client, s, reload }: { client: DpdpClient; s: ExitState; reload: () => Promise<void> }) {
