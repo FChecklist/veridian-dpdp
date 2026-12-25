@@ -438,7 +438,7 @@ async function runMonday(sb: SupabaseClient, now: Date, orgId: string | null, dr
 async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boolean, summary: Summary, ask: Set<string>): Promise<void> {
   summary.digests += digests.length
   // Who has a new privacy notice to read. A database without migration 0799 simply gives nobody.
-  const noticeDue = new Set(await rpc<string[]>(sb, "dpdp_timer_notice_due", { p_org_id: orgId }).then((ids) => (Array.isArray(ids) ? ids : []), () => [] as string[]))
+  const noticeDue = new Set(await rpc<string[]>(sb, "dpdp_timer_notice_due", { p_org_id: digests[0]?.orgId ?? null }).then((ids) => (Array.isArray(ids) ? ids : []), () => [] as string[]))
   for (const raw of digests) {
     if (raw.alreadySentThisWeek) { summary.skipped++; summary.details.push({ membershipId: raw.membershipId, to: raw.email, kind: "monday_digest", status: "skipped-already-sent" }); continue }
     const kind: "monday_digest" | "statutory" = raw.statutoryOnly ? "statutory" : "monday_digest"
