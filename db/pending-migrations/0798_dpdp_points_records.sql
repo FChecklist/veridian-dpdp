@@ -43,6 +43,15 @@ create table if not exists dpdp.icp_renewal (
 alter table dpdp.icp_renewal enable row level security;
 revoke all on table dpdp.icp_renewal from public, anon, authenticated;
 
+-- Who started an ending: the platform operator (every row that exists already) or the organisation's owner.
+alter table dpdp.org_offboarding add column if not exists started_by text not null default 'operator' check (started_by in ('operator', 'owner'));
+
+create or replace function dpdp.on_legal_hold(p_org_id text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from dpdp.audit_org_policy p where p.org_id = p_org_id and p.legal_hold)
+$$;
+revoke all on function dpdp.on_legal_hold(text) from public, anon, authenticated;
+
 -- One automatic deletion task per register line and start date (point 30).
 create unique index if not exists icp_erasure_retention_once on dpdp.icp_erasure (item_id, retention_for) where retention_for is not null;
 
@@ -539,6 +548,7 @@ declare
 begin
   perform set_config('dpdp.allow_locked', 'on', true);
   v_m := dpdp.require_owner(p_org_id);
+  if dpdp.on_legal_hold(p_org_id) then raise exception 'This organisation is on legal hold, so the engagement cannot be ended here now' using errcode = '55000'; end if;
   if dpdp.is_firm_own_org(p_org_id) then raise exception 'This is the firm''s own organisation, so there is no engagement to end here' using errcode = '55000'; end if;
   if not exists (select 1 from dpdp.membership x where x.org_id = p_org_id and x.state <> 'revoked' and x.identity_id <> v_m.identity_id
                    and x.identity_id in (select dpdp.firm_identities(p_org_id))) then
@@ -553,8 +563,8 @@ begin
   get diagnostics v_n = row_count;
   select offboard_export_days into v_days from dpdp.retention_setting where id = 1;
   v_until := v_now + make_interval(days => coalesce(v_days, 30));
-  insert into dpdp.org_offboarding (org_id, export_until) values (p_org_id, v_until)
-    on conflict (org_id) do update set state = 'exporting', export_until = excluded.export_until, started_at = v_now, exported_at = null, report = null
+  insert into dpdp.org_offboarding (org_id, export_until, started_by) values (p_org_id, v_until, 'owner')
+    on conflict (org_id) do update set state = 'exporting', export_until = excluded.export_until, started_at = v_now, exported_at = null, report = null, started_by = 'owner'
     where dpdp.org_offboarding.state = 'cancelled';
   select export_until into v_until from dpdp.org_offboarding where org_id = p_org_id;
   perform public.dpdp__append_event(p_org_id, v_m.identity_id, 'Owner', 'client_exit', 'The owner ended the engagement; the firm''s access was removed');
@@ -562,7 +572,7 @@ begin
 end
 $$;
 
--- The owner can stop the deletion at any time before it has happened. The firm's access stays removed.
+-- The owner can stop a deletion the owner started, before it has happened. The firm's access stays removed.
 create or replace function public.dpdp_client_exit_cancel(p_org_id text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -571,9 +581,9 @@ declare
 begin
   perform set_config('dpdp.allow_locked', 'on', true);
   v_m := dpdp.require_owner(p_org_id);
-  update dpdp.org_offboarding set state = 'cancelled' where org_id = p_org_id and state = 'exporting';
+  update dpdp.org_offboarding set state = 'cancelled' where org_id = p_org_id and state = 'exporting' and started_by = 'owner';
   get diagnostics v_n = row_count;
-  if v_n = 0 then raise exception 'There is no open export period for this organisation' using errcode = '55000'; end if;
+  if v_n = 0 then raise exception 'There is no deletion of yours to cancel' using errcode = '55000'; end if;
   perform public.dpdp__append_event(p_org_id, v_m.identity_id, 'Owner', 'client_exit_cancelled', 'The owner cancelled the deletion');
   return jsonb_build_object('ok', true);
 end
@@ -587,7 +597,8 @@ declare
 begin
   if v_identity is null then raise exception 'Sign in first' using errcode = '42501'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('orgId', q.org_id, 'name', q.name, 'hasFirm', q.has_firm,
-            'pendingUntil', case when f.state = 'exporting' then to_char(f.export_until, 'YYYY-MM-DD') end) order by q.name), '[]'::jsonb)
+            'pendingUntil', case when f.state = 'exporting' then to_char(f.export_until, 'YYYY-MM-DD') end,
+            'canCancel', coalesce(f.state = 'exporting' and f.started_by = 'owner', false)) order by q.name), '[]'::jsonb)
     from (select m.org_id, o.name,
             not dpdp.is_firm_own_org(m.org_id) and exists (select 1 from dpdp.membership x where x.org_id = m.org_id and x.state <> 'revoked'
               and x.identity_id <> v_identity and x.identity_id in (select dpdp.firm_identities(m.org_id))) as has_firm
@@ -656,20 +667,122 @@ begin
     'organisation', (select jsonb_agg(to_jsonb(o)) from dpdp.organisation o where o.id = p_org_id),
     'people', (select coalesce(jsonb_agg(jsonb_build_object('membershipId', m.id, 'email', d.primary_email, 'level', m.level, 'state', m.state)), '[]'::jsonb)
                  from dpdp.membership m join dpdp.identity d on d.id = m.identity_id where m.org_id = p_org_id));
-  update dpdp.org_offboarding set exported_at = (clock_timestamp() at time zone 'UTC') where org_id = p_org_id;
+  update dpdp.org_offboarding set exported_at = (clock_timestamp() at time zone 'UTC') where org_id = p_org_id and started_by = 'owner';
   return jsonb_build_object('exportedAt', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'tables', v_out);
 end
 $$;
 
--- The retention sweep removes an ended organisation table by table. Records that the database keeps append-only are
--- added to the tables it leaves alone, so that one of them does not stop the whole sweep.
+-- ---------------------------------------------------------------------
+-- The retention sweep removes an ended organisation table by table. It leaves alone: the History and security records,
+-- everything of the audit trail (and the legal hold itself), money and invoicing records, the acceptance of terms, and
+-- consent and notice records. An organisation on legal hold is not touched at all. The organisation row stays, because
+-- the records that are kept belong to it. The earlier functions are moved aside once, so that the down file can put them back.
+-- ---------------------------------------------------------------------
 create or replace function dpdp.retention_kept_tables()
 returns text[]
 language sql immutable
 set search_path = ''
 as $$ select array['event', 'access_log', 'daily_seal', 'organisation', 'org_offboarding', 'retention_run', 'retention_setting',
-  'audit_event', 'audit_access_log', 'audit_chain_head_daily', 'audit_deletion_certificate', 'audit_notice_sent', 'ai_link_call', 'ai_suggestion_vote', 'icp_run']::text[] $$;
+  'icp_run', 'ai_link_call', 'ai_suggestion_vote',
+  'audit_org_policy', 'audit_event', 'audit_access_log', 'audit_chain_anchor', 'audit_chain_head_daily', 'audit_deletion_certificate',
+  'audit_notice_sent', 'audit_notice_recipient', 'audit_stats_daily',
+  'account', 'account_client', 'account_commission', 'subscription', 'payment', 'payment_attempt', 'partner_sale', 'billing_notice_sent',
+  'terms_acceptance',
+  'consent_campaign', 'principal_group', 'notice_version', 'notice_ack']::text[] $$;
 revoke all on function dpdp.retention_kept_tables() from public, anon, authenticated;
+
+do $$
+begin
+  if to_regprocedure('dpdp.offboard_delete_before_0798(text,boolean)') is null then
+    alter function public.dpdp__offboard_delete(text, boolean) set schema dpdp;
+    alter function dpdp.dpdp__offboard_delete(text, boolean) rename to offboard_delete_before_0798;
+    revoke all on function dpdp.offboard_delete_before_0798(text, boolean) from public, anon, authenticated, app_runtime, service_role;
+  end if;
+  if to_regprocedure('dpdp.operator_offboard_start_before_0798(text)') is null then
+    alter function public.dpdp_operator_offboard_start(text) set schema dpdp;
+    alter function dpdp.dpdp_operator_offboard_start(text) rename to operator_offboard_start_before_0798;
+    revoke all on function dpdp.operator_offboard_start_before_0798(text) from public, anon, authenticated, app_runtime, service_role;
+  end if;
+end
+$$;
+
+create or replace function public.dpdp__offboard_delete(p_org_id text, p_live boolean)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = ''
+as $$
+declare
+  v_pending text[];
+  v_next text[];
+  v_t text;
+  v_n bigint;
+  v_counts jsonb := '{}'::jsonb;
+  v_kept jsonb := '{}'::jsonb;
+  v_pass integer := 0;
+  v_progress boolean;
+  v_note text := null;
+begin
+  if dpdp.on_legal_hold(p_org_id) then
+    return jsonb_build_object('orgId', p_org_id, 'live', p_live, 'legalHold', true, 'wouldDeleteOrDeleted', '{}'::jsonb, 'note', 'on legal hold: nothing is deleted');
+  end if;
+  select coalesce(array_agg(c.table_name::text order by c.table_name), '{}'::text[]) into v_pending
+    from information_schema.columns c
+    join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+   where c.table_schema = 'dpdp' and c.column_name = 'org_id' and c.table_name <> all (dpdp.retention_kept_tables());
+
+  foreach v_t in array dpdp.retention_kept_tables() loop
+    if exists (select 1 from information_schema.columns c where c.table_schema = 'dpdp' and c.table_name = v_t and c.column_name = 'org_id') then
+      execute format('select count(*) from dpdp.%I where org_id = $1', v_t) into v_n using p_org_id;
+      v_kept := v_kept || jsonb_build_object(v_t, v_n);
+    end if;
+  end loop;
+  foreach v_t in array v_pending loop
+    execute format('select count(*) from dpdp.%I where org_id = $1', v_t) into v_n using p_org_id;
+    v_counts := v_counts || jsonb_build_object(v_t, v_n);
+  end loop;
+
+  if p_live then
+    while coalesce(array_length(v_pending, 1), 0) > 0 and v_pass < 12 loop
+      v_pass := v_pass + 1;
+      v_progress := false;
+      v_next := '{}'::text[];
+      foreach v_t in array v_pending loop
+        begin
+          execute format('delete from dpdp.%I where org_id = $1', v_t) using p_org_id;
+          v_progress := true;
+        exception when foreign_key_violation then
+          v_next := v_next || v_t; -- something still points at it: try again after the others
+        end;
+      end loop;
+      v_pending := v_next;
+      exit when not v_progress;
+    end loop;
+    if coalesce(array_length(v_pending, 1), 0) > 0 then
+      v_note := 'not deleted (still referenced): ' || array_to_string(v_pending, ', ');
+    end if;
+    update dpdp.org_offboarding
+       set state = case when coalesce(array_length(v_pending, 1), 0) = 0 then 'deleted' else state end,
+           report = jsonb_build_object('deleted', v_counts, 'kept', v_kept, 'organisationRowDeleted', false, 'note', v_note)
+     where org_id = p_org_id;
+  end if;
+
+  return jsonb_build_object('orgId', p_org_id, 'live', p_live, 'wouldDeleteOrDeleted', v_counts, 'kept', v_kept, 'organisationRowDeleted', false, 'note', v_note);
+end
+$$;
+revoke all on function public.dpdp__offboard_delete(text, boolean) from public, anon, authenticated;
+
+-- The operator's start, as before, and marked as the operator's so that the owner cannot cancel it.
+create or replace function public.dpdp_operator_offboard_start(p_org_id text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v jsonb := dpdp.operator_offboard_start_before_0798(p_org_id);   -- it checks that the caller is the platform operator
+begin
+  update dpdp.org_offboarding set started_by = 'operator' where org_id = p_org_id and state = 'exporting';
+  return v;
+end
+$$;
+revoke all on function public.dpdp_operator_offboard_start(text) from public, anon;
+grant execute on function public.dpdp_operator_offboard_start(text) to authenticated, app_runtime;
 
 -- Grants: signed-in people only; each function checks who the caller is.
 do $$

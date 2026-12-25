@@ -46,6 +46,8 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  { m: ["This organisation is on legal hold"], k: "blocked", t: "This organisation is on legal hold", w: "While a hold is in place nothing of this organisation is removed.", d: ["Write to us if you want to know more about the hold."], g: mail },
+  { m: ["There is no deletion of yours to cancel"], k: "blocked", t: "There is nothing to cancel here", w: "Only an ending that you started can be cancelled on this page.", d: ["Write to us if a deletion should be stopped."], g: mail },
   { m: ["This is not available in the offline demo"], k: "blocked", t: "Not part of the offline demo", w: "The demo keeps everything on this device, so this step is switched off here.", d: ["Sign in to your own account to use it."], g: none },
   // ---------- follow-ups on records, internal review, client exit (migration 0798) ----------
   { m: ["Record the date the recipients were told or confirmed"], k: "blocked", t: "Tell the recipients first", w: "This deletion covers data that others also receive, so the date they were told is needed.", d: ["Under Follow-ups, enter the date they were told or confirmed.", "Then mark the deletion done."], g: none },
