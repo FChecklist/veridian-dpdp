@@ -1,0 +1,69 @@
+-- 0805: prices from one table; a firm pays by the year; pro rata at renewal; paid periods untouched. Test database only.
+\set ON_ERROR_STOP on
+create schema zz_y;
+grant usage on schema zz_y to public;
+create function zz_y.ok(p_ok boolean, p_msg text) returns void language plpgsql as
+$$ begin if not coalesce(p_ok, false) then raise exception 'ASSERT FAILED: %', p_msg; end if; end $$;
+create function zz_y.as_user(p_email text) returns void language sql as
+$$ select set_config('request.jwt.claims', json_build_object('email', p_email)::text, false) $$;
+create function zz_y.refused(p_sql text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    return;
+  end;
+  raise exception 'ASSERT FAILED: not refused: %', p_sql;
+end $$;
+create function zz_y.year(p_org text) returns integer language sql as
+$$ select dpdp.account_charge_paise(a, 'year') from dpdp.account a where a.org_id = p_org $$;
+
+select zz_y.ok(public.dpdp_prices() = '{"currency":"INR","firmYearlyPaise":499900,"firmIncludedClients":20,"firmExtraClientYearlyPaise":49900,"packPricePaise":9900,"packDays":90,"packMaxClients":10,"organisationMonthlyPaise":99900,"organisationYearlyMonths":6}'::jsonb, 'the confirmed prices');
+-- Nobody but the database owner can read or write the table.
+set role authenticated;
+select zz_y.refused('update dpdp.price_setting set firm_yearly_paise = 1');
+reset role;
+set role service_role;
+select zz_y.refused('update dpdp.price_setting set firm_yearly_paise = 1');
+reset role;
+set role app_runtime;
+select zz_y.refused('update dpdp.price_setting set firm_yearly_paise = 1');
+reset role;
+select zz_y.refused('delete from dpdp.price_history');
+
+select zz_y.as_user('y-ca@fixture.test');
+select public.dpdp_open_account('firm', 'Yearly Firm', p_terms_version => '2026-10-13', p_terms_accepted => true) ->> 'orgId' as firm \gset
+select zz_y.ok(zz_y.year(:'firm') = 499900, 'base price');
+select zz_y.ok((select dpdp.account_charge_paise(a, 'year', 22) = 499900 + 2 * 49900 from dpdp.account a where a.org_id = :'firm'), 'two further clients');
+select zz_y.ok((select dpdp.account_charge_paise(a, 'month') is null and dpdp.account_charge_paise(a, 'pack') = 9900 from dpdp.account a where a.org_id = :'firm'), 'no monthly; pack stays');
+select zz_y.refused(format('select public.dpdp_pay_begin(%L, %L, %L, true)', 'month', :'firm', '2026-10-13'));
+select zz_y.ok(public.dpdp_my_account(:'firm') -> 'money' ->> 'yearPaise' = '499900' and public.dpdp_my_account(:'firm') -> 'money' ->> 'monthPaise' is null, 'the screen gets the yearly price only');
+select zz_y.ok((select x ->> 'yearlyPaise' = '499900' and x ->> 'monthlyPaise' is null from jsonb_array_elements(public.dpdp_public_plans()) x where x ->> 'key' = 'firm'), 'public plan');
+
+-- 20 clients, then a yearly payment: the terms are noted.
+insert into dpdp.organisation (id, name, slug, product) select 'y_c' || g, 'Y client ' || g, 'y-client-' || g, 'firm' from generate_series(1, 23) g;
+insert into dpdp.account_client (client_org_id, firm_org_id) select 'y_c' || g, :'firm' from generate_series(1, 20) g;
+select zz_y.ok((select count(*) = 0 from dpdp.client_prorata where firm_org_id = :'firm'), 'nothing before a paid year');
+select public.dpdp_record_confirmed_payment(:'firm', 'firm', 'year', 499900) is not null;
+select zz_y.ok((select bought_clients = 20 and bought_included_clients = 20 and bought_extra_client_paise = 49900 and paid_until > now() + interval '360 days' from dpdp.account where org_id = :'firm'), 'terms noted');
+select paid_until as paid_to from dpdp.account where org_id = :'firm' \gset
+
+-- A price change touches nothing already bought.
+update dpdp.price_setting set firm_yearly_paise = 599900, firm_extra_client_yearly_paise = 59900;
+select zz_y.ok((select count(*) >= 2 from dpdp.price_history), 'history kept');
+select zz_y.ok((select paid_until = :'paid_to'::timestamp from dpdp.account where org_id = :'firm'), 'the paid year is unchanged');
+-- A 21st client half way through: noted at the price bought, for the days left; not collected now.
+update dpdp.account set paid_until = (now() at time zone 'UTC') + interval '182.5 days' where org_id = :'firm';
+insert into dpdp.account_client (client_org_id, firm_org_id) values ('y_c21', :'firm');
+select zz_y.ok((select amount_paise between 24800 and 25100 and settled_payment_id is null from dpdp.client_prorata where client_org_id = 'y_c21'), 'half a year at the bought price');
+delete from dpdp.account_client where client_org_id = 'y_c21';
+insert into dpdp.account_client (client_org_id, firm_org_id) values ('y_c21', :'firm');
+select zz_y.ok((select count(*) = 1 from dpdp.client_prorata where firm_org_id = :'firm'), 'not charged twice');
+-- The renewal: the new base, one further client at the new price, and the part year.
+select zz_y.ok(zz_y.year(:'firm') = 599900 + 59900 + (select amount_paise from dpdp.client_prorata where client_org_id = 'y_c21'), 'renewal amount');
+select public.dpdp_record_confirmed_payment(:'firm', 'firm', 'year', zz_y.year(:'firm')) is not null;
+select zz_y.ok((select count(*) = 0 from dpdp.client_prorata where settled_payment_id is null and firm_org_id = :'firm'), 'settled by the payment');
+select zz_y.ok((select bought_clients = 21 and bought_extra_client_paise = 59900 from dpdp.account where org_id = :'firm'), 'new terms noted');
+-- Put the confirmed prices back for the steps after this one.
+update dpdp.price_setting set firm_yearly_paise = 499900, firm_extra_client_yearly_paise = 49900;
+drop schema zz_y cascade;
