@@ -62,6 +62,8 @@ export type EscalatedItem = {
 }
 
 export type Digest = {
+  /** True when there is a newer privacy notice this person has not marked as read (migration 0799). */
+  noticeDue?: boolean
   membershipId: string
   identityId: string
   orgId: string
@@ -718,6 +720,11 @@ export function renderDigest(digest: Digest, links: RenderLinks, kind: "monday_d
   htmlParts.push(`<p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 16px;">${esc(intro)}</p>`)
   textParts.push(intro, "")
   if (discover) { htmlParts.push(discover.html); textParts.push(...discover.text) }
+  if (digest.noticeDue) {
+    const line = "There is a new privacy notice to read. Open your page and press I have read it."
+    htmlParts.push(`<p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 16px;">${esc(line)}</p>`)
+    textParts.push(line, "")
+  }
 
   // Owner (2026-09-30): the AI work link goes IN the email, so most people never
   // open the page at all -- they copy it, paste it into their AI, and the work

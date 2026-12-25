@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797 and 0798 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798 and 0799 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -396,6 +396,18 @@ psql_run -f "$root/db/pending-migrations/down/0798_dpdp_points_records.down.sql"
 psql_run -c "do \$\$ begin if (select state from dpdp.org_offboarding where org_id = 'zz_down_owner') <> 'cancelled' or (select state from dpdp.org_offboarding where org_id = 'zz_down_op') <> 'exporting' or to_regprocedure('public.dpdp__offboard_delete(text,boolean)') is null or array_length(dpdp.retention_kept_tables(), 1) <> 7 then raise exception 'ASSERT FAILED: 0798 down'; end if; end \$\$"
 psql_run -c "delete from dpdp.org_offboarding where org_id in ('zz_down_owner', 'zz_down_op')"
 apply_file "$p8"
+# 0799: points 19, 25, 27 and 28. Up twice, down, up again, then its own assertions.
+p9="$root/db/pending-migrations/0799_dpdp_requests_consent_notice.sql"
+echo "== 0799 up (twice), down, up again"
+apply_file "$p9"
+apply_file "$p9"
+psql_run -f "$root/db/pending-migrations/down/0799_dpdp_requests_consent_notice.down.sql"
+apply_file "$p9"
+psql_run -f "$here/0799_requests_consent_notice.test.sql"
+echo "== 0799 down keeps the removal of a reply contact on close, then up again"
+psql_run -f "$root/db/pending-migrations/down/0799_dpdp_requests_consent_notice.down.sql"
+psql_run -c "do \$\$ begin if (select count(*) from pg_trigger where tgname in ('grievance_drop_reply_contact', 'rights_request_drop_reply_contact')) <> 2 or to_regprocedure('public.dpdp_icp_reply_contacts(text)') is null or to_regprocedure('public.dpdp_consent_campaigns(text)') is not null then raise exception 'ASSERT FAILED: 0799 down'; end if; end \$\$"
+apply_file "$p9"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"
