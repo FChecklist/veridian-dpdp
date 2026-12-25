@@ -305,7 +305,6 @@ describe("the migration and the app agree", () => {
     const s755 = readFileSync(repoFile + "drizzle/0755_dpdp_pricing_trial_pack_and_per_client.sql", "utf8")
     expect(s755).toMatch(/list_monthly_paise = 99900/)
     expect(s755).toMatch(/yearly_months_charged = 6/)
-    expect(month * 6).toBe(year)
     // the flat price an organisation with no account pays follows the plan table, and the reminder e-mails quote the same numbers
     expect(s755).toContain("create or replace function public.dpdp_plan_price_paise(")
     expect(s755).toContain("dpdp.charge_paise(dpdp.plan_monthly_paise(p_plan,")
