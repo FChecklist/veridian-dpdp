@@ -2,20 +2,20 @@
 
 **The owner's original text for points 19 to 37 is not available.** It was not in any file supplied (ops-register `project-1526/DPDP-100/DPDP-100-SUMMARY.txt`). The requirement sentences below are proposed product requirements that continue from points 1 to 18. They are not a transcript, and their day and hour counts are product rules, not statements of law.
 
-Read from `main` at `fc1b329` on 25 Dec 2026, by reading code only (no tests run, no database queried).
+Read from `main` at `fc1b329` on 25 Dec 2026, by reading code only (no tests run, no database queried; that is the author's own statement and no record can verify it, so UNKNOWN). Corrected after the claim audit in PR 88.
 
 - **Met**: the code is in the repository. **Partial**: part of the sentence is met. **Missing**: none of the required behaviour is met.
 - **UNKNOWN**: no file was found, or it cannot be told from the repository. Whether any of this is deployed or applied to a live database is UNKNOWN for every point, including files under `db/pending-migrations/`.
 - `db/reference-migrations-*` are reference copies from compliance-tracker. The compliance-tracker repository itself was not reviewed.
 
-**Counts:** Met 5, Partial 11, Missing 3, status UNKNOWN 0 (total 19).
+**Counts:** Met 4, Partial 12, Missing 3, status UNKNOWN 0 (total 19).
 
 | Points | Step | Met | Partial | Missing |
 |---|---|---|---|---|
 | 19 to 23 | DPDP-073 | 2 | 2 | 1 |
 | 24 to 28 | DPDP-074 | 1 | 3 | 1 |
 | 29 to 33 | DPDP-075 | 1 | 4 | 0 |
-| 34 to 37 | DPDP-076 | 1 | 2 | 1 |
+| 34 to 37 | DPDP-076 | 0 | 3 | 1 |
 
 ## 19. Public request form
 
@@ -153,7 +153,7 @@ Read from `main` at `fc1b329` on 25 Dec 2026, by reading code only (no tests run
 **Status:** Partial
 
 **Evidence:**
-- db/pending-migrations/0776_dpdp_policy_text.sql:16 (versioned policy text)
+- db/pending-migrations/0776_dpdp_policy_text.sql:34 to 57 (versioned policy text)
 - db/pending-migrations/0778_dpdp_public_page.sql:30 (public page tied to a version)
 - db/pending-migrations/0771_dpdp_events_without_email.sql:18 is a welcome acknowledgement, not a notice one
 - UNKNOWN: no notice-read record or sending step was found
@@ -239,15 +239,16 @@ Read from `main` at `fc1b329` on 25 Dec 2026, by reading code only (no tests run
 
 **Requirement:** The client or firm can download or print one dated file with the register, proofs, notices, consent counts, breaches, requests, deletions, jobs, weekly record and History chain check, which says when a list is cut short and contains no e-mail address or phone number.
 
-**Status:** Met
+**Status:** Partial
 
 **Evidence:**
-- db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:633 (pack), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:658 (cut-short flag), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:685 (chain check), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:690 (statement on contact details)
+- db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:633 (pack), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:658 (cut-short flag; lines 658 to 660 cover proofs, breaches and deletions only)
+- db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:682 to 684 (weekly record stops at 200 rows with no flag), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:685 (chain check), db/reference-migrations-icp-from-compliance-tracker/0762_dpdp_icp_prove.sql:690 (statement on contact details)
 - dpdp-app/src/components/ProvePanel.tsx:52 and dpdp-app/src/components/ProvePanel.tsx:85 (screen)
 
-**Gap:** None found by reading; no pack was generated in this review.
+**Gap:** The pack does not say when the weekly record is cut short. Whether a generated pack matches this reading is UNKNOWN (none was generated).
 
-**Reuse:** As is. **Smallest change:** None.
+**Reuse:** The existing cut-short flag. **Smallest change:** Include the weekly record in the flag and totals.
 
 ## 35. Firm view of client risks
 
