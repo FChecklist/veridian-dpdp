@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import type { DpdpClient } from "@/lib/client"
 import {
-  ZONE_LABEL, clientExit, clientExitExport, fetchFollowups, fetchReviews, recordFirstReply, recordTold, saveBreachNotice, saveItemExtra, saveRenewal, signReview,
+  ZONE_LABEL, fetchFollowups, fetchReviews, recordFirstReply, recordTold, saveBreachNotice, saveItemExtra, saveRenewal, signReview,
   type Followups, type NoticeInput, type Reviews,
 } from "@/lib/followups"
 import { niceDate, shortHash, type ProveOverview } from "@/lib/icp-prove"
+import { EngagementExit } from "./EngagementExit"
 
 // Project: DPDP (P07)   Change ID: CHG-DPDP-20261225-003   Date: 2026-12-25
 // Purpose: the follow-up facts on the records above (first replies, telling recipients, where data is kept, the notice to people,
@@ -52,7 +53,7 @@ export function ProveFollowups({ client, orgId, ov, disabled, run }: { client: D
         <h5 style={h4}>Tell the recipients before marking a deletion done</h5>
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>{toTell.map((e) => (
           <li key={e.id} style={{ margin: "0 0 6px" }}><b>{ov.erasures.find((x) => x.id === e.id)?.scope}</b> · goes to {e.recipients}{" "}
-            <label>Date they were told or confirmed <input type="date" style={field} disabled={disabled} onChange={(ev) => { const on = ev.target.value; if (on) void run(async () => { await recordTold(client, orgId, e.id, on); return "Recorded." }) }} /></label></li>
+            <DateSave label="Date they were told or confirmed" saved="" disabled={disabled} save={(on) => void run(async () => { await recordTold(client, orgId, e.id, on); return "Recorded." })} /></li>
         ))}</ul>
       </>}
 
@@ -79,7 +80,7 @@ export function ProveFollowups({ client, orgId, ov, disabled, run }: { client: D
                   <select style={field} aria-label={`Safeguard job for ${e.title}`} disabled={disabled} value={r?.obligationId ?? ""} onChange={(ev) => void run(async () => { await saveRenewal(client, orgId, e.id, ev.target.value || null, r?.renewOn ?? null); return "Saved." })}>
                     <option value="">Which job does it prove?</option>{f.jobs.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
                   </select>
-                  <label>Renew on <input type="date" style={field} disabled={disabled} value={r?.renewOn ?? ""} onChange={(ev) => void run(async () => { await saveRenewal(client, orgId, e.id, r?.obligationId ?? null, ev.target.value || null); return "Saved." })} /></label>
+                  <DateSave key={r?.renewOn ?? ""} label="Renew on" saved={r?.renewOn ?? ""} disabled={disabled} save={(on) => void run(async () => { await saveRenewal(client, orgId, e.id, r?.obligationId ?? null, on || null); return "Saved." })} />
                 </div></li>
             )
           })}
@@ -94,18 +95,7 @@ export function ProveFollowups({ client, orgId, ov, disabled, run }: { client: D
       </ul>
       {reviews.canSign && <ReviewForm disabled={disabled} sign={(p) => void run(async () => { await signReview(client, orgId, p); return "Internal review signed off." })} />}
 
-      {f.isOwner && <ExitBox disabled={disabled}
-        end={(name) => void run(async () => { const r = await clientExit(client, orgId, name); return `The firm's access has ended. Download your records by ${niceDate(r.exportUntil)}.` })}
-        download={() => void run(async () => {
-          const data = await clientExitExport(client, orgId)
-          const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }))
-          const a = document.createElement("a")
-          a.href = url
-          a.download = "all-records.json"
-          a.click()
-          setTimeout(() => URL.revokeObjectURL(url), 60_000)
-          return "Your records were downloaded."
-        })} />}
+      {f.isOwner && <EngagementExit client={client} orgId={orgId} />}
     </section>
   )
 }
@@ -118,7 +108,7 @@ function ItemRow({ i, disabled, save }: { i: Followups["items"][number]; disable
         <select style={field} aria-label={`Where ${i.name} is kept`} disabled={disabled} value={i.locationZone ?? ""} onChange={(e) => save({ locationZone: e.target.value })}>
           <option value="">In India or outside?</option>{Object.entries(ZONE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {i.retentionDays !== null && <label>Keeping period starts <input type="date" style={field} disabled={disabled} value={i.retentionStart ?? ""} onChange={(e) => save({ retentionStart: e.target.value })} /></label>}
+        {i.retentionDays !== null && <DateSave key={i.retentionStart ?? ""} label="Keeping period starts" saved={i.retentionStart ?? ""} disabled={disabled} save={(on) => save({ retentionStart: on })} />}
         {i.children && <span className="flex gap-2 flex-wrap">
           <input style={field} aria-label={`Exemption reason for ${i.name}`} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Exemption reason, if one applies" />
           <button type="button" className="rounded-lg" style={ghost} disabled={disabled || (reason.trim() !== "" && reason.trim().length < 3)} onClick={() => save({ childExemptionReason: reason.trim() })}>Save the reason</button>
@@ -173,17 +163,13 @@ function ReviewForm({ disabled, sign }: { disabled: boolean; sign: (p: { periodF
   )
 }
 
-function ExitBox({ disabled, end, download }: { disabled: boolean; end: (name: string) => void; download: () => void }) {
-  const [name, setName] = useState("")
+/** A date is sent only when Save is pressed, never while it is still being typed. */
+function DateSave({ label, saved, disabled, save }: { label: string; saved: string; disabled: boolean; save: (v: string) => void }) {
+  const [v, setV] = useState(saved)
   return (
-    <details style={{ marginTop: 14 }}>
-      <summary style={{ cursor: "pointer", fontWeight: 700 }}>End the engagement with the firm</summary>
-      <p style={{ color: "var(--dpdp-ink2)" }}>The firm&apos;s access ends at once. You then have 30 days to download your records, after which the data may be deleted. The History record is kept. This cannot be undone here.</p>
-      <div className="flex gap-2 flex-wrap">
-        <label>Type your organisation&apos;s name to confirm <input style={field} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <button type="button" className="rounded-lg" style={{ ...ghost, ...late }} disabled={disabled || name.trim() === ""} onClick={() => end(name.trim())}>End the engagement</button>
-        <button type="button" className="rounded-lg" style={ghost} disabled={disabled} onClick={download}>Download all records</button>
-      </div>
-    </details>
+    <span className="flex gap-2 flex-wrap items-center">
+      <label>{label} <input type="date" style={field} disabled={disabled} value={v} onChange={(e) => setV(e.target.value)} /></label>
+      <button type="button" className="rounded-lg" style={ghost} disabled={disabled || v === saved} onClick={() => save(v)}>Save date</button>
+    </span>
   )
 }

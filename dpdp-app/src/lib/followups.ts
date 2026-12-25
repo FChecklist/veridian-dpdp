@@ -17,6 +17,8 @@ export type Reviews = { canSign: boolean; reviews: { id: string; periodFrom: str
 export type ClientRisk = { orgId: string; openRequests: number; overdueRequests: number; openBreaches: number; overdueDeletions: number; unsignedHelpers: number }
 export type NoticeInput = { consequences?: string; steps?: string; personCanDo?: string; contact?: string; sentOn?: string; sentCount?: number }
 
+export type ExitState = { orgId: string; name: string; hasFirm: boolean; pendingUntil: string | null }
+
 export const ZONE_LABEL: Record<string, string> = { in_india: "Inside India", outside_india: "Outside India", not_sure: "Not sure" }
 
 async function call<T>(client: DpdpClient, fn: string, args: Record<string, unknown>): Promise<T> {
@@ -37,6 +39,8 @@ export const saveRenewal = (c: DpdpClient, orgId: string, evidenceId: string, ob
   call(c, "dpdp_icp_evidence_renewal", { p_org_id: orgId, p_evidence_id: evidenceId, p_obligation_id: obligationId, p_renew_on: renewOn })
 export const signReview = (c: DpdpClient, orgId: string, p: { periodFrom: string; periodTo: string; reviewerName: string; remarks?: string }) => call(c, "dpdp_icp_review_sign", { p_org_id: orgId, p })
 export const clientExit = (c: DpdpClient, orgId: string, name: string) => call<{ exportUntil: string }>(c, "dpdp_client_exit", { p_org_id: orgId, p_confirm_name: name })
+export const fetchExitState = (c: DpdpClient) => call<ExitState[]>(c, "dpdp_client_exit_state", {})
+export const clientExitCancel = (c: DpdpClient, orgId: string) => call(c, "dpdp_client_exit_cancel", { p_org_id: orgId })
 export const clientExitExport = (c: DpdpClient, orgId: string) => call<unknown>(c, "dpdp_client_exit_export", { p_org_id: orgId })
 
 /** How urgent a client is: open breaches first, then late things, then open requests and unsigned helpers. */

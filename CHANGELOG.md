@@ -12,7 +12,8 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
 
 - Added (points 21, 23, 24, 27, 30 to 37 of docs/dpdp-points-19-37.md), migration 0798: first-reply record and grievances on the daily clock list; detailed report on the breach clock; notice to affected people with four parts and a print view; retention start date and a daily step that creates one deletion task; told-on date before a deletion is marked done; inside or outside India on register lines and in the evidence pack; renewal date on proof records; a firm view of open and late items per client; a stored internal review; an owner-run client exit.
-- The new database step must be applied before the app and the dpdp-monday-email function that use it are deployed.
+- Order: 1. deploy the dpdp-monday-email function (it works with or without the new database step), 2. apply migration 0798, 3. deploy the app.
+- The first daily clock list is unchanged; the function reads the new second list. Records that existed before are not marked as missing a first reply.
 
 ## Unreleased - CHG-DPDP-20261225-002 (no version bump, not run on any live database)
 

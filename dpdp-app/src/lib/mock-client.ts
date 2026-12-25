@@ -1499,6 +1499,7 @@ export function createMockClient(scenario?: string): DpdpClient {
           if (fn === "dpdp_icp_reply_contacts") return ok({})
           if (fn.startsWith("dpdp_consent_")) return fail("This is not available in the offline demo")
           // Migration 0798: the owner's exit is not offered offline.
+          if (fn === "dpdp_client_exit_state") return ok([])
           if (fn.startsWith("dpdp_client_exit")) return fail("This is not available in the offline demo")
           // The weekly ICP routine (drizzle/0761): same rules as the database, over in-memory state (icp-mock.ts).
           if (fn.startsWith("dpdp_icp_")) {
