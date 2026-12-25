@@ -1,4 +1,4 @@
-AUDIT: FAIL
+AUDIT: PASS
 
 # Audit of docs/dpdp-points-19-37.md (DPDP-100 step 077)
 
@@ -8,7 +8,13 @@ Independent claim-by-claim check on 25 Dec 2026 of `main` at `a63c62d`. Code was
 
 "Confirmed" for a Missing or "no ... found" claim means the same search found nothing. Proposed requirement sentences, "Reuse" and "Smallest change" lines are proposals, not claims, and were not scored.
 
-## Corrections needed before the next step
+## Re-audit of the corrections (PR 89)
+
+PR 89 at `b4a5d2be60af15f8fc3869a8dc0d338ac901a81e` (docs only, one file): **PASS**. All 4 wrong claims are fixed: point 34 status and gap, the counts and area table, and the point 28 line reference. The counts add up to 19. The new line references were checked. The UNKNOWNs are stated as such.
+
+Line 1 applies to the document as corrected at that head; it takes effect on `main` when PR 89 is merged. The claim table below records the first pass on `a63c62d`.
+
+## Corrections found in the first pass (all made in PR 89)
 
 1. Point 34: change Met to Partial. The pack does not say when the weekly record is cut short.
 2. Counts: Met 4, Partial 12, Missing 3; the 34 to 37 row becomes 0 / 3 / 1.
