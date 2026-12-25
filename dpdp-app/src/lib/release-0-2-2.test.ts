@@ -105,7 +105,7 @@ describe("VP-8: the rupee sign, never 'Rs'", () => {
   test("the pricing page shows rupee figures", () => {
     const text = read("public/pricing/index.html")
     expect(text).toContain("₹99")
-    expect(text).toContain("₹999")
+    expect(text).toContain("₹4,999")
   })
 })
 

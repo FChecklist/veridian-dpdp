@@ -296,12 +296,12 @@ describe("the migration and the app agree", () => {
   test("the first line is the DDL-authorization citation CI requires", () => {
     expect(sql.split("\n")[0]).toMatch(/^-- PRE-APPROVED-LIVE-DDL: Owner instruction in chat, 2026-10-01 -- "NEED TO INTEGRATE RAZORPAY/)
   })
-  test("the fallback prices BillingPanel shows equal what the server charges: the plan table (drizzle/0755: Rs 999 a month, six months for a year), not a typed number", () => {
+  test("BillingPanel types no price of its own: its fallback is the generated file, and the server charges from the settings table", () => {
     const panel = readFileSync(repoFile + "dpdp-app/src/components/BillingPanel.tsx", "utf8")
-    const year = Number(/YEARLY_PAISE\s*=\s*([\d_]+)/.exec(panel)?.[1]?.replace(/_/g, ""))
-    const month = Number(/MONTHLY_PAISE\s*=\s*([\d_]+)/.exec(panel)?.[1]?.replace(/_/g, ""))
-    expect(year).toBe(599400)
-    expect(month).toBe(99900)
+    expect(panel).toContain("PRICES.firmYearlyPaise")
+    expect(panel).not.toMatch(/(MONTHLY|YEARLY)_PAISE\s*=/)
+    const s805 = readFileSync(repoFile + "db/pending-migrations/0805_dpdp_price_settings.sql", "utf8")
+    expect(s805).toContain("function public.dpdp_prices()")
     const s755 = readFileSync(repoFile + "drizzle/0755_dpdp_pricing_trial_pack_and_per_client.sql", "utf8")
     expect(s755).toMatch(/list_monthly_paise = 99900/)
     expect(s755).toMatch(/yearly_months_charged = 6/)
