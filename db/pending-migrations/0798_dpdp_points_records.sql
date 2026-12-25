@@ -548,7 +548,7 @@ declare
 begin
   perform set_config('dpdp.allow_locked', 'on', true);
   v_m := dpdp.require_owner(p_org_id);
-  if dpdp.on_legal_hold(p_org_id) then raise exception 'This organisation is on legal hold, so the engagement cannot be ended here now' using errcode = '55000'; end if;
+  if dpdp.on_legal_hold(p_org_id) then raise exception 'The engagement cannot be ended here while a legal hold is in place' using errcode = '55000'; end if;
   if dpdp.is_firm_own_org(p_org_id) then raise exception 'This is the firm''s own organisation, so there is no engagement to end here' using errcode = '55000'; end if;
   if not exists (select 1 from dpdp.membership x where x.org_id = p_org_id and x.state <> 'revoked' and x.identity_id <> v_m.identity_id
                    and x.identity_id in (select dpdp.firm_identities(p_org_id))) then
