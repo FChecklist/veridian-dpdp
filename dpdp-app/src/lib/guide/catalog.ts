@@ -48,6 +48,8 @@ const mail: GuideGo = { mail: true }
 export const CATALOG: GuideEntry[] = [
   { m: ["This is not available in the offline demo"], k: "blocked", t: "Not part of the offline demo", w: "The demo keeps everything on this device, so this step is switched off here.", d: ["Sign in to your own account to use it."], g: none },
   // ---------- consent requests and notice reading (migration 0799) ----------
+  { m: ["Only the published page can send this"], k: "blocked", t: "Please use the published page", w: "Requests are taken only through the organisation's own published page.", d: ["Open the published page and send the request there."], g: none },
+  { m: ["The key must be 32 characters or more"], k: "field", t: "The key is too short", w: "The website key has to be long so that it cannot be guessed.", d: ["Use a long random key of 32 characters or more."], g: none },
   { m: ["The notice wording must be 20 to 5000 characters"], k: "field", t: "The notice wording needs a small change", w: "The wording has a shortest and a longest length.", d: ["Write between 20 and 5000 characters."], g: none },
   { m: ["Say who it is for in 2 to 80 characters"], k: "field", t: "Say who the request is for", w: "A short name for the group of people is needed.", d: ["Write it in 2 to 80 characters."], g: none },
   { m: ["List 1 to 8 purposes"], k: "field", t: "List the purposes", w: "Each person answers Yes or No to every purpose.", d: ["Write one purpose on each line, up to eight."], g: none },

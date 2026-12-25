@@ -7,7 +7,9 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 ## Unreleased - CHG-DPDP-20261225-004 (no version bump, not deployed, not run on any live database)
 
 - Added (points 19, 25, 27, 28 of docs/dpdp-points-19-37.md), migration 0799: a request form on the published client page with a reference number and limits; consent requests that the owner approves before one link per person is made; a recorded "I have read it" for the privacy notice and a line about it in the Monday e-mail.
-- Nothing sends an e-mail by itself for consent links; the links are shown once to be passed on.
+- Nothing sends an e-mail by itself for consent links; the organisation passes them on, and can make a new link for anyone who has not answered.
+- The request form appears only when the website has PUBLIC_REQUEST_KEY, TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, and the platform owner has set the same key with `dpdp_set_public_request_key`.
+- Order: 1. deploy the dpdp-monday-email function, 2. apply 0798 then 0799, 3. deploy the app, 4. set the three website variables and the key.
 
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
 

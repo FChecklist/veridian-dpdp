@@ -22,12 +22,19 @@ select public.dpdp_create_client_org('Forms Client', 'firm', 'q-owner@fixture.te
 update dpdp.membership set state = 'active', can_sign = true where org_id = :'client' and level = 'owner';
 select slug from dpdp.organisation where id = :'client' \gset
 
--- Point 19: nothing is taken until the page is published.
-select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'person@fixture.test') ->> 'reason' = 'not_found', 'unpublished page takes nothing');
+-- Point 19: nothing is taken without the website's key, and nothing until the page is published.
+\set key 'k-fixture-0123456789012345678901234567'
+select repeat('a', 64) as src, repeat('b', 64) as src2 \gset
+select zz_q.ok(not public.dpdp_public_request_ready(), 'closed until the key is set');
+select zz_q.refused(format('select public.dpdp_public_request(%L, %L, %L, null, %L, %L)', :'slug', 'access', 'person@fixture.test', :'key', :'src'));
+insert into dpdp.platform_admin (email, note) values ('q-platform@fixture.test', 'forms') on conflict do nothing;
+select zz_q.as_user('q-platform@fixture.test');
+select public.dpdp_set_public_request_key(:'key');
+select zz_q.ok(public.dpdp_public_request_ready(), 'ready');
+select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null, :'key', :'src') ->> 'reason' = 'not_found', 'unpublished page takes nothing');
 select zz_q.as_user('q-owner@fixture.test');
 select public.dpdp_save_officer(:'client', 'Forms Officerperson', 'q-officer@fixture.test', 'Director', 'board_resolution');
 select public.dpdp_save_policy(:'client', 'Forms policy text, written by the client owner.');
-insert into dpdp.platform_admin (email, note) values ('q-platform@fixture.test', 'forms') on conflict do nothing;
 select zz_q.as_user('q-platform@fixture.test');
 select public.dpdp_set_public_pages(true);
 select public.dpdp_set_public_page_approval(:'client', true);
@@ -35,13 +42,16 @@ select zz_q.as_user('q-owner@fixture.test');
 select public.dpdp_publish_page(:'client');
 select zz_q.as_user('');
 set role anon;
-select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test') ->> 'ref' as rr \gset
+select zz_q.refused(format('select public.dpdp_public_request(%L, %L, %L, null, %L, %L)', :'slug', 'access', 'person@fixture.test', 'wrong-key', :'src'));
+select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null, :'key', :'src') ->> 'ref' as rr \gset
 select zz_q.ok(:'rr' like 'RR-%', 'reference given');
-select zz_q.ok(public.dpdp_public_request(:'slug', 'grievance', 'person@fixture.test', 'write to a@b.test') ->> 'reason' = 'message', 'no address in the summary');
-select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'not a contact') ->> 'reason' = 'contact', 'contact checked');
-select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test');
-select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test');
-select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'person@fixture.test') ->> 'reason' = 'limit', 'rate limit');
+select zz_q.ok(public.dpdp_public_request(:'slug', 'grievance', 'person@fixture.test', 'write to a@b.test', :'key', :'src') ->> 'reason' = 'message', 'no address in the summary');
+select zz_q.ok(public.dpdp_public_request(:'slug', 'access', x, null, :'key', :'src') ->> 'reason' = 'contact', 'contact checked: ' || x)
+  from unnest(array['not a contact', '1 - - - - - 2', '<x>@fixture.test', 'a@b']) x;
+select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null, :'key', :'src');
+select public.dpdp_public_request(:'slug', 'access', 'person@fixture.test', null, :'key', :'src');
+select zz_q.ok(public.dpdp_public_request(:'slug', 'access', 'other@fixture.test', null, :'key', :'src') ->> 'reason' = 'limit', 'one source is limited');
+select zz_q.ok((public.dpdp_public_request(:'slug', 'access', 'other@fixture.test', null, :'key', :'src2') ->> 'ok')::boolean, 'another source still gets through');
 reset role;
 select zz_q.as_user('q-owner@fixture.test');
 select zz_q.ok(public.dpdp_icp_reply_contacts(:'client') ->> :'rr' = 'person@fixture.test', 'the client sees the contact');
@@ -62,6 +72,11 @@ select public.dpdp_consent_campaign_approve(:'client', :'camp');
 select r -> 'links' -> 0 ->> 'token' as tok, zz_q.ok(jsonb_array_length(r -> 'links') = 1, 'one link for a repeated person')
   from public.dpdp_consent_links_issue(:'client', :'camp', array['parent@fixture.test', 'Parent@fixture.test']) r \gset
 select zz_q.ok((select count(*) = 0 from dpdp.consent_token where token = :'tok'), 'no plain token is stored');
+select zz_q.refused(format('select public.dpdp_consent_links_issue(%L, %L, array[%L, %L])', :'client', :'camp', 'ok@fixture.test', 'nonsense'));
+-- A link not yet answered can be made again; the old one stops working.
+select r -> 'links' -> 0 ->> 'token' as tok2 from public.dpdp_consent_links_issue(:'client', :'camp', array['parent@fixture.test']) r \gset
+select zz_q.ok(not (public.dpdp_parent_consent_preview(:'tok') ->> 'ok')::boolean, 'the old link stops');
+\set tok :tok2
 select zz_q.as_user('');
 set role anon;
 select zz_q.ok((public.dpdp_parent_consent_preview(:'tok') ->> 'ok')::boolean, 'the answer page opens with the link');

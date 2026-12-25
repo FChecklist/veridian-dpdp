@@ -9,6 +9,8 @@
 
 \set ON_ERROR_STOP on
 begin;
+-- Give up rather than queue behind running work.
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------------
 -- Point 19: the reply contact is kept apart from the register and removed when the request is closed.
@@ -39,7 +41,57 @@ create trigger grievance_drop_reply_contact after update on dpdp.grievance for e
 drop trigger if exists rights_request_drop_reply_contact on dpdp.rights_request;
 create trigger rights_request_drop_reply_contact after update on dpdp.rights_request for each row execute function dpdp.drop_reply_contact();
 
-create or replace function public.dpdp_public_request(p_slug text, p_type text, p_contact text, p_message text default null)
+-- One form of a contact, for requests and for consent links: an e-mail address, or a phone number of 8 to 15 digits.
+create or replace function dpdp.is_contact(p text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p is not null and char_length(p) between 5 and 200 and p !~ '[[:cntrl:]]' and (
+    p ~ '^[^@[:space:]<>",;:()\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
+    or (p ~ '^\+?[0-9][0-9 -]*[0-9]$' and char_length(regexp_replace(p, '[^0-9]', '', 'g')) between 8 and 15))
+$$;
+revoke all on function dpdp.is_contact(text) from public, anon, authenticated;
+
+-- The website's server holds a long random key; the database keeps only its hash. Until the platform owner sets it,
+-- the form takes nothing and the website does not show it.
+create table if not exists dpdp.public_request_gate (
+  id integer primary key default 1 check (id = 1),
+  key_sha256 text not null
+);
+create table if not exists dpdp.public_request_hit (
+  org_id text not null references dpdp.organisation (id),
+  source text not null,
+  at timestamp not null default (clock_timestamp() at time zone 'UTC')
+);
+create index if not exists public_request_hit_org_at on dpdp.public_request_hit (org_id, at);
+alter table dpdp.public_request_gate enable row level security;
+alter table dpdp.public_request_hit enable row level security;
+revoke all on table dpdp.public_request_gate, dpdp.public_request_hit from public, anon, authenticated;
+
+create or replace function public.dpdp_set_public_request_key(p_key text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.dpdp__is_platform_admin() then raise exception 'Only the platform owner can do this' using errcode = '42501'; end if;
+  if p_key is null then
+    delete from dpdp.public_request_gate;
+  else
+    if char_length(p_key) < 32 then raise exception 'The key must be 32 characters or more' using errcode = '22023'; end if;
+    insert into dpdp.public_request_gate (id, key_sha256) values (1, encode(sha256(convert_to(p_key, 'UTF8')), 'hex'))
+    on conflict (id) do update set key_sha256 = excluded.key_sha256;
+  end if;
+  return jsonb_build_object('ok', true);
+end
+$$;
+revoke all on function public.dpdp_set_public_request_key(text) from public, anon;
+grant execute on function public.dpdp_set_public_request_key(text) to authenticated;
+
+create or replace function public.dpdp_public_request_ready()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from dpdp.public_request_gate)
+$$;
+revoke all on function public.dpdp_public_request_ready() from public;
+grant execute on function public.dpdp_public_request_ready() to anon, authenticated;
+
+-- p_key: the website's key. p_source: a one-way mark of where the request came from, made by the website.
+create or replace function public.dpdp_public_request(p_slug text, p_type text, p_contact text, p_message text, p_key text, p_source text)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_org text;
@@ -50,22 +102,27 @@ declare
   v_ref text;
   v_id text := replace(gen_random_uuid()::text, '-', '');
 begin
+  if p_key is null or not exists (select 1 from dpdp.public_request_gate g where g.key_sha256 = encode(sha256(convert_to(p_key, 'UTF8')), 'hex')) then
+    raise exception 'Only the published page can send this' using errcode = '42501';
+  end if;
+  if p_source is null or p_source !~ '^[0-9a-f]{64}$' then raise exception 'Only the published page can send this' using errcode = '42501'; end if;
   -- Only a page that is published and readable can take a request.
   if public.dpdp_public_page(p_slug) is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   select o.id into v_org from dpdp.organisation o where o.slug = p_slug;
   if v_org is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   if coalesce(p_type, '') not in ('access', 'correction', 'erasure', 'nominee', 'grievance') then return jsonb_build_object('ok', false, 'reason', 'type'); end if;
-  if char_length(v_contact) < 5 or char_length(v_contact) > 200 or not (v_contact ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or v_contact ~ '^\+?[0-9][0-9 -]{6,18}[0-9]$') then
-    return jsonb_build_object('ok', false, 'reason', 'contact');
-  end if;
+  if not dpdp.is_contact(v_contact) then return jsonb_build_object('ok', false, 'reason', 'contact'); end if;
   if p_type = 'grievance' and (v_msg is null or char_length(v_msg) < 3 or char_length(v_msg) > 300 or not dpdp.icp_not_contact(v_msg)) then
     return jsonb_build_object('ok', false, 'reason', 'message');
   end if;
-  -- One organisation's requests are counted one at a time, so the limits hold.
+  -- One organisation's requests are counted one at a time, so the limits hold. The tight limits are per source,
+  -- so that one sender does not use up what others need; the organisation's own ceiling is high.
   perform pg_advisory_xact_lock(hashtextextended('public_request:' || v_org, 0));
-  if (select count(*) from dpdp.event e where e.org_id = v_org and e.kind = 'public_request' and e.occurred_at > v_now - interval '1 hour') >= 10
-     or (select count(*) from dpdp.event e where e.org_id = v_org and e.kind = 'public_request' and e.occurred_at > v_now - interval '1 day') >= 30
-     or (select count(*) from dpdp.public_reply_contact c where c.org_id = v_org and lower(c.contact) = lower(v_contact)) >= 3 then
+  delete from dpdp.public_request_hit h where h.org_id = v_org and h.at <= v_now - interval '1 day';
+  if (select count(*) from dpdp.public_request_hit h where h.org_id = v_org and h.source = p_source and h.at > v_now - interval '1 hour') >= 3
+     or (select count(*) from dpdp.public_request_hit h where h.org_id = v_org and h.source = p_source) >= 10
+     or (select count(*) from dpdp.public_request_hit h where h.org_id = v_org) >= 200
+     or (select count(*) from dpdp.public_reply_contact c where c.org_id = v_org and lower(c.contact) = lower(v_contact)) >= 5 then
     return jsonb_build_object('ok', false, 'reason', 'limit');
   end if;
   v_recv := v_now::date::timestamp;
@@ -78,12 +135,13 @@ begin
     values (v_id, v_org, v_ref, p_type, 'portal', v_recv, v_recv + interval '90 days', 'open');
   end if;
   insert into dpdp.public_reply_contact (ref, org_id, contact) values (v_ref, v_org, v_contact);
+  insert into dpdp.public_request_hit (org_id, source) values (v_org, p_source);
   perform public.dpdp__append_event(v_org, null, 'Public form', 'public_request', 'A request arrived through the public page', v_ref);
   return jsonb_build_object('ok', true, 'ref', v_ref);
 end
 $$;
-revoke all on function public.dpdp_public_request(text, text, text, text) from public;
-grant execute on function public.dpdp_public_request(text, text, text, text) to anon, authenticated;
+revoke all on function public.dpdp_public_request(text, text, text, text, text, text) from public;
+grant execute on function public.dpdp_public_request(text, text, text, text, text, text) to anon, authenticated;
 
 create or replace function public.dpdp_icp_reply_contacts(p_org_id text)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -157,12 +215,14 @@ begin
 end
 $$;
 
--- Returns each new link's secret once. Only its hash is stored (0765), and only a hash of the contact.
+-- Returns each link's secret once. Only its hash is stored (0765), and only a hash of the contact. Asking again for a
+-- person who has not answered makes a new link and the old one stops working; an answered link is left as it is.
 create or replace function public.dpdp_consent_links_issue(p_org_id text, p_campaign_id text, p_contacts text[])
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_m dpdp.membership;
   c dpdp.consent_campaign;
+  t dpdp.consent_token;
   v_one text;
   v_hash text;
   v_token text;
@@ -175,18 +235,25 @@ begin
   if c.id is null then raise exception 'That consent request was not found' using errcode = 'P0002'; end if;
   if c.approved_at is null then raise exception 'The owner has to approve the wording before links are made' using errcode = '55000'; end if;
   if coalesce(array_length(p_contacts, 1), 0) not between 1 and 200 then raise exception 'Give 1 to 200 people at a time' using errcode = '22023'; end if;
-  foreach v_one in array p_contacts loop
-    v_one := lower(btrim(coalesce(v_one, '')));
-    if char_length(v_one) < 3 or char_length(v_one) > 200 then raise exception 'Each person needs an e-mail address or phone number' using errcode = '22023'; end if;
+  -- Every line is checked before any link is made.
+  if exists (select 1 from unnest(p_contacts) x where not dpdp.is_contact(lower(btrim(coalesce(x, ''))))) then
+    raise exception 'Each person needs an e-mail address or phone number' using errcode = '22023';
+  end if;
+  for v_one in select distinct lower(btrim(x)) from unnest(p_contacts) x loop
     v_hash := encode(sha256(convert_to(p_org_id || ':' || v_one, 'UTF8')), 'hex');
-    if exists (select 1 from dpdp.consent_token t where t.campaign_id = c.id and t.contact_hash = v_hash) then
+    select * into t from dpdp.consent_token k where k.campaign_id = c.id and k.contact_hash = v_hash limit 1;
+    if t.id is not null and t.acted_at is not null then
       v_skipped := v_skipped + 1;
-    else
-      v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+      continue;
+    end if;
+    v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+    if t.id is null then
       insert into dpdp.consent_token (id, campaign_id, token, contact_hash, expires_at)
       values (replace(gen_random_uuid()::text, '-', ''), c.id, v_token, v_hash, v_now + interval '30 days');
-      v_links := v_links || jsonb_build_array(jsonb_build_object('contact', v_one, 'token', v_token));
+    else
+      update dpdp.consent_token set token = v_token, expires_at = v_now + interval '30 days', opened_at = null where id = t.id;
     end if;
+    v_links := v_links || jsonb_build_array(jsonb_build_object('contact', v_one, 'token', v_token));
   end loop;
   perform public.dpdp__append_event(p_org_id, v_m.identity_id, dpdp.icp_actor_label(v_m), 'consent_links_made', 'Made ' || jsonb_array_length(v_links) || ' consent link(s)', p_campaign_id);
   return jsonb_build_object('ok', true, 'links', v_links, 'skipped', v_skipped);

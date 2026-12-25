@@ -30,7 +30,8 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
   const [st, setSt] = useState<State | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [links, setLinks] = useState<{ contact: string; url: string }[]>([])
+  const [links, setLinks] = useState<{ campaign: string; contact: string; url: string }[]>([])
+  const [skipped, setSkipped] = useState<string | null>(null)
   const [audience, setAudience] = useState("")
   const [notice, setNotice] = useState("")
   const [purposes, setPurposes] = useState("")
@@ -76,13 +77,17 @@ export function ConsentRequests({ client, orgId, disabled }: { client: DpdpClien
             {!c.approvedOn && st.isOwner && <button type="button" className="rounded-lg" style={ghost} disabled={off} onClick={() => void run(async () => { await call(client, "dpdp_consent_campaign_approve", { p_org_id: orgId, p_campaign_id: c.id }) })}>Approve this wording</button>}
             {c.approvedOn && <MakeLinks disabled={off} audience={c.audience} make={(people) => void run(async () => {
               const r = await call<{ links: { contact: string; token: string }[] }>(client, "dpdp_consent_links_issue", { p_org_id: orgId, p_campaign_id: c.id, p_contacts: people })
-              setLinks(r.links.map((l) => ({ contact: l.contact, url: `${window.location.origin}/p/#${l.token}` })))
+              // New links are added to the list; a link made again replaces only that person's earlier one.
+              const made = r.links.map((l) => ({ campaign: c.id, contact: l.contact, url: `${window.location.origin}/p/#${l.token}` }))
+              setLinks((old) => [...old.filter((o) => !made.some((m) => m.campaign === o.campaign && m.contact === o.contact)), ...made])
+              setSkipped(`${made.length} link(s) made. ${r.skipped} left out because they have already answered.`)
             })} />}
           </li>
         ))}
       </ul>
+      {skipped && <p role="status">{skipped}</p>}
       {links.length > 0 && <>
-        <p><b>Copy these links now and send each to its own person. They are shown only once.</b></p>
+        <p><b>Copy these links now and send each to its own person. They are not kept on this page after you leave it. If one is lost, make it again for that person: the earlier link then stops working.</b></p>
         <textarea style={field} rows={Math.min(8, links.length + 1)} readOnly aria-label="New consent links" value={links.map((l) => `${l.contact}\t${l.url}`).join("\n")} />
       </>}
       <form onSubmit={submit} aria-label="Save a consent request" className="grid gap-2">
