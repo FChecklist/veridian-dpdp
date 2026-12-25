@@ -2,6 +2,10 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - CHG-DPDP-20261225-001 (no version bump, not deployed)
+
+- The weekly e-mail waits and asks again when the mail provider answers "too many requests" (429), up to four tries. File: supabase/functions/_shared/resend-retry.ts.
+
 ## 0.5.0 - released 25 Dec 2026
 
 Released 25 Dec 2026 (IST): migrations 0764 to 0797 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email and dpdp-ai-link and the app deployed. Notes below that say not applied or not deployed describe the state when they were written.

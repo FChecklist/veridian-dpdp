@@ -1,6 +1,6 @@
 # WO-44: DPDP audit fixes - status on 24 Dec 2026
 
-Checked against `main` at `4b1f1ed`, mail rows re-checked at `aa2d3a7`. **This PR changes no product code and no version.**
+Checked against `main` at `4b1f1ed`, mail rows re-checked at `fc1b329`. **This PR changes no product code and no version.**
 
 ## Blocked: AUD-DPD-01, 02, 03, 05
 The audit report that defines these items was not found in this repository (any branch), nor by a Google Drive or Gmail search. Nothing was guessed.
@@ -20,5 +20,5 @@ If the report names other files (for example a deployed copy, or `compliance-tra
 - Branch `claude/jolly-knuth-4g6aoh` writes "Rs" on app screens. It is not on `main`.
 
 ## Tests
-- After merging `main` at `aa2d3a7`, locally, without the `compliance-tracker` fixtures: typecheck and lint pass; `bun test` 1440 pass, 10 fail, 8 errors. Not all failures were opened.
+- After merging `main` at `fc1b329`, locally, without the `compliance-tracker` fixtures: typecheck and lint pass; `bun test` 1440 pass, 10 fail, 8 errors. Not all failures were opened.
 - This PR is docs only, so the `dpdp-app` CI job does not run on it.
