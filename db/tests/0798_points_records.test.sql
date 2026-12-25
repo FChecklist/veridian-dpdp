@@ -102,11 +102,12 @@ select zz_p.refused(format('select public.dpdp_client_exit(%L, %L)', :'solo', 'S
 select zz_p.ok(jsonb_array_length(public.dpdp_client_exit_state()) = 0, 'nothing offered without a firm');
 
 -- A colleague from the firm, and consent and location rows that carry no org_id.
-update dpdp.account set account_type = 'firm' where org_id = :'firm';
+insert into dpdp.account (org_id, account_type, plan_key, locked_monthly_paise) values (:'firm', 'firm', (select key from dpdp.plan order by key limit 1), 0)
+  on conflict (org_id) do update set account_type = 'firm';
 insert into dpdp.identity (id, primary_email) values ('id_r_col', 'r-colleague@fixture.test');
 insert into dpdp.membership (id, identity_id, org_id, level, joined_via) values ('m_r_col_f', 'id_r_col', :'firm', 'staff', 'created'),
   ('m_r_col_c', 'id_r_col', :'client', 'staff', 'created');
-insert into dpdp.account_client (client_org_id, firm_org_id) select :'client', :'firm' where exists (select 1 from dpdp.account where org_id = :'firm') on conflict do nothing;
+insert into dpdp.account_client (client_org_id, firm_org_id) values (:'client', :'firm') on conflict do nothing;
 insert into dpdp.data_category (id, org_id, category) values ('dc_r', :'client', 'Records');
 insert into dpdp.data_location (id, category_id, system_name, holder_kind) values ('dl_r', 'dc_r', 'Cupboard', 'internal_person');
 insert into dpdp.principal_group (id, org_id, label) values ('pg_r', :'client', 'People');
