@@ -23,7 +23,15 @@ alter table dpdp.icp_erasure add column if not exists told_on date;
 alter table dpdp.icp_erasure add column if not exists retention_for date;
 alter table dpdp.breach add column if not exists individuals_told_count integer check (individuals_told_count is null or individuals_told_count >= 0);
 alter table dpdp.breach add column if not exists individuals_told_on date;
-alter table dpdp.icp_evidence add column if not exists renew_on date;
+-- A record of evidence is never edited (0762), so its renewal date and safeguard job are kept beside it.
+create table if not exists dpdp.icp_renewal (
+  evidence_id text primary key references dpdp.icp_evidence (id) on delete cascade,
+  org_id text not null references dpdp.organisation (id),
+  obligation_id text,
+  renew_on date
+);
+alter table dpdp.icp_renewal enable row level security;
+revoke all on table dpdp.icp_renewal from public, anon, authenticated;
 
 -- One automatic deletion task per register line and start date (point 30).
 create unique index if not exists icp_erasure_retention_once on dpdp.icp_erasure (item_id, retention_for) where retention_for is not null;
@@ -202,16 +210,16 @@ create or replace function public.dpdp_icp_evidence_renewal(p_org_id text, p_evi
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_m dpdp.membership;
-  v_n integer;
 begin
   v_m := public.dpdp__icp_member(p_org_id, true);
   if p_obligation_id is not null and not exists (select 1 from dpdp.obligation o where o.id = p_obligation_id and o.org_id = p_org_id) then
     raise exception 'That job was not found' using errcode = 'P0002';
   end if;
-  update dpdp.icp_evidence set obligation_id = coalesce(p_obligation_id, obligation_id), renew_on = p_renew_on
-   where id = p_evidence_id and org_id = p_org_id and withdrawn_at is null;
-  get diagnostics v_n = row_count;
-  if v_n = 0 then raise exception 'That record was not found' using errcode = 'P0002'; end if;
+  if not exists (select 1 from dpdp.icp_evidence x where x.id = p_evidence_id and x.org_id = p_org_id and x.withdrawn_at is null) then
+    raise exception 'That record was not found' using errcode = 'P0002';
+  end if;
+  insert into dpdp.icp_renewal (evidence_id, org_id, obligation_id, renew_on) values (p_evidence_id, p_org_id, p_obligation_id, p_renew_on)
+  on conflict (evidence_id) do update set obligation_id = excluded.obligation_id, renew_on = excluded.renew_on;
   perform public.dpdp__append_event(p_org_id, v_m.identity_id, dpdp.icp_actor_label(v_m), 'icp_evidence_renewal', 'Set the renewal date of 1 record', p_evidence_id);
   return jsonb_build_object('ok', true);
 end
@@ -245,10 +253,11 @@ begin
     'breaches', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'consequences', b.individual_consequences, 'steps', b.individual_mitigation,
         'personCanDo', b.individual_safety_measures, 'contact', b.individual_contact, 'sentOn', to_char(b.individuals_told_on, 'YYYY-MM-DD'), 'sentCount', b.individuals_told_count
       ) order by b.became_aware_at desc), '[]'::jsonb) from dpdp.breach b where b.org_id = p_org_id),
-    'renewals', (select coalesce(jsonb_agg(jsonb_build_object('evidenceId', x.id, 'obligationId', x.obligation_id, 'job', t.name,
-        'renewOn', to_char(x.renew_on, 'YYYY-MM-DD'), 'due', x.renew_on is not null and x.renew_on <= v_today)), '[]'::jsonb)
-      from dpdp.icp_evidence x left join dpdp.obligation o on o.id = x.obligation_id left join dpdp.obligation_template t on t.id = o.template_id
-      where x.org_id = p_org_id and x.withdrawn_at is null and (x.renew_on is not null or x.obligation_id is not null)),
+    'renewals', (select coalesce(jsonb_agg(jsonb_build_object('evidenceId', x.id, 'obligationId', coalesce(n.obligation_id, x.obligation_id), 'job', t.name,
+        'renewOn', to_char(n.renew_on, 'YYYY-MM-DD'), 'due', n.renew_on is not null and n.renew_on <= v_today)), '[]'::jsonb)
+      from dpdp.icp_evidence x left join dpdp.icp_renewal n on n.evidence_id = x.id
+      left join dpdp.obligation o on o.id = coalesce(n.obligation_id, x.obligation_id) left join dpdp.obligation_template t on t.id = o.template_id
+      where x.org_id = p_org_id and x.withdrawn_at is null and (n.evidence_id is not null or x.obligation_id is not null)),
     'jobs', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'name', t.name) order by t.name, o.id), '[]'::jsonb)
       from dpdp.obligation o join dpdp.obligation_template t on t.id = o.template_id where o.org_id = p_org_id and o.state <> 'not_applicable')
   );
