@@ -177,9 +177,7 @@ describe("BRD batch 1, item 4: Monday digest just after 09:00 IST, proposal only
 })
 
 describe("migration folder hygiene (db/pending-migrations)", () => {
-  const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort()
-  // Steps from 0802 on are covered by db/tests/run-chain.sh, which picks them up by number.
-  const listed = (files: string[]) => files.filter((f) => f.slice(0, 4) < "0802")
+  const forward = readdirSync(PENDING).filter((f) => f.endsWith(".sql")).sort(), listed = (files: string[]) => files.filter((f) => f.slice(0, 4) < "0802") // 0802 on: run-chain.sh picks them up by number
 
   test("the folder holds PR 55's 0764 and 0768 plus this batch's 0765 to 0767 and the fix-round-2 file 0769, in order, no gaps", () => {
     expect(listed(forward)).toEqual([
