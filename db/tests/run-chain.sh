@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797 and 0798 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798 and 0799 (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
@@ -390,6 +390,14 @@ apply_file "$p8"
 psql_run -f "$root/db/pending-migrations/down/0798_dpdp_points_records.down.sql"
 apply_file "$p8"
 psql_run -f "$here/0798_points_records.test.sql"
+# 0799: points 19, 25, 27 and 28. Up twice, down, up again, then its own assertions.
+p9="$root/db/pending-migrations/0799_dpdp_requests_consent_notice.sql"
+echo "== 0799 up (twice), down, up again"
+apply_file "$p9"
+apply_file "$p9"
+psql_run -f "$root/db/pending-migrations/down/0799_dpdp_requests_consent_notice.down.sql"
+apply_file "$p9"
+psql_run -f "$here/0799_requests_consent_notice.test.sql"
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

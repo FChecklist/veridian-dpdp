@@ -52,7 +52,22 @@ describe("/o/<slug>", () => {
     expect(href).not.toMatch(/[?&]/)
   })
   test("other methods are refused and a server error is not a page", async () => {
-    expect((await serveClientPage(req("POST"), "fixture-traders", ON, answer(ORG))).status).toBe(405)
+    expect((await serveClientPage(req("PUT"), "fixture-traders", ON, answer(ORG))).status).toBe(405)
     expect((await serveClientPage(req(), "fixture-traders", ON, async () => new Response("x", { status: 500 }))).status).toBe(503)
+  })
+})
+
+describe("the request form on the public page (point 19)", () => {
+  const post = (body: string) => new Request("https://fixture.test/o/fixture-traders", { method: "POST", body })
+  test("sends the fields to the one public function and shows the reference", async () => {
+    const seen: Array<{ url: string; body: string }> = []
+    const res = await serveClientPage(post("type=access&contact=a%40fixture.test"), "fixture-traders", ON, async (url, init) => { seen.push({ url, body: String(init?.body) }); return new Response('{"ok":true,"ref":"RR-1"}') })
+    expect(seen[0].url).toEndWith("/rest/v1/rpc/dpdp_public_request")
+    expect(seen[0].body).toContain('"p_contact":"a@fixture.test"')
+    expect(await res.text()).toContain("RR-1")
+  })
+  test("a refusal is said in plain words; the switch still keeps it closed", async () => {
+    expect((await serveClientPage(post("type=access"), "fixture-traders", ON, async () => new Response('{"ok":false,"reason":"limit"}'))).status).toBe(429)
+    expect((await serveClientPage(post("type=access"), "fixture-traders", { SUPABASE_ANON_KEY: "k" }, async () => new Response("null"))).status).toBe(404)
   })
 })

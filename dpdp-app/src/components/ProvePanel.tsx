@@ -7,6 +7,7 @@ import { USUAL } from "@/lib/usual-answers"
 import { REPLY_DAYS, replyDueOn, replyIsLate, todayIst } from "@/lib/reply-time"
 import { ChoiceOrText } from "./ChoiceOrText"
 import { ProveFollowups } from "./ProveFollowups"
+import { ConsentRequests } from "./ConsentRequests"
 import {
   EVIDENCE_LABEL, EVIDENCE_NOTE, OUTCOME_LABEL, PROVE_PROMISE, REQUEST_LABEL, TRIGGER_LABEL, VIA_LABEL, niceDate, packToHtml, sha256Hex, shortHash,
   type ArrivedVia, type BreachWire, type ErasureTrigger, type EvidenceKind, type ProveOverview, type RequestOutcome, type RequestType,
@@ -90,6 +91,7 @@ export function ProvePanel({ client, orgId, offline, onChanged }: { client: Dpdp
             </div>
           </section>
           <ProveFollowups client={client} orgId={orgId} ov={ov} disabled={disabled} run={run} />
+          <ConsentRequests client={client} orgId={orgId} disabled={disabled} />
         </div>
       )}
     </div>

@@ -46,6 +46,16 @@ const none: GuideGo = { none: true }
 const mail: GuideGo = { mail: true }
 
 export const CATALOG: GuideEntry[] = [
+  // ---------- consent requests and notice reading (migration 0799) ----------
+  { m: ["The notice wording must be 20 to 5000 characters"], k: "field", t: "The notice wording needs a small change", w: "The wording has a shortest and a longest length.", d: ["Write between 20 and 5000 characters."], g: none },
+  { m: ["Say who it is for in 2 to 80 characters"], k: "field", t: "Say who the request is for", w: "A short name for the group of people is needed.", d: ["Write it in 2 to 80 characters."], g: none },
+  { m: ["List 1 to 8 purposes"], k: "field", t: "List the purposes", w: "Each person answers Yes or No to every purpose.", d: ["Write one purpose on each line, up to eight."], g: none },
+  { m: ["Each purpose must be 2 to 160 characters"], k: "field", t: "One purpose needs a small change", w: "Every purpose is a short line.", d: ["Keep each line between 2 and 160 characters."], g: none },
+  { m: ["That consent request was not found"], k: "blocked", t: "That consent request is not available", w: "It may already be approved, or the list has changed.", d: ["Reload the page and look at the list again."], g: none },
+  { m: ["The owner has to approve the wording"], k: "blocked", t: "The wording needs the owner's yes first", w: "Links are made only for wording the owner has approved.", d: ["Ask the owner to open the request and approve it."], g: none },
+  { m: ["Give 1 to 200 people at a time"], k: "field", t: "Add the people in smaller groups", w: "Links can be made for up to 200 people at once.", d: ["Enter one person on each line, up to 200 lines."], g: none },
+  { m: ["Each person needs an e-mail address or phone number"], k: "field", t: "One line needs a contact", w: "Every line is one person's e-mail address or phone number.", d: ["Check the lines and try again."], g: none },
+  { m: ["The notice has changed"], k: "blocked", t: "There is a newer notice", w: "The notice was saved again while the page was open.", d: ["Reload the page and read the new one."], g: none },
   // ---------- follow-ups on records, internal review, client exit (migration 0798) ----------
   { m: ["Record the date the recipients were told or confirmed"], k: "blocked", t: "Tell the recipients first", w: "This deletion covers data that others also receive, so the date they were told is needed.", d: ["Under Follow-ups, enter the date they were told or confirmed.", "Then mark the deletion done."], g: none },
   { m: ["Pick inside India, outside India or not sure"], k: "field", t: "Choose where the data is kept", w: "One of the three choices is needed for this line.", d: ["Choose inside India, outside India or not sure."], g: none },

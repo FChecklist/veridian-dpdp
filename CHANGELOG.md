@@ -4,6 +4,11 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-004 (no version bump, not deployed, not run on any live database)
+
+- Added (points 19, 25, 27, 28 of docs/dpdp-points-19-37.md), migration 0799: a request form on the published client page with a reference number and limits; consent requests that the owner approves before one link per person is made; a recorded "I have read it" for the privacy notice and a line about it in the Monday e-mail.
+- Nothing sends an e-mail by itself for consent links; the links are shown once to be passed on.
+
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed, not run on any live database)
 
 - Added (points 21, 23, 24, 27, 30 to 37 of docs/dpdp-points-19-37.md), migration 0798: first-reply record and grievances on the daily clock list; detailed report on the breach clock; notice to affected people with four parts and a print view; retention start date and a daily step that creates one deletion task; told-on date before a deletion is marked done; inside or outside India on register lines and in the evidence pack; renewal date on proof records; a firm view of open and late items per client; a stored internal review; an owner-run client exit.

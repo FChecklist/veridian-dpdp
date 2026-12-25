@@ -1493,6 +1493,11 @@ export function createMockClient(scenario?: string): DpdpClient {
           return ok({ orgId: String(args?.p_org_id ?? HOME_ORG), hasAccount: false, state: "ACTIVE" })
         default: {
           if (fn === "dpdp_my_client_risks") return ok([])
+          // Migration 0799, offline: no saved notice and no consent requests.
+          if (fn === "dpdp_notice_state") return ok({ version: null })
+          if (fn === "dpdp_consent_campaigns") return ok({ isOwner: false, campaigns: [] })
+          if (fn === "dpdp_icp_reply_contacts") return ok({})
+          if (fn.startsWith("dpdp_consent_")) return fail("This is not available in the offline demo")
           // Migration 0798: the owner's exit is not offered offline.
           if (fn.startsWith("dpdp_client_exit")) return fail("This is not available in the offline demo")
           // The weekly ICP routine (drizzle/0761): same rules as the database, over in-memory state (icp-mock.ts).
