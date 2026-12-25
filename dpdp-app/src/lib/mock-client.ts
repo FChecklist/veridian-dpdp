@@ -4,6 +4,7 @@ import { NOTE_MAX, charCount, dueBounds } from "@/lib/dpdp-onepage/job-actions"
 import { recallEdition } from "./landing"
 import { emptyRecords, recordsRpc, type RecordsMockState } from "./records-mock"
 import { icpRpc, type IcpMockHost, type IcpMockState } from "./icp-mock"
+import { followupsRpc } from "./followups-mock"
 import { mondayOf } from "./icp"
 import { CONSENT_REQUIRED_CODE, TERMS_VERSION, TICK_TO_CONTINUE } from "./terms"
 import type {
@@ -1491,6 +1492,10 @@ export function createMockClient(scenario?: string): DpdpClient {
         case "dpdp_my_account":
           return ok({ orgId: String(args?.p_org_id ?? HOME_ORG), hasAccount: false, state: "ACTIVE" })
         default: {
+          if (fn === "dpdp_my_client_risks") return ok([])
+          // Migration 0798: the owner's exit is not offered offline.
+          if (fn === "dpdp_client_exit_state") return ok([])
+          if (fn.startsWith("dpdp_client_exit")) return fail("This is not available in the offline demo")
           // The weekly ICP routine (drizzle/0761): same rules as the database, over in-memory state (icp-mock.ts).
           if (fn.startsWith("dpdp_icp_")) {
             const org = orgOf(args?.p_org_id)
@@ -1502,7 +1507,8 @@ export function createMockClient(scenario?: string): DpdpClient {
               eventsThisWeek: org.history.filter((h) => Date.parse(h.occurredAt) >= weekStart).length,
               log: (k, summary) => log(org, k, summary),
             }
-            const res = icpRpc(host, fn, args, !["staff", "parent"].includes(kind))
+            const canWrite = !["staff", "parent"].includes(kind)
+            const res = (canWrite ? followupsRpc(host, fn, args) : null) ?? icpRpc(host, fn, args, canWrite)
             org.icp = host.icp
             save(state)
             if (res) return res

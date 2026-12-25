@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, useSyncExternalStore } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { fetchMyAccount, lockedAnswerGrievance, lockedDownload, lockedRecordBreach } from "@/lib/api"
+import { EngagementExit } from "./EngagementExit"
 import type { MyAccountPayload } from "@/lib/rpc-types"
 import { dueLine, formatRupees, PAYMENT_PENDING_FOR_STAFF, yearAsMonthlyPhrase, yearOffLabel } from "@/lib/billing-state"
 import { BillingPanel } from "./BillingPanel"
@@ -115,6 +116,9 @@ export function PaymentDue({ client, email, onSignOut, onRetry }: { client: Dpdp
         })}>Download my data</button>
         {!isOwner && account !== undefined && <p style={{ margin: "8px 0 0", fontSize: 12.5 }}>The owner of the organisation can download it.</p>}
       </div>
+
+      {/* Ending the engagement and downloading all records stay open while payment is due. */}
+      <EngagementExit client={client} />
 
       <div style={box}>
         <b style={{ color: "var(--dpdp-ink)" }}>Always open: things the law does not wait for</b>

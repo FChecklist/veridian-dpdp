@@ -5,6 +5,7 @@ import {
   fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
+import { fetchClientRisks } from "./lib/followups"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
 import { clearJoin, firstSeenAt, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
@@ -498,6 +499,7 @@ function Page({
   const { org, viewer: v, rows } = page
   const viewer = viewerContext(v)
   const createClient = async (c: NewClient) => { await createClientOrg(client, c.name, c.product, c.ownerEmail) }
+  const loadRisks = useCallback(() => fetchClientRisks(client), [client])
   // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
   // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.
   const [ownFirmId, setOwnFirmId] = useState<string | null>(null)
@@ -539,7 +541,7 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} />
+    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} />
   } else {
     body = (
       <>
