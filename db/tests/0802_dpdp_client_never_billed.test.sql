@@ -38,4 +38,5 @@ select zz_n.ok(not exists (select 1 from jsonb_array_elements(public.dpdp_sales_
 -- The firm's owner still sees the billing of its own account.
 select zz_n.as_user('n-ca@fixture.test');
 select zz_n.ok((public.dpdp_my_account(:'firm') ->> 'state') = 'LOCKED', 'the firm sees its own state');
+select zz_n.ok(public.dpdp_timer_billing_due_line(:'client') is null and public.dpdp_timer_billing_due_line(:'firm') is not null, 'no payment line in the client file e-mail');
 drop schema zz_n cascade;

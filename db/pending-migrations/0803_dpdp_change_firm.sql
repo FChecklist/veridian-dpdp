@@ -12,6 +12,13 @@
 \set ON_ERROR_STOP on
 begin;
 set local lock_timeout = '5s';
+do $$
+begin
+  if to_regprocedure('dpdp.end_firm_client(text)') is null or to_regprocedure('dpdp.is_client_org(text)') is null then
+    raise exception 'Apply migrations 0800 and 0802 before 0803';
+  end if;
+end
+$$;
 
 create table if not exists dpdp.firm_change (
   id text primary key default replace(gen_random_uuid()::text, '-', ''),
@@ -100,6 +107,10 @@ begin
   select * into f from dpdp.firm_change where id = p_id and state = 'pending' for update;
   select s.* into v_firm from dpdp.my_firms() s where s.email = f.to_email limit 1;
   if f.id is null or v_firm.org_id is null then raise exception 'That request is not open' using errcode = 'P0002'; end if;
+  -- A move and an ending do not run together: cancelling the ending would give the old firm its access back.
+  if exists (select 1 from dpdp.org_offboarding o where o.org_id = f.org_id and o.state in ('exporting', 'deleted')) then
+    raise exception 'Cancel the ending first, then change the firm' using errcode = '55000';
+  end if;
   perform dpdp.assert_not_locked(v_firm.org_id);
   select * into v_acc from dpdp.account where org_id = v_firm.org_id;
   v_cap := dpdp.account_client_cap(v_acc);

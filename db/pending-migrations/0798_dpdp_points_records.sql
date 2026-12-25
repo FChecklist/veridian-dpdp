@@ -15,6 +15,13 @@
 begin;
 -- Give up rather than queue behind running work.
 set local lock_timeout = '5s';
+do $$
+begin
+  if to_regprocedure('dpdp.end_firm_client(text)') is not null then
+    raise exception 'Migration 0800 or later is applied: do not run 0798 again';
+  end if;
+end
+$$;
 
 -- New columns. All are optional so that every existing row stays valid.
 alter table dpdp.icp_item add column if not exists location_zone text check (location_zone is null or location_zone in ('in_india', 'outside_india', 'not_sure'));
