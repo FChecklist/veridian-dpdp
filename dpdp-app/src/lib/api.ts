@@ -14,6 +14,7 @@ import type {
 } from "./rpc-types"
 import { SITE_ORIGIN } from "./site-origin.mjs"
 import { TERMS_VERSION } from "./terms"
+import { PAYMENT_UNCONFIRMED } from "./payer-wording"
 
 // Only reached from inside /app/ (never the public marketing surface --
 // check-two-doors.mjs's own wall only scans publicSurfaceFiles(), which
@@ -736,14 +737,14 @@ export type OnlinePaymentConfirm = { ok: true } | { ok: false; error: string }
 export async function confirmOnlinePayment(resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<OnlinePaymentConfirm> {
   for (let i = 0; i < 30; i++) {
     try {
-      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/dpdp-pay/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(resp) })
+      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/dpdp-pay/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...resp, oneMessage: true }) })
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
       if (res.status === 200 && body.ok) return { ok: true }
-      if (res.status !== 202 && res.status !== 502) return { ok: false, error: body.error || `HTTP ${res.status}` }
+      if (res.status !== 202 && res.status !== 502) break // whatever the server said, the window has finished: one sentence only
     } catch { /* a blip: ask again */ }
     await new Promise((r) => setTimeout(r, 4000))
   }
-  return { ok: false, error: `We are still waiting for Razorpay to confirm your payment. If money was taken it is safe and will show here shortly. Payment ID: ${resp.razorpay_payment_id}` }
+  return { ok: false, error: `${PAYMENT_UNCONFIRMED} Payment ID: ${resp.razorpay_payment_id}` }
 }
 
 /** Fires the invoice email (supabase/functions/dpdp-invoice-email) right after approval. Best-effort: a failure here never undoes the approval. The app has NO re-send control: if this call fails, OwnerPaymentAdmin.tsx (line 56) shows a notice with the error text and the invoice must be sent another way (review B4-M1). The Edge Function records each send with the paymentId as its period key (dpdp-invoice-email/index.ts, dpdp_timer_record_email_send). */
