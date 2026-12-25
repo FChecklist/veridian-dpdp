@@ -72,6 +72,7 @@ select public.dpdp_record_confirmed_payment(:'firm', 'firm', 'year', zz_y.year(:
 select zz_y.ok((select count(*) = 0 from dpdp.client_prorata where settled_payment_id is null and firm_org_id = :'firm'), 'settled by the payment');
 select zz_y.ok((select bought_clients = 21 and bought_extra_client_paise = 59900 from dpdp.account where org_id = :'firm'), 'new terms noted');
 -- An online quote settles only what it priced: clients added before the money arrives are not free.
+update dpdp.price_setting set firm_yearly_paise = 499900, firm_extra_client_yearly_paise = 49900;
 select zz_y.as_user('y-two@fixture.test');
 select public.dpdp_open_account('firm', 'Quoting Firm', p_terms_version => '2026-10-13', p_terms_accepted => true) ->> 'orgId' as q \gset
 select public.dpdp_pay_begin('year', :'q', '2026-10-13', true) ->> 'attemptId' as att \gset
