@@ -444,6 +444,12 @@ for m in "$root"/db/pending-migrations/080[2-9]_*.sql; do
   apply_file "$m"
   if [ -e "$here/$n.test.sql" ]; then psql_run -f "$here/$n.test.sql"; fi
 done
+if [ -e "$root/db/pending-migrations/0803_dpdp_change_firm.sql" ]; then
+  echo "== with 0802 and 0803 applied, 0800 and 0801 refuse to roll back"
+  for f in "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql" "$root/db/pending-migrations/down/0801_dpdp_billing_after_exit.down.sql"; do
+    if apply_file "$f" >/dev/null 2>&1; then echo "FAIL: $f ran with a later step applied"; exit 1; fi
+  done
+fi
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"
