@@ -77,7 +77,9 @@ select public.dpdp_open_account('firm', 'Quoting Firm', p_terms_version => '2026
 select public.dpdp_pay_begin('year', :'q', '2026-10-13', true) ->> 'attemptId' as att \gset
 insert into dpdp.organisation (id, name, slug, product) select 'y_q' || g, 'Q client ' || g, 'y-q-client-' || g, 'firm' from generate_series(1, 120) g;
 insert into dpdp.account_client (client_org_id, firm_org_id) select 'y_q' || g, :'q' from generate_series(1, 120) g;
-select zz_y.ok((public.dpdp_pay_confirm('evt_q', 'payment.captured', 'pay_q', null, null, :'att', 499900, 'INR', 'card') ->> 'ok')::boolean, 'the old quote is paid');
+select amount_paise as quoted, zz_y.ok(amount_paise = 499900, 'quoted: ' || amount_paise::text) from dpdp.payment_attempt where id = :'att' \gset
+select public.dpdp_pay_confirm('evt_q', 'payment.captured', 'pay_q', null, null, :'att', :quoted, 'INR', 'card')::text as confirmed \gset
+select zz_y.ok((:'confirmed'::jsonb ->> 'ok')::boolean, 'the old quote is paid: ' || :'confirmed');
 select zz_y.ok((select bought_clients = 0 from dpdp.account where org_id = :'q'), 'only the quoted number is covered');
 select zz_y.ok((select count(*) = 100 and bool_and(settled_payment_id is null) and min(amount_paise) > 49000 from dpdp.client_prorata where firm_org_id = :'q'), 'the clients beyond the included ones are due at renewal');
 -- A payment recorded without a quote covers only as far as its amount goes.
