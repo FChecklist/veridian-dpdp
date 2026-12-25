@@ -230,7 +230,7 @@ const OWN_BOILERPLATE: readonly RegExp[] = [
   // "A erasure request (RR-7) received on 2026-07-01 has not been answered" (the kind is the word a data_request rule reads). Anchored to the
   // template so a person's own "I will tell the Data Protection Board" is still read. (The closing "this notice repeats daily until it is"
   // has no word a rule reads, so it is deliberately NOT listed: every pattern here is a way to hide a line, and none is added for nothing.)
-  /\bstill to do:\s*tell the /i,
+  /\bstill to do:\s*(?:tell|send) the /i,
   /^a\s+[a-z][a-z -]{0,40}\s+request\s+\([^)]{1,60}\)\s+received on\s+\d{4}-\d{2}-\d{2}\s+has not been answered/i,
   /for india, by india|built for india's dpdp act/i,
   /one portal\.\s*one truth\./i,
