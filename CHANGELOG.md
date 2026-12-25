@@ -4,6 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261225-002 (no version bump, not run on any live database)
+
+- Added (DPDP-096): a committing back-fill of the starter list for existing organisations and its rollback by run id (`db/backfill/`). The rollback keeps any row somebody has used. Running it needs the owner's approval.
+
 ## 0.5.0 - released 25 Dec 2026 (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
 Released 25 Dec 2026 (IST): migrations 0764 to 0797 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email and dpdp-ai-link and the app deployed. Notes below that say not applied or not deployed describe the state when they were written.

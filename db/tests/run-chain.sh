@@ -351,6 +351,18 @@ if ! echo "$bf" | grep -qx 'names_covered: 12'; then echo "FAIL: the back-fill d
 psql_run -c "do \$\$ begin if exists (select 1 from dpdp.icp_item where org_id = 'org_bf') then raise exception 'ASSERT FAILED: the dry run wrote rows'; end if; end \$\$"
 echo "== 0793: all 12 starter items at creation (DPDP-046, 047, 048)"
 psql_run -f "$here/0793_starter_all_12.test.sql"
+echo "== DPDP-096: committing back-fill, its rollback (keeps a used row), and no second use of a run id"
+psql_run -c "insert into dpdp.organisation (id, name, slug, product) values ('org_bfc', 'BFC Firm', 'bfc-firm', 'firm');
+  insert into dpdp.identity (id, primary_email) values ('id_bfc', 'bfc@fixture.test');
+  insert into dpdp.membership (id, identity_id, org_id, level, joined_via) values ('m_bfc', 'id_bfc', 'org_bfc', 'owner', 'created')"
+psql_run -v run_id=bf-test -f "$root/db/backfill/icp_starter_backfill.sql"
+psql_run -v step=filled -f "$here/starter_backfill.test.sql"
+if psql_run -v run_id=bf-test -f "$root/db/backfill/icp_starter_backfill.sql" >/dev/null 2>&1; then echo "FAIL: a run id was used twice"; exit 1; fi
+psql_run -c "update dpdp.icp_item set where_held = 'Office' where org_id = 'org_bfc' and name = 'CCTV'"
+psql_run -v run_id=bf-test -f "$root/db/backfill/icp_starter_backfill_rollback.sql"
+psql_run -v step=undone -f "$here/starter_backfill.test.sql"
+psql_run -v run_id=bf-test -f "$root/db/backfill/icp_starter_backfill_rollback.sql"
+psql_run -v step=undone -f "$here/starter_backfill.test.sql"
 # 0795: the appointment type is chosen by the user. After the 0776 to 0778 round trip, so 0777 is not re-applied over it. Applied twice.
 am=0795_dpdp_officer_appointment_choice
 echo "== $am up"
