@@ -416,6 +416,17 @@ apply_file "$p10"
 psql_run -f "$root/db/pending-migrations/down/0800_dpdp_offboarding_followup.down.sql"
 apply_file "$p10"
 psql_run -f "$here/0800_offboarding_followup.test.sql"
+# Steps from 0802 on: each applied twice, rolled back, applied again, then its own assertions (a test file of the same name).
+for m in "$root"/db/pending-migrations/080[2-9]_*.sql; do
+  [ -e "$m" ] || continue
+  n="$(basename "$m" .sql)"
+  echo "== $n up (twice), down, up again, assertions"
+  apply_file "$m"
+  apply_file "$m"
+  psql_run -f "$root/db/pending-migrations/down/$n.down.sql"
+  apply_file "$m"
+  if [ -e "$here/$n.test.sql" ]; then psql_run -f "$here/$n.test.sql"; fi
+done
 echo "== the whole journey, firm sign-up to dashboards (DPDP-083)"
 psql_run -f "$here/journey.test.sql"
 echo "PASS: all assertion files ($mode)"

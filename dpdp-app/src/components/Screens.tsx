@@ -308,7 +308,7 @@ export function OpenOrganisation({
       </p>
       {partnerDoor && (
         <p role="note" data-testid="partner-door" style={{ fontSize: 14, color: "var(--dpdp-ink2)", margin: "0 auto 14px", maxWidth: "44ch" }}>
-          An organisation joins through a Firm or an Accountant Partner. Please ask the Firm to add the organisation.
+          An organisation joins through a Firm or an Accountant Partner. Please ask your CA / CS / auditor / lawyer to open your account.
           {onOpenPartner && <>{" "}<button type="button" onClick={onOpenPartner} style={{ ...linkButton, padding: 0, display: "inline" }}>Become a Partner</button></>}
         </p>
       )}
