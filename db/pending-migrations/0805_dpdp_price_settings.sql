@@ -286,7 +286,16 @@ create or replace function public.dpdp_my_account(p_org_id text default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   v_m dpdp.membership;
+  v_own text;
 begin
+  -- With no organisation named, answer for the caller's own account, not the client file opened most recently: the
+  -- payment-due screen asks this way and needs the amount.
+  if p_org_id is null then
+    select m.org_id into v_own from dpdp.membership m join dpdp.account a on a.org_id = m.org_id
+     where m.identity_id = public.dpdp__caller_identity_id() and m.state = 'active' and m.level = 'owner'
+     order by (a.account_type = 'firm') desc, m.created_at limit 1;
+    p_org_id := v_own;
+  end if;
   v_m := public.dpdp__caller_membership_open(p_org_id);
   if v_m.id is not null and dpdp.is_client_org(v_m.org_id) then
     return jsonb_build_object('orgId', v_m.org_id, 'hasAccount', false, 'state', 'ACTIVE', 'clientOfFirm', true);

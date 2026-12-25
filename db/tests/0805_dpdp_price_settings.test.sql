@@ -40,6 +40,13 @@ select zz_y.refused(format('select public.dpdp_pay_begin(%L, %L, %L, true)', 'mo
 select zz_y.ok(public.dpdp_my_account(:'firm') -> 'money' ->> 'yearPaise' = '499900' and public.dpdp_my_account(:'firm') -> 'money' ->> 'monthPaise' is null, 'the screen gets the yearly price only');
 select zz_y.ok((select x ->> 'yearlyPaise' = '499900' and x ->> 'monthlyPaise' is null from jsonb_array_elements(public.dpdp_public_plans()) x where x ->> 'key' = 'firm'), 'public plan');
 
+-- A locked firm with a client file still gets its own amount when the screen names no organisation.
+select public.dpdp_create_client_org('Locked Firm Client', 'firm', 'y-owner@fixture.test') ->> 'orgId' as one \gset
+update dpdp.account set opened_at = (now() at time zone 'UTC') - interval '400 days' where org_id = :'firm';
+select zz_y.ok((select a ->> 'orgId' = :'firm' and a ->> 'state' = 'LOCKED' and a -> 'money' ->> 'yearPaise' = '499900' from public.dpdp_my_account() a), 'the firm sees what to pay');
+delete from dpdp.account_client where client_org_id = :'one';
+update dpdp.account set opened_at = (now() at time zone 'UTC') where org_id = :'firm';
+
 -- 20 clients, then a yearly payment: the terms are noted.
 insert into dpdp.organisation (id, name, slug, product) select 'y_c' || g, 'Y client ' || g, 'y-client-' || g, 'firm' from generate_series(1, 23) g;
 insert into dpdp.account_client (client_org_id, firm_org_id) select 'y_c' || g, :'firm' from generate_series(1, 20) g;
