@@ -13,6 +13,13 @@
 begin;
 -- Give up rather than queue behind running work.
 set local lock_timeout = '5s';
+do $$
+begin
+  if to_regprocedure('dpdp.undo_exit(text)') is not null then
+    raise exception 'Migration 0801 is applied: do not run 0800 again';
+  end if;
+end
+$$;
 
 create or replace function dpdp.retention_kept_tables()
 returns text[]
