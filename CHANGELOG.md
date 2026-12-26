@@ -4,6 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - AI link key header (not deployed)
+
+- `dpdp-ai-link`: a server-to-server caller may send the AI link key in the `x-dpdp-link-key` request header, with `_` in its place in the address. Existing links work as before.
+
 ## 0.6.0 - released 25 Dec 2026 (MINOR) - CHG-DPDP-20261225-011
 
 - Released 25 Dec 2026: migrations 0798 to 0805 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email, dpdp-pay and the app deployed. The entries below that say not applied or not deployed describe the state when they were written.

@@ -21,6 +21,8 @@ export { PART_NAMES }
 export const FUNCTION_NAME = "dpdp-ai-link"
 export const TOKEN_RE = /^[A-Za-z0-9_-]{16,256}$/
 export const LINK_GONE = "This link has expired or was revoked"
+/** The path segment that means "the link key is in the x-dpdp-link-key request header". */
+export const KEY_IN_HEADER = "_"
 
 export type Route =
   | { kind: "manual"; format: "html" | "md" | "json" }
@@ -46,13 +48,14 @@ export type Parsed = { token: string; route: Route } | { error: 401 | 404; messa
  * pre-WO-013 snapshot address and still works; `/draft` (singular) is the
  * pre-WO-013 draft address and still works.
  */
-export function parseRoute(pathname: string): Parsed {
+export function parseRoute(pathname: string, headerKey: string | null = null): Parsed {
   const parts = pathname.split("/").filter(Boolean).map((p) => { try { return decodeURIComponent(p) } catch { return p } })
   let at = parts.lastIndexOf(FUNCTION_NAME)
   if (at < 0) at = parts.indexOf("ai")
   const rest = at >= 0 ? parts.slice(at + 1) : parts
   if (rest.length === 0) return { error: 401, message: "No token in the address. The link is https://dpdp.veridian-aios.com/ai/<token>." }
-  let token = rest[0]
+  // Server-to-server callers write `_` in the address and send the link key in the x-dpdp-link-key header. Every check on the key is unchanged.
+  let token = rest[0] === KEY_IN_HEADER ? (headerKey ?? "") : rest[0]
   let legacyMd = false
   if (token.endsWith(".md")) { token = token.slice(0, -3); legacyMd = true }
   if (!TOKEN_RE.test(token)) return { error: 404, message: LINK_GONE }
