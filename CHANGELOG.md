@@ -67,6 +67,10 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 - Added (DPDP-096): a committing back-fill of the starter list for existing organisations and its rollback by run id (`db/backfill/`). The rollback keeps any row somebody has used. Running it needs the owner's approval.
 
+## Unversioned - 24 Dec 2026 - WO-44 audit fixes checked (docs only)
+
+- No product code changed. AUD-DPD-01, 02, 03 and 05 are blocked: the audit report was not found. The three mail items are already in place. See `docs/WO-44-AUDIT-FIXES-STATUS.md`.
+
 ## 0.5.0 - released 25 Dec 2026 (MINOR) - 0.4.0 (BRD batch 1) combined with main's 0.3.0 (OD-10)
 
 Released 25 Dec 2026 (IST): migrations 0764 to 0797 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email and dpdp-ai-link and the app deployed. Notes below that say not applied or not deployed describe the state when they were written.
