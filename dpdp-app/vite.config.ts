@@ -35,11 +35,15 @@ export default defineConfig({
     rollupOptions: {
       // A private prefix served by a Pages Function (source: null) has no
       // HTML to build; everything else is an entry.
-      input: Object.fromEntries(
-        [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES]
-          .filter((p): p is typeof p & { source: string } => p.source !== null)
-          .map((p) => [p.source.replace(/\/?index\.html$/, "") || "home", here(p.source)]),
-      ),
+      input: {
+        ...Object.fromEntries(
+          [...PUBLIC_PAGES, ...HIDDEN_PAGES, ...PRIVATE_PAGES]
+            .filter((p): p is typeof p & { source: string } => p.source !== null)
+            .map((p) => [p.source.replace(/\/?index\.html$/, "") || "home", here(p.source)]),
+        ),
+        // The assistant connector's page lives under the private prefix /app/, so it has no list entry of its own.
+        "app/connect": here("app/connect/index.html"),
+      },
     },
   },
 })

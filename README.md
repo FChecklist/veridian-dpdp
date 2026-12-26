@@ -21,6 +21,12 @@ Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge
 - `docs/TESTING-HISTORY.md` testing history, 18 Oct to 17 Dec 2026.
 - `docs/invite-approval-deploy-order.md` deploy and rollback order for migration 0764 (invite codes and owner approval).
 
+## Claude connector
+
+`dpdp-app/functions/mcp.ts`, `functions/oauth/`, `functions/.well-known/` (logic in `functions/_mcp/`) and the page `/app/connect/`.
+Pages secret `MCP_TOKEN_KEY` (32+ characters) switches it on; unset, every connector address refuses. `MCP_WRITES_OFF=1` = read-only.
+It uses the existing `DB` (D1) binding for one-time-use marks and counters, and calls the `dpdp-ai-link` function.
+
 ## Run and test locally
 ```
 cd dpdp-app
