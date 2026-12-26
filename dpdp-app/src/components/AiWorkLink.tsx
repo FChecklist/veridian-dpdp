@@ -150,6 +150,7 @@ export function AiWorkLink({ client, orgId, onMade }: { client: DpdpClient; orgI
       <div className="max-w-[1240px] mx-auto px-5 pb-6">
         <div className="rounded-[22px] border p-6" style={card}>
           <h2 style={{ fontFamily: "Sora, sans-serif", fontSize: 20, fontWeight: 700, margin: "0 0 6px", color: "var(--dpdp-ink)" }}>🤖 AI work link</h2>
+          <p style={{ fontSize: 13.5, margin: "0 0 10px" }}><a href="/app/connect/" style={{ color: "var(--dpdp-v)", textDecoration: "underline" }}>Using Claude? Add VERIDIAN DPDP to Claude</a></p>
           {warningError && <GuidedError message={warningError} />}
           {error && <GuidedError message={error} />}
           {!created ? (
