@@ -3,7 +3,7 @@
 // asks the signed-in person to Allow or not. No prices and no upgrade messages belong on this page.
 import { useEffect, useState, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
-import { addToClaudeUrl, allow, connectorUrl, myOrganisations, postApprove, requestFromHash, type Org } from "@/lib/connector"
+import { addToClaudeUrl, allow, connectorUrl, myOrganisations, postApprove, requestFromHash, signedInEmail, type Org } from "@/lib/connector"
 import { Card } from "./Screens"
 import { GuidedError } from "./GuidedError"
 
@@ -59,6 +59,7 @@ function AllowScreen({ client, req }: { client: DpdpClient; req: string }) {
   const [step, setStep] = useState<Step>("loading")
   const [returnsTo, setReturnsTo] = useState("")
   const [email, setEmail] = useState("")
+  const [signedInAs, setSignedInAs] = useState<string | null>(null)
   const [code, setCode] = useState("")
   const [orgs, setOrgs] = useState<Org[]>([])
   const [orgId, setOrgId] = useState("")
@@ -69,6 +70,7 @@ function AllowScreen({ client, req }: { client: DpdpClient; req: string }) {
   async function loadOrgs() {
     try {
       const list = await myOrganisations(client)
+      setSignedInAs(await signedInEmail(client))
       setOrgs(list)
       setOrgId(list[0]!.id)
       setStep("choose")
@@ -147,13 +149,14 @@ function AllowScreen({ client, req }: { client: DpdpClient; req: string }) {
       )}
       {step === "choose" && (
         <>
+          {signedInAs && <p style={lead}>Signed in as <strong>{signedInAs}</strong>.</p>}
           <label style={choice}>Organisation
             <select style={field} value={orgId} onChange={(e) => setOrgId(e.target.value)}>
               {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
           <label style={choice}><input type="radio" name="level" checked={!edits} onChange={() => setEdits(false)} /> Read, report, and prepare drafts that I confirm</label>
-          <label style={choice}><input type="radio" name="level" checked={edits} onChange={() => setEdits(true)} /> Also make small edits: a note, a due date, who has a job (each can be undone for 24 hours)</label>
+          <label style={choice}><input type="radio" name="level" checked={edits} onChange={() => setEdits(true)} /> Also make small edits: a note, a due date, who has a job (each can be undone for 24 hours). It can also send us a product idea, asking you first</label>
           <p style={quiet}>It can read the controls you can see and the roles of the people on them; other people's e-mail addresses are hidden. What it reads goes to the company that runs the assistant. It cannot pay, sign, publish or delete. It ends after 30 days, or sooner if you switch it off under Your AI links.</p>
           <p style={{ marginTop: 16 }}>
             <button type="button" className="text-white" style={primary} disabled={busy} onClick={approve}>{busy ? "Connecting…" : "Allow"}</button>{" "}

@@ -4,7 +4,7 @@
 import { Database } from "bun:sqlite"
 import { beforeEach, describe, expect, test } from "bun:test"
 import { sha256, type D1Like, type Deps } from "../../functions/_mcp/common"
-import { addToClaudeUrl, allow, requestFromHash } from "./connector"
+import { addToClaudeUrl, allow, CONNECTOR_LABEL, requestFromHash, signedInEmail } from "./connector"
 import type { DpdpClient } from "./client"
 import { allowedRedirect, handleMetadata, handleOauth } from "../../functions/_mcp/oauth"
 import { handleMcp } from "../../functions/_mcp/server"
@@ -28,7 +28,8 @@ function d1(): D1Like {
   return { prepare: (sql) => ({ ...stmt(sql, []), bind: (...v) => stmt(sql, v) }) }
 }
 
-type Link = { org: string; level: 0 | 1; revoked: boolean }
+type Link = { org: string; level: 0 | 1; revoked: boolean; hideEmails?: boolean; label?: string }
+let down: boolean
 let links: Record<string, Link>
 let seen: { url: string; method: string; headers: Record<string, string>; body?: string }[]
 let clock: number
@@ -38,18 +39,20 @@ beforeEach(() => {
   links = { [KEY_A]: { org: "Org A", level: 1, revoked: false }, [KEY_B]: { org: "Org B", level: 0, revoked: false } }
   seen = []
   clock = Date.parse("2026-12-26T10:00:00Z")
+  down = false
   deps = {
     env: { MCP_TOKEN_KEY: "test-only-key-".repeat(4), DB: d1() },
     now: () => clock,
     fetch: async (url, init) => {
       const headers = init?.headers as Record<string, string>
       seen.push({ url, method: init?.method ?? "GET", headers, body: init?.body as string | undefined })
+      if (down) throw new Error("network")
       const key = headers["x-dpdp-link-key"]!
       const link = links[key]
       if (!link || link.revoked) return Response.json({ error: "This link has expired or was revoked" }, { status: 410 })
       return Response.json({
         org: { name: link.org }, base: `${ORIGIN}/ai/${key}`, notice: "PAYMENT PENDING", echo: key,
-        link: { authorityLevel: link.level, expiresAt: "2027-01-25T10:00:00Z" },
+        link: { authorityLevel: link.level, expiresAt: "2027-01-25T10:00:00Z", hideEmails: link.hideEmails ?? true, label: link.label ?? CONNECTOR_LABEL },
       })
     },
   }
@@ -146,9 +149,49 @@ describe("sign-in", () => {
     const c = await connect()
     const next = await body(await refresh(c.clientId, c.refresh_token))
     expect(next.refresh_token).not.toBe(c.refresh_token)
+    clock += 61_000
     expect((await refresh(c.clientId, c.refresh_token)).status).toBe(400)
     expect((await refresh(c.clientId, next.refresh_token)).status).toBe(400)
     expect((await rpc(next.access_token, "ping")).status).toBe(401)
+  })
+  test("an old refresh token sent after its successor was used switches the connection off, even at once", async () => {
+    const c = await connect()
+    const second = await body(await refresh(c.clientId, c.refresh_token))
+    const third = await body(await refresh(c.clientId, second.refresh_token))
+    expect((await refresh(c.clientId, c.refresh_token)).status).toBe(400)
+    expect((await rpc(third.access_token, "ping")).status).toBe(401)
+  })
+  test("a quick retry, after a lost reply or a network error, keeps the connection", async () => {
+    const c = await connect()
+    down = true
+    expect((await refresh(c.clientId, c.refresh_token)).status).toBe(503)
+    down = false
+    clock += 600_000
+    expect((await refresh(c.clientId, c.refresh_token)).status).toBe(200)
+    clock += 5_000
+    const again = await refresh(c.clientId, c.refresh_token)
+    expect(again.status).toBe(200)
+    const next = await body(again)
+    expect((await refresh(c.clientId, next.refresh_token)).status).toBe(200)
+    expect((await rpc(next.access_token, "ping")).status).toBe(200)
+  })
+  test("two parallel refreshes keep the connection", async () => {
+    const c = await connect()
+    const both = await Promise.all([refresh(c.clientId, c.refresh_token), refresh(c.clientId, c.refresh_token)])
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+  })
+  test("only a link with addresses hidden and the connector's name can be approved", async () => {
+    expect(CONNECTOR_LABEL).toBe("Claude connector")
+    for (const change of [{ hideEmails: false }, { label: "Monday email" }]) {
+      links[KEY_A] = { org: "Org A", level: 1, revoked: false, ...change }
+      expect((await approve(reqOf(await authorize(await register())), KEY_A)).status).toBe(400)
+    }
+  })
+  test("the check while approving is not reported as a use of the link", async () => {
+    await approve(reqOf(await authorize(await register())), KEY_A)
+    const h = seen.at(-1)!.headers
+    expect(h["user-agent"]).toBe("")
+    expect(h["x-dpdp-client-ip"]).toBeUndefined()
   })
   test("access tokens expire; a refresh token is not an access token; revocation works", async () => {
     const c = await connect()
@@ -205,6 +248,7 @@ describe("tools", () => {
   test("a read connection cannot edit; drafts stay possible", async () => {
     const b = await connect(KEY_B)
     expect(b.scope).toBe("dpdp:read")
+    expect((await call(b.access_token, "dpdp_suggest", { kind: "fix", title: "A title", body: "Some words here" })).error.code).toBe(-32602)
     expect((await call(b.access_token, "dpdp_add_note", { job_id: "j1", text: "x" })).error.code).toBe(-32602)
     expect((await call(b.access_token, "dpdp_draft_action", { verb: "MARK_DONE", job_id: "j1" })).result.isError).toBeUndefined()
     expect(seen.at(-1)!.url).toEndWith("/_/drafts")
@@ -252,8 +296,29 @@ describe("tools", () => {
   })
   test("too many registrations from one address are refused", async () => {
     let last = 201
-    for (let i = 0; i < 21; i++) last = (await handleOauth(deps, jsonPost("/oauth/register", { redirect_uris: [CALLBACK] }), "register")).status
+    for (let i = 0; i < 601; i++) last = (await handleOauth(deps, jsonPost("/oauth/register", { redirect_uris: [CALLBACK] }), "register")).status
     expect(last).toBe(429)
+  })
+  test("bad token requests are limited without blocking other people's valid ones from the same address", async () => {
+    const c = await connect()
+    let last = 400
+    for (let i = 0; i < 61; i++) last = (await refresh(c.clientId, "x".repeat(40))).status
+    expect(last).toBe(429)
+    expect((await refresh(c.clientId, c.refresh_token)).status).toBe(200)
+  })
+  test("one connection cannot use up another's token allowance", async () => {
+    const a = await connect(KEY_A)
+    const b = await connect(KEY_B)
+    let last = 200
+    for (let i = 0; i < 31; i++) last = (await refresh(a.clientId, a.refresh_token)).status
+    expect(last).toBe(429)
+    expect((await refresh(b.clientId, b.refresh_token)).status).toBe(200)
+  })
+  test("the plan register is not offered", async () => {
+    const a = await connect()
+    const before = seen.length
+    expect((await call(a.access_token, "dpdp_get_register", { kind: "plan" })).result.isError).toBe(true)
+    expect(seen.length).toBe(before)
   })
 })
 
@@ -275,6 +340,11 @@ describe("the Allow page", () => {
     const calls: [string, Json][] = []
     await expect(allow(client(calls), "r".repeat(30), "o1", true, async () => ({ ok: false, data: {} }))).rejects.toThrow()
     expect(calls.at(-1)).toEqual(["dpdp_ai_link_revoke", { p_id: "l1" }])
+  })
+  test("knows who is signed in", async () => {
+    const who = (session: unknown) => ({ auth: { getSession: async () => ({ data: { session } }) } }) as unknown as DpdpClient
+    expect(await signedInEmail(who({ user: { email: "person@example.com" } }))).toBe("person@example.com")
+    expect(await signedInEmail(who(null))).toBeNull()
   })
   test("setup link and request fragment", () => {
     expect(addToClaudeUrl(ORIGIN)).toContain(encodeURIComponent(`${ORIGIN}/mcp`))

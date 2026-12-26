@@ -23,6 +23,12 @@ export async function myOrganisations(client: DpdpClient): Promise<Org[]> {
   return all
 }
 
+/** The address the person is signed in with, shown before they press Allow. */
+export async function signedInEmail(client: DpdpClient): Promise<string | null> {
+  const { data } = await client.auth.getSession()
+  return data.session?.user?.email ?? null
+}
+
 export type Post = (body: Record<string, unknown>) => Promise<{ ok: boolean; data: { redirect?: string; returnsTo?: string; error_description?: string } }>
 
 export const postApprove: Post = async (body) => {

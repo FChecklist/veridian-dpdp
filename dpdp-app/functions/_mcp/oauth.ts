@@ -1,12 +1,16 @@
 // Project: DPDP  Date: 2026-12-26
 // Purpose: OAuth 2.1 for the assistant connector: discovery documents, client registration, authorization code with PKCE
 // (S256 only), rotating refresh tokens and revocation. Sign-in itself is the product's own e-mail code on /app/connect/.
-import { callerIp, enabled, has, hit, oauthError, open, originOf, randomId, reply, seal, sha256, type Deps } from "./common"
+import { callerIp, enabled, firstMarked, has, hit, oauthError, open, originOf, randomId, reply, seal, sha256, type Deps } from "./common"
 import { callLink } from "./upstream"
 
 export const SCOPE_READ = "dpdp:read"
 export const SCOPE_EDIT = "dpdp:edit"
 const ACCESS_TTL = 3600
+/** A refresh token sent again this soon (a lost reply, a retried request) gets the same next token instead of ending the connection. */
+const RETRY_SECONDS = 60
+/** The label the Allow page gives the link it makes (CONNECTOR_LABEL in src/lib/connector.ts; a test keeps them equal). */
+const LINK_LABEL = "Claude connector"
 
 /** First release: Claude only, plus a program running on the person's own computer (testing tools). */
 const CALLBACKS = new Set(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"])
@@ -46,8 +50,10 @@ type AuthRequest = { exp: number; cid: string; uri: string; state: string; cc: s
 export type Grant = { exp: number; gid: string; key: string; level: 0 | 1; linkExp: number; cid: string; aud: string; jti?: string }
 type Code = Grant & { uri: string; cc: string }
 
-async function limited(d: Deps, r: Request, what: string, max: number, ttl: number): Promise<boolean> {
-  return (await hit(d, `rl:${what}:${await sha256(callerIp(r))}`, ttl)) > max
+// Everyone using one assistant reaches us from the same few addresses. So a request that carries a valid token is counted
+// against that one connection, and only requests without one are counted against the address.
+async function limited(d: Deps, what: string, who: string, max: number, ttl: number): Promise<boolean> {
+  return (await hit(d, `rl:${what}:${await sha256(who)}`, ttl)) > max
 }
 const tooMany = () => oauthError(429, "temporarily_unavailable", "Too many tries. Wait a few minutes.")
 
@@ -66,10 +72,11 @@ async function jsonBody(r: Request): Promise<Record<string, unknown>> {
 }
 
 async function register(d: Deps, r: Request): Promise<Response> {
-  if (await limited(d, r, "reg", 20, 3600)) return tooMany()
   const b = await jsonBody(r)
   const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris : []
   if (uris.length < 1 || uris.length > 5 || !uris.every(allowedRedirect)) return oauthError(400, "invalid_redirect_uri", "This connector accepts Claude only for now.")
+  // High, because this is shared by all users of an assistant. A registration stores nothing but this counter.
+  if (await limited(d, "reg", callerIp(r), 600, 3600)) return tooMany()
   const name = typeof b.client_name === "string" ? b.client_name.slice(0, 60) : "Assistant"
   const client_id = await seal(d.env, "client", { uris, name })
   return reply(201, { client_id, client_name: name, redirect_uris: uris, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" })
@@ -100,7 +107,7 @@ const fromOurPage = (r: Request, origin: string) => r.headers.get("origin") === 
 
 async function approve(d: Deps, r: Request, origin: string): Promise<Response> {
   if (!fromOurPage(r, origin)) return oauthError(403, "access_denied", "Approve from the VERIDIAN page.")
-  if (await limited(d, r, "approve", 30, 600)) return tooMany()
+  if (await limited(d, "approve", callerIp(r), 30, 600)) return tooMany()
   const b = await jsonBody(r)
   const req = await open<AuthRequest>(d, "request", b.req)
   if (!req || req.origin !== origin) return oauthError(400, "invalid_request", "This request has expired. Start again from your assistant.")
@@ -111,9 +118,11 @@ async function approve(d: Deps, r: Request, origin: string): Promise<Response> {
   const key = typeof b.linkKey === "string" && /^[A-Za-z0-9_-]{16,256}$/.test(b.linkKey) ? b.linkKey : ""
   if (!key) return oauthError(400, "invalid_request", "Nothing to approve.")
   // The database says what this link is: its level and end date are read from it, never taken from the page.
-  const ctx = await callLink(d, key, "/context", { caller: r })
-  const link = (ctx.body as { link?: { authorityLevel?: number; expiresAt?: string } })?.link
+  const ctx = await callLink(d, key, "/context", { setupCheck: true })
+  const link = (ctx.body as { link?: { authorityLevel?: number; expiresAt?: string; hideEmails?: boolean; label?: string } })?.link
   if (ctx.status !== 200 || !link?.expiresAt) return oauthError(400, "access_denied", "The permission could not be checked. Try again.")
+  // Only the kind of link this page makes: other people's addresses hidden, and listed under its own name.
+  if (link.hideEmails !== true || link.label !== LINK_LABEL) return oauthError(400, "access_denied", "This permission cannot be used here. Start again from your assistant.")
   if ((await hit(d, `req:${req.jti}`, 900)) > 1) return oauthError(400, "invalid_request", "This request was already used. Start again from your assistant.")
   const code = await seal(d.env, "code", {
     exp: Math.floor(d.now() / 1000) + 60, gid: randomId(), key, level: link.authorityLevel === 1 ? 1 : 0, linkExp: Math.floor(Date.parse(link.expiresAt) / 1000),
@@ -122,7 +131,7 @@ async function approve(d: Deps, r: Request, origin: string): Promise<Response> {
   return reply(200, { redirect: `${req.uri}${sep}${new URLSearchParams({ code, state: req.state, iss: origin })}` })
 }
 
-async function issue(d: Deps, g: Grant): Promise<Response> {
+async function issue(d: Deps, g: Grant, jti: string = randomId()): Promise<Response> {
   const now = Math.floor(d.now() / 1000)
   const left = g.linkExp - now
   if (left <= 0) return oauthError(400, "invalid_grant", "This connection has ended. Connect again.")
@@ -132,7 +141,7 @@ async function issue(d: Deps, g: Grant): Promise<Response> {
     token_type: "Bearer",
     access_token: await seal(d.env, "access", { ...base, exp: now + access }),
     expires_in: access,
-    refresh_token: await seal(d.env, "refresh", { ...base, exp: g.linkExp, jti: randomId() }),
+    refresh_token: await seal(d.env, "refresh", { ...base, exp: g.linkExp, jti }),
     scope: g.level === 1 ? `${SCOPE_READ} ${SCOPE_EDIT}` : SCOPE_READ,
   })
 }
@@ -141,16 +150,21 @@ const remaining = (d: Deps, g: Grant) => Math.max(60, g.linkExp - Math.floor(d.n
 /** Switch one connection off everywhere (a code or refresh token used twice, or the assistant asked). */
 const kill = (d: Deps, g: Grant) => hit(d, `dead:${g.gid}`, remaining(d, g))
 
+/** A request with no valid token: counted against the address, never against other people's valid requests. */
+async function refused(d: Deps, r: Request, res: Response): Promise<Response> {
+  return (await limited(d, "bad", callerIp(r), 60, 60)) ? tooMany() : res
+}
+
 async function token(d: Deps, r: Request): Promise<Response> {
-  if (await limited(d, r, "token", 60, 60)) return tooMany()
   const f = await form(r)
   const cid = await sha256(f.get("client_id") ?? "")
   if (f.get("grant_type") === "authorization_code") {
     const c = await open<Code>(d, "code", f.get("code"))
     const verifier = f.get("code_verifier") ?? ""
     if (!c || c.cid !== cid || c.uri !== f.get("redirect_uri") || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || (await sha256(verifier)) !== c.cc) {
-      return oauthError(400, "invalid_grant", "The code is not valid.")
+      return refused(d, r, oauthError(400, "invalid_grant", "The code is not valid."))
     }
+    if (await limited(d, "token", c.gid, 30, 60)) return tooMany()
     if ((await hit(d, `code:${c.gid}`, 120)) > 1) {
       await kill(d, c)
       return oauthError(400, "invalid_grant", "The code was already used.")
@@ -159,24 +173,35 @@ async function token(d: Deps, r: Request): Promise<Response> {
   }
   if (f.get("grant_type") === "refresh_token") {
     const g = await open<Grant>(d, "refresh", f.get("refresh_token"))
-    if (!g || g.cid !== cid || (await has(d, `dead:${g.gid}`))) return oauthError(400, "invalid_grant", "Connect again.")
-    if ((await hit(d, `rt:${g.jti}`, remaining(d, g))) > 1) {
+    if (!g || !g.jti || g.cid !== cid || (await has(d, `dead:${g.gid}`))) return refused(d, r, oauthError(400, "invalid_grant", "Connect again."))
+    if (await limited(d, "token", g.gid, 30, 60)) return tooMany()
+    // Ask the service first, so that a failure on the way there leaves the token unused.
+    let status: number
+    try {
+      status = (await callLink(d, g.key, "/context", { caller: r })).status
+    } catch {
+      return oauthError(503, "temporarily_unavailable", "Try again in a minute.")
+    }
+    // The next token's id follows from this one, so a retry gets the same one and a second branch shows up at the next turn.
+    const next = (await sha256(`next:${d.env.MCP_TOKEN_KEY}:${g.jti}`)).slice(0, 24)
+    const usedAt = await firstMarked(d, `rt:${g.jti}`, remaining(d, g))
+    if (Math.floor(d.now() / 1000) - usedAt > RETRY_SECONDS || (await has(d, `rt:${next}`))) {
       await kill(d, g)
       return oauthError(400, "invalid_grant", "Connect again.")
     }
     // Switched off in the app, expired, or the person left the organisation: no new token.
-    const ctx = await callLink(d, g.key, "/context", { caller: r })
-    if (ctx.status === 410 || ctx.status === 403 || ctx.status === 404) return oauthError(400, "invalid_grant", "This connection was switched off. Connect again.")
-    return issue(d, g)
+    if (status === 410 || status === 403 || status === 404) return oauthError(400, "invalid_grant", "This connection was switched off. Connect again.")
+    return issue(d, g, next)
   }
   return oauthError(400, "unsupported_grant_type", "Use authorization_code or refresh_token.")
 }
 
 async function revoke(d: Deps, r: Request): Promise<Response> {
-  if (await limited(d, r, "revoke", 30, 60)) return tooMany()
   const t = (await form(r)).get("token")
   const g = (await open<Grant>(d, "refresh", t)) ?? (await open<Grant>(d, "access", t))
-  if (g) await kill(d, g)
+  if (!g) return refused(d, r, reply(200, {}))
+  if (await limited(d, "revoke", g.gid, 30, 60)) return tooMany()
+  await kill(d, g)
   return reply(200, {})
 }
 

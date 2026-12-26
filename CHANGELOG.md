@@ -8,6 +8,7 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 - New: an MCP server at `/mcp` with OAuth 2.1 sign-in (`/oauth/*`, two `/.well-known` documents) and the page `/app/connect/` with an "Add to Claude" button. Tools read the compliance list and make the same small edits and drafts the AI link allows. No payment tools and no prices.
 - Off until the Pages secret `MCP_TOKEN_KEY` (32+ characters) is set. `MCP_WRITES_OFF=1` makes it read-only.
+- The Allow page shows who is signed in. Suggestions need the edit permission. The plan register is not offered. A retried token refresh keeps the connection.
 - Needs the `dpdp-ai-link` function with the key header deployed first. No database migration.
 
 ## Unreleased - AI link key header (not deployed)

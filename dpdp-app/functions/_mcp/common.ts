@@ -104,4 +104,13 @@ export async function has(d: Deps, key: string): Promise<boolean> {
   return !!(await db.prepare("SELECT 1 AS x FROM mcp_mark WHERE k = ?1 AND exp > ?2").bind(key, Math.floor(d.now() / 1000)).first())
 }
 
+/** The time (seconds) a key was first marked; the first caller gets the present time. One statement, so parallel calls agree. */
+export async function firstMarked(d: Deps, key: string, ttl: number): Promise<number> {
+  const db = await table(d)
+  const now = Math.floor(d.now() / 1000)
+  const row = await db.prepare("INSERT INTO mcp_mark (k, n, exp) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET n = n RETURNING n").bind(key, now, now + ttl).first<{ n: number }>()
+  if (!row) throw new Error("counter unavailable")
+  return row.n
+}
+
 export const callerIp = (r: Request): string => r.headers.get("cf-connecting-ip") ?? "local"

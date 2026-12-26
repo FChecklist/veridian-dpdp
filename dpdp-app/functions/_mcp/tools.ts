@@ -47,7 +47,7 @@ export const TOOLS: readonly Tool[] = [
   { name: "dpdp_get_law", title: "Read the law behind a job", description: "The provision behind a law code shown on a job.", props: { code: { type: "string", description: "The law code exactly as shown on the job.", pattern: "^(?!\\.\\.?$)[^/\\\\?#]{1,64}$" } }, required: ["code"], call: (a) => ({ path: `/law/${encodeURIComponent(String(a.code))}` }) },
   { name: "dpdp_report", title: "Compliance report", description: "Where the organisation stands.", props: { kind: { type: "string", description: "Which report.", enum: ["summary", "by-person", "by-law", "by-part"] } }, required: ["kind"], call: (a) => ({ path: `/report/${a.kind}` }) },
   { name: "dpdp_history", title: "History", description: "What was done and when, newest first.", props: { page: PAGE }, call: (a) => ({ path: `/history${query(a, { per_page: "25" })}` }) },
-  { name: "dpdp_get_register", title: "Read a register", description: "Data map, notices, people, requests, complaints, breaches, public page, processors, groups, proof or plan. Owner, coordinator, Grievance Officer and CA only.", props: { kind: { type: "string", description: "Which register.", enum: ["data-map", "notices", "people", "rights", "grievances", "breach", "public-page", "processors", "groups", "proof", "plan"] } }, required: ["kind"], call: (a) => ({ path: `/register/${a.kind}` }) },
+  { name: "dpdp_get_register", title: "Read a register", description: "Data map, notices, people, requests, complaints, breaches, public page, processors, groups or proof. Owner, coordinator, Grievance Officer and CA only.", props: { kind: { type: "string", description: "Which register.", enum: ["data-map", "notices", "people", "rights", "grievances", "breach", "public-page", "processors", "groups", "proof"] } }, required: ["kind"], call: (a) => ({ path: `/register/${a.kind}` }) },
   { name: "dpdp_add_note", title: "Add a note to a job", description: "Writes a note in the job's history. Can be withdrawn for 24 hours.", props: { job_id: ID, text: { type: "string", description: "The note.", maxLength: 1000 } }, required: ["job_id", "text"], edit: true, write: true, call: (a) => act("NOTE", a, { text: a.text }) },
   { name: "dpdp_set_due_date", title: "Change a due date", description: "Changes when a job is due. Can be undone for 24 hours.", props: { job_id: ID, due_on: { type: "string", description: "New date, YYYY-MM-DD.", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } }, required: ["job_id", "due_on"], edit: true, write: true, call: (a) => act("SET_DUE", a, { dueOn: a.due_on }) },
   { name: "dpdp_assign_job", title: "Give a job to a member", description: "Gives a job to someone already in the organisation. Can be undone for 24 hours.", props: { job_id: ID, email: { type: "string", description: "The member's e-mail address.", maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+$" } }, required: ["job_id", "email"], edit: true, write: true, call: (a) => act("ASSIGN", a, { email: a.email }) },
@@ -76,7 +76,7 @@ export const TOOLS: readonly Tool[] = [
       title: { type: "string", description: "5 to 120 characters.", maxLength: 120 },
       body: { type: "string", description: "The idea, with no personal or organisation details.", maxLength: 2000 },
     },
-    required: ["kind", "title", "body"], write: true,
+    required: ["kind", "title", "body"], edit: true, write: true,
     call: (a) => ({ path: "/suggestions", body: { kind: a.kind, title: a.title, body: a.body } }),
   },
 ]

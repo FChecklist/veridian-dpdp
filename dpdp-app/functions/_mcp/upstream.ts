@@ -9,10 +9,12 @@ const DROP = ["notice", "billingNotice", "billing", "base"]
 
 export type Upstream = { status: number; body: unknown }
 
-export async function callLink(d: Deps, key: string, path: string, opts: { body?: unknown; caller?: Request; session?: string } = {}): Promise<Upstream> {
+export async function callLink(d: Deps, key: string, path: string, opts: { body?: unknown; caller?: Request; session?: string; setupCheck?: boolean } = {}): Promise<Upstream> {
   const headers: Record<string, string> = { accept: "application/json", "x-dpdp-link-key": key }
   const c = opts.caller
-  headers["user-agent"] = c?.headers.get("user-agent") || "veridian-dpdp-connector"
+  // Our own check while the connection is being set up is not the assistant using the link: with no address and no tool name the
+  // AI link service records no use, so the assistant's first call is the first use.
+  headers["user-agent"] = opts.setupCheck ? "" : c?.headers.get("user-agent") || "veridian-dpdp-connector"
   const ip = c?.headers.get("cf-connecting-ip")
   if (ip) headers["x-dpdp-client-ip"] = ip
   const country = c?.headers.get("cf-ipcountry")
