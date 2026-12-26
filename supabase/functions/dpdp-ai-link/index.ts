@@ -11,6 +11,9 @@
 //   GET  /history          POST /actions      POST /drafts
 //   GET  /snapshot.md      (the pre-WO-013 page; <token>.md and /draft still work)
 //
+// A server-to-server caller may use `_` in place of <token> and send the key in
+// the x-dpdp-link-key header (the MCP connector does this).
+//
 // The token IS the credential: an AI tool fetches these with no headers at
 // all, so the function is deployed with verify_jwt = false and calls the
 // database with the service-role client, which (with app_runtime, for the
@@ -376,7 +379,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return text(500, "This service is not configured.")
   }
   const url = new URL(req.url)
-  const parsed = parseRoute(url.pathname)
+  const parsed = parseRoute(url.pathname, req.headers.get("x-dpdp-link-key"))
   if ("error" in parsed) return parsed.error === 401 ? fail(401, parsed.message) : fail(404, parsed.message)
   const { token, route } = parsed
   let method = req.method === "HEAD" ? "GET" : req.method
