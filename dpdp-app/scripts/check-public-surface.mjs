@@ -32,6 +32,7 @@ import {
   LEGAL_PAGES,
   OG_IMAGE,
   PRIVATE_PAGES,
+  TEMP_PAYTEST_LINK,
   PUBLIC_ORIGIN,
   LISTED_PAGES,
   PUBLIC_PAGES,
@@ -181,7 +182,7 @@ function checkFamilyFooter(label, html) {
   }
   const block = /<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/.exec(footerHtml)?.[0]
   expect(!!block && trimLines(block) === trimLines(FAMILY_BLOCK), `${label}: footer's family block is missing or differs from the one in public-surface.mjs`)
-  expect(!/Test a payment/i.test(footerHtml) && !/paytest/i.test(footerHtml), `${label}: the footer must not carry a public "Test a payment" link (0.2.2)`)
+  expect(!/Test a payment|paytest/i.test(footerHtml.replaceAll(TEMP_PAYTEST_LINK, "")), `${label}: the footer must not carry a public "Test a payment" link (0.2.2)`)
   expect(!/corporate-[a-z-]+\.pages\.dev/i.test(footerHtml), `${label}: the footer must not link the retired game sites (0.2.2)`)
   expect(footerHtml.includes(VERSION_LINE), `${label}: the footer lacks the version line ${VERSION_LINE}`)
   for (const [, href] of FAMILY_LINKS) expect(footerHtml.includes(`href="${href}"`), `${label}: footer lacks the family link ${href}`)

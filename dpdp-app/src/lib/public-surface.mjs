@@ -145,6 +145,9 @@ export const FAMILY_LINKS = [
   ["Startup Coach", "https://rajat-agarwal-startup-coach.pages.dev"],
   ["IT Services by Rajat Agarwal", "https://itservices-rajat-agarwal.pages.dev"],
 ]
+/** TEMPORARY (CHG-DPDP-20261227-001, owner order 27 Dec 2026): the one footer link to the owner-only payment test page. It is the only exception to the
+ * 0.2.2 rule above; the page refuses everyone but the platform owner. Remove this, the link and /paytest/ when the test is done. */
+export const TEMP_PAYTEST_LINK = '<a href="/paytest/">Payment test</a>'
 export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,
@@ -159,9 +162,9 @@ export const FAMILY_BLOCK_LINES = [
 export const FAMILY_BLOCK = FAMILY_BLOCK_LINES.join("\n")
 FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
-/** The site version printed in every footer ("Version 0.6.0"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
+/** The site version printed in every footer ("Version 0.6.1"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.6.0"
+export const SITE_VERSION = "0.6.1"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 

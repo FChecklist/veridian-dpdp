@@ -4,6 +4,16 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## 0.6.1 - not released yet (PATCH) - CHG-DPDP-20261227-001 (27 Dec 2026)
+
+- What: a temporary owner-only payment test page `/paytest/` (₹1 and US$ 1, six PASS/FAIL steps) and a temporary footer link "Payment test".
+- Why: owner order, 27 Dec 2026, to test payment end to end without changing any existing payment flow. It is the one exception to the 0.2.2 rule of no public payment-test link.
+- Where: new Edge Function `supabase/functions/dpdp-paytest`, `dpdp-app/paytest/`, `dpdp-app/src/components/PaymentTest.tsx`, footers. `dpdp-pay`, prices and firm billing are unchanged. No migration.
+- How: signed-in platform owner -> `dpdp-paytest` -> Moneypenny `game_pay` -> the payment service and the existing pay window.
+- Secrets (names only): `MNP_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET`, `PAYTEST_ENABLED` (off unless "1").
+- Tests: unit tests with a stand-in Moneypenny. No real payment made.
+- Remove after the test: the page, the function, the footer line and `TEMP_PAYTEST_LINK`.
+
 ## Unreleased - Claude connector (deployed 26 Dec 2026, switched off)
 
 - Status: `dpdp-ai-link` and the app were deployed on 26 Dec 2026 (no version bump). The connector stays off until the owner sets `MCP_TOKEN_KEY` and redeploys.
