@@ -2,6 +2,11 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - DPD-16 (no version bump, not deployed)
+
+- Fixed: private pages (/app/, /p/, /act/, /unsubscribe/, /copy/, /console/ and the other private prefixes) were sent two Referrer-Policy values. Each now gets only `no-referrer`. No other header changes.
+- Cause: `_headers` wrote each private path twice and Cloudflare Pages keeps only the last block for a path, so the detach line was lost. Each pair is now one block, and the header model and tests follow the same rule.
+
 ## 0.6.1 - not released yet (PATCH) - CHG-DPDP-20261227-001 (27 Dec 2026)
 
 - What: a temporary owner-only payment test page `/paytest/` (₹1 and US$ 1, six PASS/FAIL steps) and a temporary footer link "Payment test".

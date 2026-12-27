@@ -549,6 +549,7 @@ export function parseRobots(text) {
  * Cloudflare Pages' `_headers` file: an unindented line starts a rule (a
  * URL pattern); indented `Name: value` lines attach headers to it; an
  * indented `! Name` line detaches a header that a broader rule attached.
+ * A path written twice keeps only its last block.
  */
 export function parseHeadersFile(text) {
   const rules = []
@@ -567,7 +568,10 @@ export function parseHeadersFile(text) {
       current.set.push([trimmed.slice(0, i).trim(), trimmed.slice(i + 1).trim()])
     } else {
       current = { path: trimmed, set: [], unset: [] }
-      rules.push(current)
+      // Cloudflare keeps only the LAST block written for a path.
+      const earlier = rules.findIndex((r) => r.path === trimmed)
+      if (earlier === -1) rules.push(current)
+      else rules[earlier] = current
     }
   }
   return rules
