@@ -1,5 +1,7 @@
 # DPDP points 19 to 37: status on main, with evidence
 
+**Status note (27 Dec 2026).** The table and per-point sections below describe `main` at `fc1b329`, before PRs #90, #91 and #93. Those PRs added work for the gaps listed here (migrations 0798 to 0800), released in 0.6.0 on 25 Dec 2026 according to `CHANGELOG.md`. The points have not been re-audited since, so do not read the Partial or Missing marks below as the current state. The public request form also needs the website settings described in `CHANGELOG.md` before it appears.
+
 **The owner's original text for points 19 to 37 is not available.** It was not in any file supplied (ops-register `project-1526/DPDP-100/DPDP-100-SUMMARY.txt`). The requirement sentences below are proposed product requirements that continue from points 1 to 18. They are not a transcript, and their day and hour counts are product rules, not statements of law.
 
 Read from `main` at `fc1b329` on 25 Dec 2026, by reading code only (no tests run, no database queried; that is the author's own statement and no record can verify it, so UNKNOWN). Corrected after the claim audit in PR 88.

@@ -1,5 +1,7 @@
 # DPDP go-live plan (for owner approval; nothing below has been run)
 
+**Superseded (note of 27 Dec 2026).** Releases 0.5.0 and 0.6.0 went out on 25 Dec 2026 and deploys are now made from this repository; see `CHANGELOG.md`. The text below is the plan as written before that, kept for the record. Do not run its steps again.
+
 Status 24 Dec 2026. Code is merged in this repository. No migration is applied, nothing is deployed, no e-mail has been sent.
 
 ## Before anything
