@@ -716,3 +716,15 @@ describe("English is the default language of every served DPDP page (DEC-PORT-01
     }
   })
 })
+
+describe("_headers: one Referrer-Policy on every private path", () => {
+  const text = read("public/_headers")
+  test("no path is written twice (Cloudflare keeps only the last block)", () => {
+    const paths = text.split(/\r?\n/).filter((l) => l.startsWith("/"))
+    expect(paths.length).toBe(new Set(paths).size)
+  })
+  test("a separate detach block is lost, so the model sends both values", () => {
+    const rules = parseHeadersFile("/*\n  Referrer-Policy: a\n/x/*\n  ! Referrer-Policy\n/x/*\n  Referrer-Policy: b\n")
+    expect(resolveHeaders(rules, "/x/")["referrer-policy"]).toBe("a, b")
+  })
+})
