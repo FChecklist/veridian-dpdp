@@ -43,6 +43,8 @@ export default defineConfig({
         ),
         // The assistant connector's page lives under the private prefix /app/, so it has no list entry of its own.
         "app/connect": here("app/connect/index.html"),
+        // TEMPORARY (CHG-DPDP-20261227-001): the owner's ₹1 / US$ 1 payment test. Remove with the footer link when the test is done.
+        paytest: here("paytest/index.html"),
       },
     },
   },

@@ -2,6 +2,16 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.6.1 - not released yet (PATCH) - CHG-DPDP-20261227-001 (27 Dec 2026)
+
+- What: a temporary owner-only payment test page `/paytest/` (₹1 and US$ 1, six PASS/FAIL steps) and a temporary footer link "₹1 test".
+- Why: owner order, 27 Dec 2026, to test payment end to end without changing any existing payment flow. It is the one exception to the 0.2.2 rule of no public payment-test link.
+- Where: new Edge Function `supabase/functions/dpdp-paytest`, `dpdp-app/paytest/`, `dpdp-app/src/components/PaymentTest.tsx`, footers. `dpdp-pay`, prices and firm billing are unchanged. No migration.
+- How: signed-in platform owner -> `dpdp-paytest` -> Moneypenny `game_pay` -> the payment service and the existing pay window.
+- Secrets (names only): `MNP_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET`, `PAYTEST_ENABLED` (off unless "1").
+- Tests: unit tests with a stand-in Moneypenny. No real payment made.
+- Remove after the test: the page, the function, the footer line and `TEMP_PAYTEST_LINK`.
+
 ## 0.6.0 - released 25 Dec 2026 (MINOR) - CHG-DPDP-20261225-011
 
 - Released 25 Dec 2026: migrations 0798 to 0805 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email, dpdp-pay and the app deployed. The entries below that say not applied or not deployed describe the state when they were written.

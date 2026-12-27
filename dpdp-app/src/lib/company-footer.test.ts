@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { companyFooterHtml, companyFooterParts } from "./facts.mjs"
-import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, FAMILY_LINKS, HIDDEN_PAGES, LEGAL_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, VERSION_LINE } from "./public-surface.mjs"
+import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, FAMILY_LINKS, HIDDEN_PAGES, LEGAL_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, VERSION_LINE, TEMP_PAYTEST_LINK } from "./public-surface.mjs"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (rel: string) => readFileSync(join(root, rel), "utf8")
@@ -141,7 +141,7 @@ describe("the uniform footer (class uf) and the shared family block", () => {
     for (const p of everyPage) {
       const footer = footerOf(p.source)
       expect(footer, p.source).toContain(VERSION_LINE)
-      expect(footer, p.source).not.toMatch(/paytest|Test a payment|corporate-[a-z-]+\.pages\.dev/i)
+      expect(footer.replaceAll(TEMP_PAYTEST_LINK, ""), p.source).not.toMatch(/paytest|Test a payment|corporate-[a-z-]+\.pages\.dev/i)
     }
   })
 

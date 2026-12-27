@@ -11,7 +11,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { healthResponse, SITE_VERSION as HEALTH_VERSION } from "../../functions/api/status/_health"
-import { HIDDEN_PAGES, LEGAL_PAGES, MARK_139, PRIVATE_PAGES, PUBLIC_PAGES, SITE_VERSION, VERSION_LINE } from "./public-surface.mjs"
+import { HIDDEN_PAGES, LEGAL_PAGES, MARK_139, PRIVATE_PAGES, PUBLIC_PAGES, SITE_VERSION, VERSION_LINE, TEMP_PAYTEST_LINK } from "./public-surface.mjs"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (rel: string) => readFileSync(join(root, rel), "utf8")
@@ -141,7 +141,8 @@ describe("VP-2, VP-3, VP-6: links and claims that are gone", () => {
   test("no served page links the public payment test or a retired game site", () => {
     for (const f of [...DEPLOYED_HTML, ...DIST]) {
       const html = read(f)
-      expect(html, f).not.toMatch(/paytest|Test a payment/i)
+      // The temporary page itself (CHG-DPDP-20261227-001) names its own script; no other page may mention it beyond the one footer link.
+      if (!f.endsWith("paytest/index.html")) expect(html.replaceAll(TEMP_PAYTEST_LINK, ""), f).not.toMatch(/paytest|Test a payment/i)
       expect(html, f).not.toMatch(/corporate-[a-z-]+\.pages\.dev/i)
     }
   })
@@ -158,7 +159,7 @@ describe("VP-2, VP-3, VP-6: links and claims that are gone", () => {
 describe("VP-9: version line, the 139 mark and the health route", () => {
   test("one version everywhere: package.json, public/version.json, the footer constant, the health route and the changelog's top entry", () => {
     const pkg = JSON.parse(read("package.json")).version
-    expect(pkg).toBe("0.6.0")
+    expect(pkg).toBe("0.6.1")
     expect(JSON.parse(read("public/version.json")).version).toBe(pkg)
     expect(SITE_VERSION).toBe(pkg)
     expect(HEALTH_VERSION).toBe(pkg)
@@ -166,8 +167,8 @@ describe("VP-9: version line, the 139 mark and the health route", () => {
     expect(read("CHANGELOG.md").indexOf("## 0.3.0")).toBeLessThan(read("CHANGELOG.md").indexOf("## 0.2.2"))
   })
 
-  test("every footer on every served page says 'Version 0.6.0'", () => {
-    expect(VERSION_LINE).toBe('<p class="footer-version">Version 0.6.0</p>')
+  test("every footer on every served page says 'Version 0.6.1'", () => {
+    expect(VERSION_LINE).toBe('<p class="footer-version">Version 0.6.1</p>')
     for (const f of DEPLOYED_HTML.filter((s) => !PRIVATE_PAGES.some((p) => p.source === s))) {
       expect(read(f), f).toContain(VERSION_LINE)
     }
@@ -191,7 +192,7 @@ describe("VP-9: version line, the 139 mark and the health route", () => {
     expect(res.headers.get("content-type")).toContain("application/json")
     expect(res.headers.get("cache-control")).toBe("no-store")
     const body = (await res.json()) as Record<string, unknown>
-    expect(body).toEqual({ ok: true, version: "0.6.0" })
+    expect(body).toEqual({ ok: true, version: "0.6.1" })
     expect(Object.keys(body).sort()).toEqual(["ok", "version"])
     const head = healthResponse("HEAD")
     expect(head.status).toBe(200)
