@@ -109,7 +109,7 @@ function loadSw() {
   const caches = {
     open: async (name: string) => {
       if (!cacheStore.has(name)) cacheStore.set(name, new Map())
-      return { add: async (path: string) => { added.push(path); cacheStore.get(name)!.set(path, `cached:${path}`) } }
+      return { put: async (path: string, res: any) => { added.push(path); cacheStore.get(name)!.set(path, res.redirected ? "redirected" : `cached:${path}`) } }
     },
     keys: async () => [...cacheStore.keys()],
     delete: async (name: string) => cacheStore.delete(name),
@@ -122,6 +122,8 @@ function loadSw() {
   const fetchFn = async (req: any) => {
     net.calls.push(req.url)
     if (net.fail) throw new TypeError("offline")
+    // The install fetch: the host answers /offline.html through a redirect, so the response is marked redirected.
+    if (req === "/offline.html") return { ok: true, status: 200, redirected: true, headers: {}, blob: async () => "page" }
     return `network:${new URL(req.url).pathname}`
   }
   const self = {
@@ -130,7 +132,10 @@ function loadSw() {
     skipWaiting: () => { skipped = true },
     clients: { claim: () => { claimed = true } },
   }
-  const ResponseFake = { error: () => "error-response" }
+  class ResponseFake {
+    redirected = false
+    static error() { return "error-response" }
+  }
   new Function("self", "caches", "fetch", "Response", swSource)(self, caches, fetchFn, ResponseFake)
   const fire = async (type: string, extra: Record<string, any> = {}) => {
     let waited: Promise<unknown> = Promise.resolve()
@@ -148,17 +153,23 @@ describe("public/sw.js (the worker for /)", () => {
     const sw = loadSw()
     await sw.fire("install")
     expect(sw.added).toEqual(["/offline.html"])
-    expect([...sw.cacheStore.keys()]).toEqual(["dpdp-public-v1"])
+    expect([...sw.cacheStore.keys()]).toEqual(["dpdp-public-v2"])
     expect(sw.state().skipped).toBe(true)
+  })
+
+  test("the kept copy is not marked redirected: a browser refuses a redirected answer to a page load", async () => {
+    const sw = loadSw()
+    await sw.fire("install")
+    expect(sw.cacheStore.get("dpdp-public-v2")!.get("/offline.html")).toBe("cached:/offline.html")
   })
 
   test("activate removes only older public caches and claims the open pages", async () => {
     const sw = loadSw()
     await sw.fire("install")
-    sw.cacheStore.set("dpdp-public-v0", new Map())
+    sw.cacheStore.set("dpdp-public-v1", new Map())
     sw.cacheStore.set("dpdp-app-abc123", new Map()) // the signed-in app's own cache: not ours to touch
     await sw.fire("activate")
-    expect([...sw.cacheStore.keys()].sort()).toEqual(["dpdp-app-abc123", "dpdp-public-v1"])
+    expect([...sw.cacheStore.keys()].sort()).toEqual(["dpdp-app-abc123", "dpdp-public-v2"])
     expect(sw.state().claimed).toBe(true)
   })
 
@@ -212,8 +223,8 @@ describe("public/sw.js (the worker for /)", () => {
 
   test("the source names every private prefix, stores nothing but the offline page, and has no storage, cookie or absolute address", () => {
     for (const priv of PRIVATE_PAGES) expect(swSource.includes(`"${priv.prefix}"`), priv.prefix).toBe(true)
-    expect((swSource.match(/cache\.add\(/g) ?? []).length).toBe(1)
-    for (const bad of ["addAll(", ".put(", "indexedDB", "localStorage", "document.cookie", "XMLHttpRequest", "sendBeacon", "http://", "https://"]) expect(swSource.includes(bad), bad).toBe(false)
+    expect((swSource.match(/\.put\(/g) ?? []).length).toBe(1)
+    for (const bad of ["addAll(", "cache.add(", "indexedDB", "localStorage", "document.cookie", "XMLHttpRequest", "sendBeacon", "http://", "https://"]) expect(swSource.includes(bad), bad).toBe(false)
   })
 })
 

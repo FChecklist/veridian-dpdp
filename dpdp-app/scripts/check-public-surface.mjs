@@ -616,8 +616,8 @@ if (has("sw.js")) {
   const sw = read("sw.js")
   for (const priv of PRIVATE_PAGES) expect(sw.includes(`"${priv.prefix}"`), `sw.js does not name the private prefix ${priv.prefix} (it must pass it through untouched)`)
   expect(sw.includes("isPrivate(url.pathname)") && /if \(isPrivate\(url\.pathname\)\) return/.test(sw), "sw.js must return before respondWith for a private path")
-  expect((sw.match(/cache\.add\(/g) ?? []).length === 1 && sw.includes('const OFFLINE = "/offline.html"'), "sw.js must precache exactly one file, /offline.html")
-  for (const bad of ["addAll(", "cache.put(", ".put(", "XMLHttpRequest", "sendBeacon", "indexedDB", "localStorage", "document.cookie", "http://", "https://"]) {
+  expect((sw.match(/\.put\(/g) ?? []).length === 1 && sw.includes(".put(OFFLINE, copy)") && sw.includes('const OFFLINE = "/offline.html"'), "sw.js must precache exactly one file, /offline.html")
+  for (const bad of ["addAll(", "cache.add(", "XMLHttpRequest", "sendBeacon", "indexedDB", "localStorage", "document.cookie", "http://", "https://"]) {
     expect(!sw.includes(bad), `sw.js uses ${bad} -- the public worker keeps only the offline page and stores nothing else`)
   }
   expect(!/respondWith\(\s*caches\.match\(\s*req/.test(sw), "sw.js must not answer a request from the cache (offline page only, after a failed fetch)")

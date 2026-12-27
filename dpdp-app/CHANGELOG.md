@@ -2,7 +2,12 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased - DPD-16 (no version bump, not deployed)
+## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
+
+- Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
+- Also covers DPD-16 (PR #106), already deployed: private pages now get only `Referrer-Policy: no-referrer`.
+
+### DPD-16 detail
 
 - Fixed: private pages (/app/, /p/, /act/, /unsubscribe/, /copy/, /console/ and the other private prefixes) were sent two Referrer-Policy values. Each now gets only `no-referrer`. No other header changes.
 - Cause: `_headers` wrote each private path twice and Cloudflare Pages keeps only the last block for a path, so the detach line was lost. Each pair is now one block, and the header model and tests follow the same rule.
