@@ -17,6 +17,8 @@ export type Deps = {
   /** Send one plain mail. Throws on failure. null = mail is not configured (dry run: nothing is marked as sent). */
   send: ((to: string, subject: string, text: string, html: string, idempotencyKey: string) => Promise<void>) | null
   appOrigin: string
+  /** true when the caller asked for a dry run: no log rows are deleted. */
+  noPurge?: boolean
   now: () => number
 }
 
@@ -145,7 +147,7 @@ export async function runDaily(d: Deps): Promise<Report> {
       for (const n of plan.notices) {
         const key = `${n.orgId}|${n.rowDay}`
         const reachable = n.recipients.some((r) => isDeliverable(r.trim().toLowerCase()))
-        if (!failedFor.has(key) && (sentKeys.has(key) || !reachable)) {
+        if (!d.noPurge && !failedFor.has(key) && (sentKeys.has(key) || !reachable)) {
           // Nobody reachable at all: mark it so the deletion rule (day 365, or day 395 at the latest) is not held up by an address that will never work.
           const m = await d.rpc("dpdp_audit_mark_notice_sent", { p_org: n.orgId, p_row_day: n.rowDay, p_recipients: sentEmails.get(key)?.length ?? 0, p_emails: sentEmails.get(key) ?? [] })
           if (!m.error) rep.notices.batchesMarked++
@@ -154,7 +156,7 @@ export async function runDaily(d: Deps): Promise<Report> {
     }
 
     rep.purges.orgs = plan.purges.length
-    for (const p of plan.purges) {
+    for (const p of d.noPurge ? [] : plan.purges) {
       const r = await d.rpc("dpdp_audit_purge", { p_org: p.orgId, p_through_day: p.throughDay })
       if (r.error) { rep.purges.failed++; rep.errors.push(`purge ${p.orgId}: ${r.error.message}`); continue }
       const out = r.data as { purged: boolean; rows?: number }

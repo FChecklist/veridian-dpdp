@@ -155,7 +155,7 @@ function loginMethodOf(claims: Record<string, unknown>): string | null {
 }
 
 function baseInput(req: Request, body: Record<string, unknown>): Pick<AuditInput, "net" | "client" | "sessionId"> {
-  const net = netFromHeaders(req.headers)
+  const net = netFromHeaders(req.headers, false)
   return {
     net: { ...net, deviceId: strOrNull(body.device_id) ?? req.headers.get("x-device-id") },
     client: { time: strOrNull(body.client_time) ?? req.headers.get("x-client-time"), timeZone: strOrNull(body.client_tz) ?? req.headers.get("x-client-tz") },
@@ -276,7 +276,7 @@ async function download(req: Request, d: Deps, url: URL, caller: Caller, writer:
   const logged = await writer.append({
     orgId: m.orgId, eventType: "download_export", outcome: "ok", actorType: "human", actorUserId: caller.identityId, actorRole: m.level, actorEmail: caller.email,
     details: { scope, rows: rows.length, from, to, more }, refHash: String(body.verification_hash), sessionId: typeof caller.claims.session_id === "string" ? caller.claims.session_id : null,
-    loginMethod: loginMethodOf(caller.claims), net: netFromHeaders(req.headers),
+    loginMethod: loginMethodOf(caller.claims), net: netFromHeaders(req.headers, false),
   })
   if (!logged.ok) return fail(500, "The download could not be recorded, so it was not issued. Try again in a minute.")
   const name = `dpdp-audit-log-${scope === "own" ? "mine" : "organisation"}-${new Date(d.now()).toISOString().slice(0, 10)}.json`
@@ -379,7 +379,7 @@ async function staffRead(req: Request, d: Deps, caller: Caller, writer: ReturnTy
   for (const r of rows) full.push(await fullRow(ring, r as unknown as StoredRow))
   await d.rpc("dpdp_audit_staff_finish", { p_log_id: logId, p_rows: full.length })
   // The read is also on the organisation's own chain, so its owner can see that the platform looked.
-  await writer.append({ orgId: org, eventType: "staff_read", actorType: "human", actorUserId: null, actorRole: "platform_owner", details: { access_log_id: logId, rows: full.length, reason_recorded: true }, net: netFromHeaders(req.headers) })
+  await writer.append({ orgId: org, eventType: "staff_read", actorType: "human", actorUserId: null, actorRole: "platform_owner", details: { access_log_id: logId, rows: full.length, reason_recorded: true }, net: netFromHeaders(req.headers, false) })
   return json({ accessLogId: logId, rows: full.length, items: full }, 200, { "x-internal": "1" })
 }
 

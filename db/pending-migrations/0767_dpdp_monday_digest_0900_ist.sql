@@ -22,6 +22,12 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- Guard: the file stops here unless the owner's yes is passed in: psql -v owner_approved_0767=1 -f <this file>
+\if :{?owner_approved_0767}
+\else
+do $guard$ begin raise exception '0767 is a proposal: run it only after the owner says yes, with -v owner_approved_0767=1'; end $guard$;
+\endif
+
 -- alter_job changes only the schedule. The job's command is not touched.
 -- If a job name is missing, the subquery returns null and the run stops
 -- here (ON_ERROR_STOP), so nothing is changed half-way.

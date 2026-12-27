@@ -42,13 +42,13 @@ export function makeWriter(rpc: Rpc, ring: () => Promise<KeyRing>, now: () => nu
 }
 
 /** The caller's network facts from the request headers: the address Cloudflare / the gateway saw, never one the body claims. */
-export function netFromHeaders(h: { get(n: string): string | null }): { ip: string | null; country: string | null; asn: string | null; userAgent: string | null } {
+export function netFromHeaders(h: { get(n: string): string | null }, trustProxyHeaders = true): { ip: string | null; country: string | null; asn: string | null; userAgent: string | null } {
   const fwd = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || null
   return {
     // The Pages proxy forwards the address it saw as x-dpdp-client-ip (WO-DPDP-013); a direct call has Cloudflare's own header or the first forwarded hop.
-    ip: h.get("x-dpdp-client-ip") || h.get("cf-connecting-ip") || fwd || h.get("x-real-ip") || null,
-    country: (h.get("x-dpdp-client-country") || h.get("cf-ipcountry") || "").slice(0, 2).toUpperCase() || null,
-    asn: h.get("x-dpdp-client-asn") || null,
+    ip: (trustProxyHeaders ? h.get("x-dpdp-client-ip") : null) || h.get("cf-connecting-ip") || fwd || h.get("x-real-ip") || null,
+    country: ((trustProxyHeaders ? h.get("x-dpdp-client-country") : null) || h.get("cf-ipcountry") || "").slice(0, 2).toUpperCase() || null,
+    asn: (trustProxyHeaders ? h.get("x-dpdp-client-asn") : null) || null,
     userAgent: h.get("user-agent"),
   }
 }

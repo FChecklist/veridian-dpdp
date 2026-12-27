@@ -66,6 +66,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return { data, error: error ? { code: error.code ?? undefined, message: error.message } : null }
     },
     send: RESEND_API_KEY && !dry ? sendMail : null,
+    noPurge: dry,
     appOrigin: APP_ORIGIN,
     now: () => Date.now(),
   })

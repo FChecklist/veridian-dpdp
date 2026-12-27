@@ -426,7 +426,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   if (overrideError) return finish(overrideError)
-  if (!begun.error && isRateLimited(begun.data.callsLastMinute)) {
+  // Without the call log the per-link limit cannot be checked, so the call is refused rather than served unlimited.
+  if (begun.error) return finish(fail(503, "Temporarily unavailable. Try again in a minute."))
+  if (isRateLimited(begun.data.callsLastMinute)) {
     return finish(fail(429, `Over the rate limit (${RATE_LIMIT.perMinute} calls per minute per link). Wait a minute.`))
   }
   const allowed = methodsFor(route)

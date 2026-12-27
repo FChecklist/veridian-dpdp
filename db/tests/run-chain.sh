@@ -130,8 +130,8 @@ apply_file "$up765"
 echo "== 0766 up, 0767 up (each applied twice)"
 apply_file "$up766"
 apply_file "$up766"
-apply_file "$up767"
-apply_file "$up767"
+# 0767 stops unless the approval variable is passed (throwaway database only).
+for _ in 1 2; do psql_run -v owner_approved_0767=1 -f "$up767"; done
 # 0770: app_runtime and service_role may not change or delete History rows (D-EVENT). Applied twice.
 up770="$root/db/pending-migrations/0770_dpdp_event_append_only.sql"
 down770="$root/db/pending-migrations/down/0770_dpdp_event_append_only.down.sql"

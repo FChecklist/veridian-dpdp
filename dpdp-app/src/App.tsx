@@ -10,7 +10,7 @@ import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
-import { clearJoin, firstSeenAt, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
+import { clearJoin, firstSeenAt, forgetEmail, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
 import { PaymentDue } from "./components/PaymentDue"
 import { JoinRequests } from "./components/JoinRequests"
 import { AwaitingApproval } from "./components/AwaitingApproval"
@@ -346,6 +346,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     await store?.wipe().catch(() => {})
     await client.auth.signOut()
     forgetLoginReport()
+    forgetEmail()
     orgRef.current = null
     orgIsHint.current = false
     forgetOrgHint()
