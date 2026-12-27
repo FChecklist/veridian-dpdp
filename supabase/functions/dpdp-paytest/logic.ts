@@ -93,6 +93,36 @@ export function balanceStep(a: MnpAnswer | null): Step {
   return step(6, a.body.balance === 0, `Balance ${a.body.balance}.`)
 }
 
+/** A step never shows PASS after an earlier one failed: for example, a balance of 0 proves nothing if the credit was never added. */
+export function inOrder(list: Step[]): Step[] {
+  let failed = 0
+  return list.map((s) => {
+    if (failed) return s.pass ? { ...s, pass: false, detail: `${s.detail} Not counted: step ${failed} failed.` } : s
+    if (!s.pass) failed = s.n
+    return s
+  })
+}
+
+/** Reads the request body but stops as soon as it passes the limit, so a huge request is never held in memory. null = too large. */
+export async function readLimited(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) return null
+  const reader = req.body?.getReader()
+  if (!reader) return ""
+  const text = new TextDecoder()
+  let size = 0
+  let out = ""
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return out + text.decode()
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    out += text.decode(value, { stream: true })
+  }
+}
+
 export type Answer = { status: number; body: Record<string, unknown> }
 
 /** The one handler for POST /quote, /start and /confirm. Gate order: switch, then settings, then signed-in owner. */
@@ -135,7 +165,7 @@ export async function handle(path: string, authHeader: string, body: unknown, de
     if (!ids.every((x) => typeof x === "string" && x.length > 0 && x.length <= 200)) return { status: 400, body: { error: "The payment window's answer is incomplete." } }
     const confirmed = confirmSteps(await call("POST", "/v1/game_pay/confirm", { order_ref: ref.orderRef, razorpay_order_id: ids[0], razorpay_payment_id: ids[1], razorpay_signature: ids[2] }))
     const balance = balanceStep(await quoteOf(ref.orderRef, email, ref.currency))
-    return { status: 200, body: { steps: [...confirmed, balance] } }
+    return { status: 200, body: { steps: inOrder([...confirmed, balance]) } }
   }
 
   return { status: 404, body: { error: "No such step." } }

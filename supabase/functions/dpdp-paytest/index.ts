@@ -7,7 +7,7 @@
 // Platform-injected: SUPABASE_URL, SUPABASE_ANON_KEY. No database migration.
 import { createClient } from "npm:@supabase/supabase-js@2"
 import { corsHeadersFor } from "../dpdp-pay/logic.ts"
-import { type Deps, handle } from "./logic.ts"
+import { type Deps, handle, readLimited } from "./logic.ts"
 import { mnpClient } from "./mnp.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
@@ -28,8 +28,8 @@ Deno.serve(async (req: Request) => {
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } })
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
   if (req.method !== "POST") return json(405, { error: "POST only" })
-  const raw = await req.text()
-  if (raw.length > 4096) return json(413, { error: "Request too large" })
+  const raw = await readLimited(req, 4096)
+  if (raw === null) return json(413, { error: "Request too large" })
   let body: unknown = null
   try { body = JSON.parse(raw) } catch { /* handled as an empty request */ }
   const cfg = { url: env("MNP_URL"), keyId: env("MNP_KEY_ID"), secret: env("MNP_KEY_SECRET") }

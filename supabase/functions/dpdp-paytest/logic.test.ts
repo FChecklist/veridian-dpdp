@@ -2,7 +2,7 @@
 // Purpose: tests of the payment test's rules against a stand-in Moneypenny (same answer shapes as moneypenny src/gamepay.js). No network, no money.
 import { describe, expect, test } from "bun:test"
 import { createHash, createHmac } from "node:crypto"
-import { type Deps, handle, testEmail } from "./logic.ts"
+import { type Deps, handle, readLimited, testEmail } from "./logic.ts"
 import { type MnpCall, mnpClient, sign } from "./mnp.ts"
 
 const RUN = "0123456789ab"
@@ -84,6 +84,17 @@ describe("failures", () => {
   test("a balance left over fails step 1", async () => {
     expect(steps(await handle("quote", "Bearer t", { currency: "INR" }, deps(fakeMnp({ balance: 100 }).mnp)))).toEqual([[1, false]])
   })
+  test("steps 5 and 6 never pass when the credit step failed", async () => {
+    // Moneypenny says the item is paid and the balance is 0, but no credit was added: nothing after step 4 may pass.
+    const noCredit: MnpCall = async (method) => ({ status: 200, body: method === "GET" ? { ok: true, balance: 0 } : { ok: true, paid: true, hold_id: "h1", credited: 0 } })
+    const c = await handle("confirm", "Bearer t", { order_ref: `DPDPT-INR-${RUN}`, ...ids }, deps(noCredit))
+    expect(steps(c)).toEqual([[4, false], [5, false], [6, false]])
+    expect((c.body.steps as any)[2].detail).toContain("step 4 failed")
+  })
+  test("step 6 does not pass when the credit was not spent", async () => {
+    const unspent: MnpCall = async (method) => ({ status: 200, body: method === "GET" ? { ok: true, balance: 0 } : { ok: true, paid: false, credited: 100 } })
+    expect(steps(await handle("confirm", "Bearer t", { order_ref: `DPDPT-INR-${RUN}`, ...ids }, deps(unspent)))).toEqual([[4, true], [5, false], [6, false]])
+  })
   test("payer mismatch, and no answer at all", async () => {
     const refuse: MnpCall = async () => ({ status: 409, body: { ok: false, error: { code: "payer_mismatch" } } })
     const c = await handle("confirm", "Bearer t", { order_ref: `DPDPT-INR-${RUN}`, ...ids }, deps(refuse))
@@ -104,6 +115,16 @@ describe("failures", () => {
 test("the test address is the owner's own mailbox with a tag per run, at most 64 characters before the @", () => {
   expect(testEmail("Owner+x@Example.com", RUN)).toBe(`owner+dpdpt-${RUN}@example.com`)
   expect(testEmail(`${"a".repeat(64)}@example.com`, RUN)!.split("@")[0].length).toBe(64)
+})
+
+test("a request over the limit is refused without reading all of it", async () => {
+  const post = (body: BodyInit, headers: Record<string, string> = {}) => new Request("https://x.test/", { method: "POST", body, headers })
+  expect(await readLimited(post('{"a":1}'), 4096)).toBe('{"a":1}')
+  expect(await readLimited(post("x", { "content-length": "5000" }), 4096)).toBeNull()
+  let pulls = 0
+  const endless = new ReadableStream({ pull: (c) => { pulls++; c.enqueue(new Uint8Array(1024)) } })
+  expect(await readLimited(post(endless), 4096)).toBeNull()
+  expect(pulls).toBeLessThan(10)
 })
 
 test("signature matches Moneypenny's rule and the headers are sent", async () => {
