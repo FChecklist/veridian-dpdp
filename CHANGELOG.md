@@ -4,9 +4,10 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
-## Unreleased - public pages: offline reload (no version bump, not deployed)
+## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
 
-- Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect.
+- Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
+- Also covers DPD-16 (PR #106), already deployed: private pages now get only `Referrer-Policy: no-referrer`.
 
 ## 0.6.1 - not released yet (PATCH) - CHG-DPDP-20261227-001 (27 Dec 2026)
 
