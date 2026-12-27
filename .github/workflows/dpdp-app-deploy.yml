@@ -1,9 +1,9 @@
-# DISABLED-IN-COPY: the old repo (FChecklist/compliance-tracker) still runs this; enable only after the owner approves the switch-over
+# Deploys are made from this repository, started by hand. The old copy in FChecklist/compliance-tracker is disabled.
 # WO-DPDP-011 Step 7: "deploy on merge to main -- to Cloudflare only".
-# Ready, not live: this job does NOTHING until the owner adds the two
+# If any of the settings below is missing, this job does nothing: it needs the two
 # Cloudflare secrets (CLOUDFLARE_API_TOKEN with Pages:Edit, and
 # CLOUDFLARE_ACCOUNT_ID) and the two PUBLIC build variables
-# (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) to this repository. Until then
+# (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) in this repository. Without them
 # every run prints the skip line and exits green. Vercel is never touched
 # by this workflow, and vercel.json's ignoreCommand keeps every Vercel
 # build skipped regardless. See dpdp-app/DEPLOY.md for the whole procedure.
