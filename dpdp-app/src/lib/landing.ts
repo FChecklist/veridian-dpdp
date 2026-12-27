@@ -235,6 +235,15 @@ export function rememberEmail(email: string): void {
   }
 }
 
+/** Sign-out removes the remembered address from this device. */
+export function forgetEmail(): void {
+  try {
+    localStorage.removeItem(EMAIL_KEY)
+  } catch {
+    // storage is a convenience here, never a requirement
+  }
+}
+
 export function recallEmail(): string | null {
   try {
     return localStorage.getItem(EMAIL_KEY)

@@ -16,12 +16,14 @@ on:
     paths:
       - "dpdp-app/**"
       - "supabase/functions/**"
+      - "workers/**"
       - ".github/workflows/dpdp-app-ci.yml"
   push:
     branches: [main]
     paths:
       - "dpdp-app/**"
       - "supabase/functions/**"
+      - "workers/**"
       - ".github/workflows/dpdp-app-ci.yml"
 
 concurrency:
@@ -89,6 +91,13 @@ jobs:
       - name: Edge Function tests
         working-directory: .
         run: bun test ./supabase/functions
+
+      - name: Inbound mail Worker tests
+        working-directory: workers/dpdp-inbound-mail
+        run: |
+          bun install --frozen-lockfile
+          # pipeline.test.ts needs a database package this folder does not declare, so it is not run here.
+          bun test ./src/handler.test.ts ./src/text.test.ts
 
       - name: Build with placeholder public credentials
         env:

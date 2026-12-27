@@ -165,10 +165,10 @@ async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unkno
 async function mintSignInLink(sb: SupabaseClient, email: string): Promise<string | null> {
   try {
     const { data, error } = await sb.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: `${APP_ORIGIN}/app/` } })
-    if (error) { console.warn(`generateLink failed for ${email}: ${error.message}`); return null }
+    if (error) { console.warn(`generateLink failed: ${error.message.split(email).join("(address)")}`); return null }
     return data?.properties?.action_link ?? null
   } catch (e) {
-    console.warn(`generateLink threw for ${email}: ${e instanceof Error ? e.message : String(e)}`)
+    console.warn(`generateLink threw: ${(e instanceof Error ? e.message : String(e)).split(email).join("(address)")}`)
     return null
   }
 }
