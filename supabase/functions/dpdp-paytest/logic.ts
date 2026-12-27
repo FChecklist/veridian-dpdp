@@ -29,7 +29,8 @@ export type Deps = {
   newRunId?: () => string
 }
 
-const REF = /^DPDPT-(INR|USD)-([0-9a-f]{12})$/
+const CODES = ["INR", "USD"]
+const REF = new RegExp(`^DPDPT-(${CODES.join("|")})-([0-9a-f]{12})$`)
 
 export function parseOrderRef(v: unknown): { orderRef: string; currency: Currency; runId: string } | null {
   const m = typeof v === "string" ? REF.exec(v) : null

@@ -13,6 +13,6 @@ describe("/paytest/", () => {
     expect([...PUBLIC_PAGES.map((p) => p.path), ...PRIVATE_PAGES.map((p) => p.prefix)]).not.toContain("/paytest/")
   })
   test("the footer link is there while the test is on", () => {
-    expect(read("index.html")).toContain('<a href="/paytest/">₹1 test</a>')
+    expect(read("index.html")).toContain('<a href="/paytest/">Payment test</a>')
   })
 })

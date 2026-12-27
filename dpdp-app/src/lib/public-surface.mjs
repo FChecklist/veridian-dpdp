@@ -147,7 +147,7 @@ export const FAMILY_LINKS = [
 ]
 /** TEMPORARY (CHG-DPDP-20261227-001, owner order 27 Dec 2026): the one footer link to the owner-only payment test page. It is the only exception to the
  * 0.2.2 rule above; the page refuses everyone but the platform owner. Remove this, the link and /paytest/ when the test is done. */
-export const TEMP_PAYTEST_LINK = '<a href="/paytest/">₹1 test</a>'
+export const TEMP_PAYTEST_LINK = '<a href="/paytest/">Payment test</a>'
 export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,

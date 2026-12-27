@@ -6,7 +6,7 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.6.1 - not released yet (PATCH) - CHG-DPDP-20261227-001 (27 Dec 2026)
 
-- What: a temporary owner-only payment test page `/paytest/` (₹1 and US$ 1, six PASS/FAIL steps) and a temporary footer link "₹1 test".
+- What: a temporary owner-only payment test page `/paytest/` (₹1 and US$ 1, six PASS/FAIL steps) and a temporary footer link "Payment test".
 - Why: owner order, 27 Dec 2026, to test payment end to end without changing any existing payment flow. It is the one exception to the 0.2.2 rule of no public payment-test link.
 - Where: new Edge Function `supabase/functions/dpdp-paytest`, `dpdp-app/paytest/`, `dpdp-app/src/components/PaymentTest.tsx`, footers. `dpdp-pay`, prices and firm billing are unchanged. No migration.
 - How: signed-in platform owner -> `dpdp-paytest` -> Moneypenny `game_pay` -> the payment service and the existing pay window.
