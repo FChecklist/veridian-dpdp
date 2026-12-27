@@ -90,7 +90,7 @@ describe("VP-8 + owner ruling X8: only India, never the address or a personal Gm
       expect(html, p.source).toContain("IT SERVICES BY RAJAT AGARWAL")
       expect(html, p.source).toContain("dpdp@veridian-aios.com")
     }
-    expect(read("public/terms/index.html")).toContain("the courts in India have exclusive jurisdiction")
+    expect(read("public/terms/index.html")).toContain("the courts in New Delhi, India have exclusive jurisdiction")
   })
 })
 
@@ -258,7 +258,7 @@ describe("the audit round of 2 Dec 2026: kind notice wording, delete never erase
     expect(read("public/disclaimer/index.html")).toContain("Version 1.1 · Effective 2 December 2026")
     const terms = read("public/terms/index.html")
     expect(terms).toContain("Version 2026-10-13")
-    expect(terms).toContain("Notice and place wording updated 2 December 2026")
+    expect(terms).toContain("Notice and place wording updated 27 December 2026")
   })
 
   test("the partner-terms screen says that pressing Continue records the acceptance", () => {

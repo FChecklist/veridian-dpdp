@@ -7,6 +7,10 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - Released 25 Dec 2026: migrations 0798 to 0805 applied to the live database; functions dpdp-monday-email, dpdp-inbound-mail, dpdp-lifecycle-email, dpdp-pay and the app deployed. The entries below that say not applied or not deployed describe the state when they were written.
 - Public pages: the "online payment is not switched on" wording is removed (owner order, 25 Dec 2026).
 
+## Unreleased - CHG-DPDP-20261227-001 (no version bump, not deployed)
+
+- Terms clause 14 (arbitration seat and courts) and the Disclaimer now name New Delhi, India (owner answer of 27 Dec 2026). Files: dpdp-app/public/terms/index.html, dpdp-app/public/disclaimer/index.html, and the pinned test. The Terms consent version stays 2026-10-13.
+
 ## Unreleased - CHG-DPDP-20261225-003 (no version bump, not deployed)
 
 - Changed: after the payment window, the app and `dpdp-pay/verify` use one sentence when a payment cannot be confirmed, and the payment screens do not ask to pay again beside it. The frame's messages from before a payment window opens keep their own words.
