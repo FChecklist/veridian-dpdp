@@ -56,6 +56,22 @@ export async function keyRingFrom(get: (name: string) => string | undefined): Pr
   return { current, byId }
 }
 
+/**
+ * A key ring that is built once and then reused. A failed build is not remembered: the next call tries again, so a setting that is added or corrected
+ * later is picked up without a restart.
+ */
+export function cachedKeyRing(get: (name: string) => string | undefined): () => Promise<KeyRing> {
+  let pending: Promise<KeyRing> | null = null
+  return () => {
+    if (!pending) {
+      const attempt = keyRingFrom(get)
+      pending = attempt
+      attempt.catch(() => { if (pending === attempt) pending = null })
+    }
+    return pending
+  }
+}
+
 export const aadFor = (orgId: string, field: string): BufferSource => new TextEncoder().encode(`${orgId}|${field}`) as unknown as BufferSource
 
 export async function seal(ring: KeyRing, plain: string, orgId: string, field: string): Promise<string> {
