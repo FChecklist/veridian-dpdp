@@ -97,6 +97,8 @@ export function OwnerPaymentAdmin({ client }: { client: DpdpClient }) {
           }}
         >
           <p style={{ margin: "0 0 10px", fontWeight: 700, color: "var(--dpdp-ink)" }}>Payments awaiting confirmation</p>
+          {/* CHG-DPDP-20261228-CONSOLELINK: the platform owner's way to the temporary payment test. This panel renders for the platform owner only. */}
+          <p style={{ margin: "0 0 10px", fontSize: 12.5 }}><a href="/paytest/">Payment test (₹1 and US$ 1)</a></p>
           {claims.length === 0 && <p style={{ margin: 0, fontSize: 12.5 }}>Nothing waiting right now.</p>}
           {claims.map((c) => (
             <div key={c.orgId} style={{ border: "1px solid var(--dpdp-line)", borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}>
