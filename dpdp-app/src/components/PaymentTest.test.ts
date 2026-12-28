@@ -15,4 +15,9 @@ describe("/paytest/", () => {
   test("the footer link is there while the test is on", () => {
     expect(read("index.html")).toContain('<a href="/paytest/">Payment test</a>')
   })
+  test("the platform owner's panel inside the app links to it", () => {
+    const panel = read("src/components/OwnerPaymentAdmin.tsx")
+    expect(panel).toContain('<a href="/paytest/">Payment test (₹1 and US$ 1)</a>')
+    expect(panel.indexOf("if (!isAdmin) return null")).toBeLessThan(panel.indexOf('href="/paytest/"'))
+  })
 })
