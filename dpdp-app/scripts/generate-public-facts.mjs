@@ -492,6 +492,7 @@ function partnerTermsPage(facts) {
     `  <p class="lead">${esc(t.status_line)}</p>`,
     `  <p class="partner-note">${esc(t.lead)}</p>`,
     sectionsHtml([...t.sections, { h2: "The seller", paragraphs: companyLines(facts) }, { h2: "Contact", bullets: contactBullets(facts) }]),
+    `  <p class="partner-note">These terms were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.</p>`,
     `  <p class="partner-note"><a href="/partner/">${esc(t.back_link_text)}</a> · <a href="/terms/">Terms of Service</a></p>`,
     `  <!-- BEGIN generated: facts -->`,
     indent(factBlock(facts), 2),

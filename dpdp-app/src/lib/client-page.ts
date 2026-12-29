@@ -1,8 +1,8 @@
 /**
  * Project: DPDP (P07)   Change ID: CHG-DPDP-20261224-001   Date: 2026-12-24
  * Purpose: the read-only public page of one client, /o/<slug> (plan step DPDP-042).
- * DRAFT: the owner has NOT approved this wording or layout (DPDP-045). It is off unless the Pages variable
- * CLIENT_PAGES_ENABLED is exactly "on", it is noindex, and it shows a draft banner.
+ * It is off unless the Pages variable CLIENT_PAGES_ENABLED is exactly "on", and it is noindex.
+ * The note at the foot says who prepared the standard wording; the policy text itself is the client's own.
  * PURE (WHATWG Request/Response/fetch only) so `bun test` can drive it. It sends only the publishable key, never a session.
  */
 export type ClientPageEnv = { CLIENT_PAGES_ENABLED?: string; SUPABASE_ANON_KEY?: string; SUPABASE_URL?: string; PUBLIC_REQUEST_KEY?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET_KEY?: string }
@@ -31,7 +31,7 @@ const REQUEST_FORM = `<h2>Send a request</h2><form method="post"><p><label>What 
 const formConfigured = (env: ClientPageEnv) => !!(env.PUBLIC_REQUEST_KEY && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY)
 
 export const GRIEVANCE_TIMES = "We reply within 14 days. We resolve issues through mutual discussion within 90 days."
-export const DRAFT_BANNER = "Draft: the wording of this page has not been approved yet."
+export const WORDING_NOTE = "The standard wording of this page was drafted with AI and reviewed by the management of IT Services by Rajat Agarwal."
 const DEFAULT_URL = "https://pcrjmlpuqsbocqfwoxod.supabase.co"
 const HEADERS: Record<string, string> = {
   "Content-Type": "text/html; charset=utf-8",
@@ -49,7 +49,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 const shell = (title: string, body: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${title}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.5;color:#1a1a2e}.policy{white-space:pre-wrap;overflow-wrap:anywhere}.draft{border:2px dashed #8a5a00;padding:8px}@media print{button,#copied{display:none}body{max-width:none;padding:0}}</style></head>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.5;color:#1a1a2e}.policy{white-space:pre-wrap;overflow-wrap:anywhere}.note{font-size:.85rem;color:#555}@media print{button,#copied{display:none}body{max-width:none;padding:0}}</style></head>
 <body>${body}</body></html>`
 
 export function renderClientPage(c: PublicClient, siteKey?: string): string {
@@ -57,8 +57,9 @@ export function renderClientPage(c: PublicClient, siteKey?: string): string {
     ? `<h2>Grievance Officer</h2><p>${esc(c.officer.name)}${c.officer.designation ? `, ${esc(c.officer.designation)}` : ""}<br><a href="mailto:${esc(encodeURIComponent(c.officer.email).replace("%40", "@"))}">${esc(c.officer.email)}</a></p>`
     : ""
   const policy = c.policy ? `<h2>DPDP policy</h2><p>Version ${Number(c.policy.version)}, saved ${esc(c.policy.savedOn)}</p><div class="policy">${esc(c.policy.text)}</div>` : ""
-  return shell(`${esc(c.name)}: DPDP policy`, `<p class="draft">${DRAFT_BANNER}</p><h1>${esc(c.name)}</h1>${policy}${officer}<p>${GRIEVANCE_TIMES}</p>
+  return shell(`${esc(c.name)}: DPDP policy`, `<h1>${esc(c.name)}</h1>${policy}${officer}<p>${GRIEVANCE_TIMES}</p>
 ${siteKey ? REQUEST_FORM.replace("__SITE_KEY__", esc(siteKey)) : ""}
+<p class="note">${WORDING_NOTE}</p>
 <p><button type="button" id="copy">Copy link</button> <span id="copied" role="status"></span></p>
 <script>document.getElementById("copy").addEventListener("click",function(){navigator.clipboard.writeText(location.href).then(function(){document.getElementById("copied").textContent="Link copied."})})</script>`)
 }

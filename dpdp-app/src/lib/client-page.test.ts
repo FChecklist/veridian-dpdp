@@ -1,7 +1,7 @@
 /// <reference types="bun-types" />
 // Plan steps DPDP-042 and DPDP-043: the public client page is off by default, shows only published clients, and leaks nothing extra.
 import { describe, expect, test } from "bun:test"
-import { DRAFT_BANNER, GRIEVANCE_TIMES, renderClientPage, serveClientPage, type PublicClient } from "./client-page"
+import { WORDING_NOTE, GRIEVANCE_TIMES, renderClientPage, serveClientPage, type PublicClient } from "./client-page"
 
 const ORG: PublicClient = {
   name: "Fixture <Traders>",
@@ -19,7 +19,7 @@ describe("/o/<slug>", () => {
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow")
     expect(res.headers.get("cache-control")).toBe("no-store")
     const html = await res.text()
-    for (const s of ["Fixture &lt;Traders&gt;", "We keep what you give us.", "Fixture Officer, Director", "officer@fixture.test", GRIEVANCE_TIMES, DRAFT_BANNER, "Copy link", "@media print"]) expect(html).toContain(s)
+    for (const s of ["Fixture &lt;Traders&gt;", "We keep what you give us.", "Fixture Officer, Director", "officer@fixture.test", GRIEVANCE_TIMES, WORDING_NOTE, "Copy link", "@media print"]) expect(html).toContain(s)
     expect(html).not.toContain("<script>x</script>")
   })
   test("an unpublished or unknown slug is a 404", async () => {
