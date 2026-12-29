@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a throwaway Postgres database from the reference DPDP migrations in
 # filename order, then the ICP reference files 0761-0763, then applies the
-# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798, 0799, 0800 and 0801 (in number order), and runs the assertion files in db/tests.
+# pending migrations 0764 to 0787, 0790, 0793, 0795, 0797, 0798, 0799, 0800 and 0801, and 0802 on by glob (0806 included) (in number order), and runs the assertion files in db/tests.
 #
 # This is still a PARTIAL reconstruction, not the live build. The live sequence is
 # the global drizzle/ set in FChecklist/compliance-tracker. Two gaps remain:
