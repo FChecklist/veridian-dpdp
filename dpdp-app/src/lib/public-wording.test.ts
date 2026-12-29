@@ -46,6 +46,7 @@ const BANNED: Array<[string, RegExp]> = [
 
 /** "draft" as the AI assistant's plain verb/noun, exactly as the pages word it today. Lower case; matched against the whitespace-collapsed text. */
 const FEATURE_DRAFT_WORDS = [
+  "drafted with ai and reviewed by the management", // owner, 29 Dec 2026: the note at the foot of each legal page
   "read and draft", // the AI link: "a limited, expiring link to read and draft"
   "lists, drafts, emails, summaries, ai output", // the disclaimer: output of the Service depends on your input
   "draft items on your behalf", // the terms: what an AI you connect may do within the level you allow

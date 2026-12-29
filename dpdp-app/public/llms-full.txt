@@ -337,6 +337,7 @@ Not registered for GST. GST is not charged.
 ### Contact
 - Write to dpdp@veridian-aios.com and put the topic in the subject: Grievance, Data request, Sales or Partner
 - Grievance Officer: dpdp@veridian-aios.com (subject: Grievance)
+These terms were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.
 Back to Become a Sales Partner · Terms of Service
 ### What VERIDIAN (VERy INDIAN) is
 dpdp.veridian-aios.com is Indian software for running DPDP compliance, purpose-built for the Digital Personal Data Protection Act 2023 and DPDP Rules 2025, for CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs.
