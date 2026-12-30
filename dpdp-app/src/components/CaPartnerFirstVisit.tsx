@@ -1,7 +1,7 @@
 import "./onepage/dpdp-onepage-tokens.css"
 import { useState, useTransition } from "react"
 import type { CaClient } from "@/lib/api"
-import { AddClientForm, type NewClient } from "./CaClients"
+import { AddClientForm, type AddResult, type NewClient } from "./CaClients"
 import { GuidedError } from "@/components/GuidedError"
 import { ClientAdded } from "@/components/ClientMessage"
 import { useKeptState, useStepState } from "@/lib/kept-state"
@@ -28,7 +28,7 @@ export function CaPartnerFirstVisit({
   jobCount: number
   clients: CaClient[]
   refetch: () => Promise<void>
-  onCreate: (c: NewClient) => Promise<void>
+  onCreate: (c: NewClient) => Promise<AddResult>
   onAcknowledge: () => Promise<void>
   onNotMe: () => Promise<void>
 }) {

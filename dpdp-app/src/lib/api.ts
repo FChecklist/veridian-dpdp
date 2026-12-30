@@ -410,10 +410,11 @@ export async function setClientOwner(client: DpdpClient, orgId: string, email: s
   if (error) throw new RpcFailure(error)
 }
 
-/** 0812 (DP-39): the owner's name and one firm colleague. Best effort: the client is already made. */
+/** 0812 (DP-39): the owner's name and one firm colleague. */
 export async function setClientContacts(client: DpdpClient, orgId: string, c: { ownerName?: string; colleagueName?: string; colleagueEmail?: string }): Promise<void> {
   if (!c.ownerName && !c.colleagueEmail) return
-  await client.rpc("dpdp_set_client_contacts", { p_org_id: orgId, p_owner_name: c.ownerName ?? "", p_colleague_name: c.colleagueName ?? "", p_colleague_email: c.colleagueEmail ?? "" })
+  const { error } = await client.rpc("dpdp_set_client_contacts", { p_org_id: orgId, p_owner_name: c.ownerName ?? "", p_colleague_name: c.colleagueName ?? "", p_colleague_email: c.colleagueEmail ?? "" })
+  if (error) throw new RpcFailure(error)
 }
 
 /** Who set this org up, and whether its owner has confirmed -- decides the owner's first screen. */

@@ -131,3 +131,21 @@ test("discovery answers by the e-mail link, then the firm dashboard shows them",
   await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
   await expect(page.getByTestId("firm-dashboard").getByText("Clients with answers")).toBeVisible()
 })
+
+// DP-39: the test data has no contacts function (as before migration 0812), so saving the colleague fails.
+test("a colleague that cannot be saved is told to the firm and what was typed is kept", async ({ page }) => {
+  await page.goto("/app/?mock=partner")
+  await page.getByRole("button", { name: "Next — my clients", exact: true }).click()
+  await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
+  await page.getByLabel("Client name", { exact: true }).fill("Joshi Motors")
+  await page.getByLabel("Owner’s email", { exact: true }).fill("owner@joshi.example")
+  await page.getByText("Add names and a colleague from your firm (optional)").click()
+  await page.getByLabel("Colleague’s email", { exact: true }).fill("owner@joshi.example")
+  await page.getByRole("button", { name: "Add a client", exact: true }).click()
+  await expect(page.getByText("is the same as the owner")).toBeVisible()
+  await page.getByLabel("Colleague’s email", { exact: true }).fill("colleague@firm.example")
+  await page.getByRole("button", { name: "Add a client", exact: true }).click()
+  await expect(page.getByText("The client was added, but your colleague")).toBeVisible()
+  await expect(page.getByLabel("Colleague’s email", { exact: true })).toHaveValue("colleague@firm.example")
+  await expect(page.getByRole("button", { name: "Try the colleague again", exact: true })).toBeVisible()
+})

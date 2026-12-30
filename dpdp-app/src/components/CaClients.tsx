@@ -21,12 +21,15 @@ const OWNER_INVITE_LABEL: Record<string, string> = { created: NOT_TOLD, queued: 
 // page, which re-reads dpdp_my_page for that org -- the static app's
 // equivalent of switchDpdpActiveOrg + router.refresh().
 
+export type ClientContacts = { ownerName?: string; colleagueName?: string; colleagueEmail?: string }
+/** Set when the client was added but the names or the colleague were not saved. */
+export type AddResult = void | { contactsError: string; retry: (c: ClientContacts) => Promise<void> }
 export type NewClient = { name: string; product: "firm" | "institution"; ownerEmail?: string; ownerName?: string; colleagueName?: string; colleagueEmail?: string }
 
 const input = { padding: "11px 13px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, background: "#fff", width: "100%" } as const
 const label = { fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", display: "block", marginBottom: 4 } as const
 
-export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCreate: (c: NewClient) => Promise<void>; onCancel?: () => void; onAdded?: (name: string) => void; refetch: () => Promise<void> }) {
+export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCreate: (c: NewClient) => Promise<AddResult>; onCancel?: () => void; onAdded?: (name: string) => void; refetch: () => Promise<void> }) {
   // DP-33: what was typed survives a refresh until the client is added or the form is dismissed.
   const [name, setName] = useKeptState("client-name", "")
   const [product, setProduct] = useKeptState<"firm" | "institution">("client-product", "firm")
@@ -38,9 +41,31 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
   const [colleagueName, setColleagueName] = useKeptState("client-colleague-name", "")
   const [colleagueEmail, setColleagueEmail] = useKeptState("client-colleague", "")
 
+  const [unsaved, setUnsaved] = useState<Exclude<AddResult, void> | null>(null)
+
+  function retryContacts() {
+    if (!unsaved) return
+    setError(null)
+    startTransition(async () => {
+      try {
+        await unsaved.retry({ ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleagueEmail.trim() })
+        setUnsaved(null)
+        forget()
+        await refetch()
+        onCancel?.()
+      } catch (err) {
+        setUnsaved({ ...unsaved, contactsError: err instanceof Error ? err.message : String(err) })
+      }
+    })
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (unsaved) {
+      retryContacts()
+      return
+    }
     if (!name.trim()) {
       setError("An organisation name is required")
       return
@@ -56,6 +81,14 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
       return
     }
     const colleague = colleagueEmail.trim()
+    if (colleague && colleague.toLowerCase() === owner.toLowerCase()) {
+      setError("The colleague’s email is the same as the owner’s. Give your colleague’s own email, or leave it empty.")
+      return
+    }
+    if (!colleague && colleagueName.trim()) {
+      setError("Type your colleague’s email too, or leave the name empty.")
+      return
+    }
     if (colleague && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(colleague)) {
       setError("That does not look like an email address — please fix it.")
       return
@@ -63,7 +96,17 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
     startTransition(async () => {
       try {
         const added = name.trim()
-        await onCreate({ name: added, product, ownerEmail: owner, ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleague })
+        const result = await onCreate({ name: added, product, ownerEmail: owner, ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleague })
+        if (result) {
+          // The client exists: drop its own entries so it cannot be added twice, keep the names and the colleague.
+          setName("")
+          setOwnerEmail("")
+          for (const k of ["client-name", "client-owner"]) dropKept(k)
+          setUnsaved(result)
+          onAdded?.(added)
+          await refetch()
+          return
+        }
         forget()
         onAdded?.(added)
         await refetch()
@@ -106,7 +149,7 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
         <input id="owner-email" name="owner-email" type="email" autoComplete="off" required value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} disabled={pending} placeholder="owner@client.example" style={input} />
         <div style={{ fontSize: 12.5, color: "var(--dpdp-ink3)", marginTop: 4 }}>They get the list you set up and a &ldquo;looks right — confirm&rdquo; screen on their first visit.</div>
       </div>
-      <details>
+      <details open={unsaved ? true : undefined}>
         <summary style={{ fontSize: 13.5, color: "var(--dpdp-v)", cursor: "pointer" }}>Add names and a colleague from your firm (optional)</summary>
         <div className="flex flex-col gap-2 mt-2">
           <input type="text" aria-label="Owner’s name" maxLength={120} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} disabled={pending} placeholder="Owner’s name" style={input} />
@@ -114,10 +157,12 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
           <input type="email" aria-label="Colleague’s email" autoComplete="off" value={colleagueEmail} onChange={(e) => setColleagueEmail(e.target.value)} disabled={pending} placeholder="colleague@yourfirm.example" style={input} />
         </div>
       </details>
+      {unsaved && <p role="alert" style={{ fontSize: 13.5, color: "var(--dpdp-r)", margin: 0 }}>The client was added, but your colleague and the names were not saved. Check your colleague’s email and try again.</p>}
+      {unsaved && <GuidedError message={unsaved.contactsError} />}
       {error && <GuidedError message={error} />}
       <div className="flex gap-2.5 items-center flex-wrap">
         <button type="submit" disabled={pending} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 14, padding: "11px 18px", borderRadius: 12, opacity: pending ? 0.6 : 1 }}>
-          {pending ? "Adding…" : "Add a client"}
+          {unsaved ? "Try the colleague again" : pending ? "Adding…" : "Add a client"}
         </button>
         {onCancel && (
           <button type="button" disabled={pending} onClick={() => { forget(); onCancel() }} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "11px 10px", textDecoration: "underline" }}>
@@ -218,7 +263,7 @@ export function CaClients({
   loadRisks?: () => Promise<ClientRisk[]>
   clients: CaClient[]
   onOpen: (orgId: string) => void
-  onCreate: (c: NewClient) => Promise<void>
+  onCreate: (c: NewClient) => Promise<AddResult>
   onBack: () => void
   refetch: () => Promise<void>
 }) {

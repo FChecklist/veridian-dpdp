@@ -25,7 +25,7 @@ import { FirstVisitWizard } from "./components/onepage/FirstVisitWizard"
 import { RoleWelcome } from "./components/onepage/RoleWelcome"
 import { NotMeWaiting } from "./components/onepage/NotMeWaiting"
 import { Timeline, type HistoryEntry } from "./components/onepage/Timeline"
-import { CaClients, type NewClient } from "./components/CaClients"
+import { CaClients, type AddResult, type ClientContacts, type NewClient } from "./components/CaClients"
 import { CaPartnerFirstVisit } from "./components/CaPartnerFirstVisit"
 import { OwnerReview } from "./components/OwnerReview"
 import { AiWorkLink } from "./components/AiWorkLink"
@@ -507,7 +507,12 @@ function Page({
   const [savedNote, setSavedNote] = useState<string | null>(null)
   const { org, viewer: v, rows } = page
   const viewer = viewerContext(v)
-  const createClient = async (c: NewClient) => { const made = await createClientOrg(client, c.name, c.product, c.ownerEmail); await setClientContacts(client, made.orgId, c) }
+  const createClient = async (c: NewClient): Promise<AddResult> => {
+    const made = await createClientOrg(client, c.name, c.product, c.ownerEmail)
+    const save = (k: ClientContacts) => setClientContacts(client, made.orgId, k)
+    // The client is made; a failure with the names or the colleague is told to the firm, which can try again.
+    try { await save(c) } catch (e) { return { contactsError: e instanceof Error ? e.message : String(e), retry: save } }
+  }
   const loadRisks = useCallback(() => fetchClientRisks(client), [client])
   // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
   // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.
