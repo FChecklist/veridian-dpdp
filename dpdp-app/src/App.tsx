@@ -1,3 +1,4 @@
+import { humanCheckOptions } from "./lib/human-check"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
@@ -308,7 +309,10 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   // by whether an auth.users row already exists.
   async function requestLink(address: string): Promise<string | null> {
     void noteSignInStart()
-    const { error } = await client.auth.signInWithOtp({ email: address, options: { emailRedirectTo: new URL("/app/", window.location.origin).href } })
+    // the optional human check: nothing is added while no site key is set
+    let check: { captchaToken?: string }
+    try { check = await humanCheckOptions() } catch (e) { return (e as Error).message }
+    const { error } = await client.auth.signInWithOtp({ email: address, options: { emailRedirectTo: new URL("/app/", window.location.origin).href, ...check } })
     if (error) return error.message
     rememberEmail(address)
     return null

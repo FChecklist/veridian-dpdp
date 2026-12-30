@@ -168,3 +168,7 @@ same in Bing Webmaster Tools.
 
 Cloudflare → Pages → Deployments → "Rollback to this deployment" on the previous
 production build (instant, no rebuild). Nothing on Vercel changes either way.
+
+## Optional human check (30 Dec 2026)
+
+Order matters: (1) set the repository variable `VITE_TURNSTILE_SITE_KEY`, deploy, and confirm that the box appears on the sign-in page; (2) only then switch captcha protection on in Supabase Auth, with the matching secret. The Supabase setting is project-wide. To go back, switch the Supabase setting off first.

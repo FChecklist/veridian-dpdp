@@ -101,9 +101,10 @@ async function formReady(url: string, key: string, fetchImpl: FetchLike): Promis
 
 async function isPerson(env: ClientPageEnv, answer: string, ip: string, fetchImpl: FetchLike): Promise<boolean> {
   if (!answer) return false
+  // a generous limit: a slow answer from the check service must not turn a real person away
   const res = await fetchImpl("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY ?? "", response: answer, remoteip: ip }).toString(), signal: AbortSignal.timeout(4000),
+    body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY ?? "", response: answer, remoteip: ip }).toString(), signal: AbortSignal.timeout(20_000),
   })
   return res.ok && ((await res.json()) as { success?: boolean }).success === true
 }
