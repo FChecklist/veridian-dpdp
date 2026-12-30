@@ -1,6 +1,6 @@
 // DPDP-027: the invite send path with a stub sender. No network, nothing sent.
 import { describe, expect, test } from "bun:test"
-import { type OwnerInviteDue, type OwnerInviteMessage, runOwnerInvites, runOwnerInviteSends } from "../../../supabase/functions/_shared/owner-invite"
+import { type OwnerInviteDue, type OwnerInviteMessage, hasLink, runOwnerInvites, runOwnerInviteSends } from "../../../supabase/functions/_shared/owner-invite"
 
 const due: OwnerInviteDue[] = [
   { membershipId: "m1", orgName: "Client One", firmName: "Firm", toEmail: "allowed@fixture.test", allowlisted: true },
@@ -33,12 +33,25 @@ describe("owner invite e-mail (real send, stubbed)", () => {
         taken.add(id)
         return { claimed: true, email: `${id}@fixture.test`, idempotencyKey: `k-${id}` }
       },
-      send: async (m: OwnerInviteMessage) => { if (m.membershipId === "m2") throw new Error("down"); sent.push(m.to) },
+      send: async (m: OwnerInviteMessage) => { if (m.membershipId === "m2") throw new Error("down"); sent.push(m.to); return "sent" as const },
       mark: async (id: string, status: string) => { marks.push(`${id}:${status}`) },
     }
-    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 1, skipped: 0, failed: 1 })
-    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 0, skipped: 2, failed: 0 })
+    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 1, skipped: 0, failed: 1, held: 0, refused: 0 })
+    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 0, skipped: 2, failed: 0, held: 0, refused: 0 })
     expect(sent).toEqual(["m1@fixture.test"])
     expect(marks).toEqual(["m1:sent", "m2:failed"])
+  })
+
+  test("a message the mail gate kept back is not recorded as sent; a name with a link is refused", async () => {
+    const marks: string[] = []
+    const deps = {
+      claim: async (id: string) => ({ claimed: true, email: `${id}@fixture.test`, idempotencyKey: id }),
+      send: async () => "held" as const,
+      mark: async (id: string, status: string) => { marks.push(`${id}:${status}`) },
+    }
+    const linked = [due[0], { ...due[1], firmName: "Pay at evil.com now" }]
+    expect(await runOwnerInviteSends(linked, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 0, skipped: 0, failed: 0, held: 1, refused: 1 })
+    expect(marks).toEqual(["m1:held", "m2:failed"])
+    expect(hasLink("Mehta & Co. (Delhi)")).toBe(false)
   })
 })

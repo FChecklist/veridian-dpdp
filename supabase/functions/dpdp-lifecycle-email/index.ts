@@ -32,6 +32,7 @@
 // "VERIDIAN AI DPDP <dpdp@veridian-aios.com>", class sales_chain (trial) / invoice (renewal), so a
 // reply is filed in the single inbox already labelled.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2"
+import { SUPPRESSED_MESSAGE_ID } from "../_shared/mail-gate.ts"
 import { buildOutbound, foreignSenderWarning, logOutbound, resolveFrom } from "../_shared/mail-outbound.ts"
 import type { MailClass } from "../_shared/mail-taxonomy.ts"
 import { type ReminderKind, REMINDER_KINDS, deliverClaimedReminder, isDeliverableAddress, reminderIdempotencyKey, renderBillingDue, renderReminder, rupees, sendViaResend } from "../_shared/billing-mail.ts"
@@ -149,7 +150,9 @@ async function runOwnerInviteSend(sb: SupabaseClient) {
       const out = buildOutbound("sales_chain", m.subject, { from: EMAIL_FROM })
       const html = `<p>${m.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p>`
       const messageId = await sendViaResend(RESEND_API_KEY, m.to, out, { subject: m.subject, text: m.text, html }, idempotencyKey)
+      if (messageId === SUPPRESSED_MESSAGE_ID) return "held"
       try { await logOutbound(sb, { ref: out.ref, cls: "sales_chain", to: m.to, subject: out.subject, providerMessageId: messageId || null, membershipId: m.membershipId, orgId: null }) } catch { /* the mail is sent */ }
+      return "sent"
     },
     mark: async (id, status) => {
       const { error: markErr } = await sb.rpc("dpdp_owner_invite_mark", { p_membership_id: id, p_status: status })
