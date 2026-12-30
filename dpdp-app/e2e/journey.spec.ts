@@ -148,4 +148,8 @@ test("a colleague that cannot be saved is told to the firm and what was typed is
   await expect(page.getByText("The client was added, but your colleague")).toBeVisible()
   await expect(page.getByLabel("Colleague’s email", { exact: true })).toHaveValue("colleague@firm.example")
   await expect(page.getByRole("button", { name: "Try the colleague again", exact: true })).toBeVisible()
+  // after a refresh, the next client starts with an empty colleague
+  await page.reload() // the open form is restored
+  await page.getByText("Add names and a colleague from your firm (optional)").click()
+  await expect(page.getByLabel("Colleague’s email", { exact: true })).toHaveValue("")
 })

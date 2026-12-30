@@ -5,7 +5,7 @@ import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { ClientAdded, CopyMessageButton } from "@/components/ClientMessage"
-import { dropKept, useKeptState } from "@/lib/kept-state"
+import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
 
@@ -30,6 +30,10 @@ const input = { padding: "11px 13px", border: "1px solid var(--dpdp-line)", bord
 const label = { fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", display: "block", marginBottom: 4 } as const
 
 export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCreate: (c: NewClient) => Promise<AddResult>; onCancel?: () => void; onAdded?: (name: string) => void; refetch: () => Promise<void> }) {
+  // A client that was added without its colleague saved: after a refresh, those names must not be carried to the next client.
+  useState(() => {
+    if (readKept("client-unsaved", false)) for (const k of ["client-unsaved", "client-owner-name", "client-colleague-name", "client-colleague"]) dropKept(k)
+  })
   // DP-33: what was typed survives a refresh until the client is added or the form is dismissed.
   const [name, setName] = useKeptState("client-name", "")
   const [product, setProduct] = useKeptState<"firm" | "institution">("client-product", "firm")
@@ -103,6 +107,7 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
           setOwnerEmail("")
           for (const k of ["client-name", "client-owner"]) dropKept(k)
           setUnsaved(result)
+          writeKept("client-unsaved", true)
           onAdded?.(added)
           await refetch()
           return
@@ -124,7 +129,7 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
     setOwnerName("")
     setColleagueName("")
     setColleagueEmail("")
-    for (const k of ["client-name", "client-product", "client-owner", "client-owner-name", "client-colleague-name", "client-colleague"]) dropKept(k)
+    for (const k of ["client-name", "client-product", "client-owner", "client-owner-name", "client-colleague-name", "client-colleague", "client-unsaved"]) dropKept(k)
   }
 
   return (
