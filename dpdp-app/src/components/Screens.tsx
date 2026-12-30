@@ -1,3 +1,4 @@
+import { useKeptState } from "@/lib/kept-state"
 import { FIRM_HERO } from "@/lib/price-config.mjs"
 import { useState, type FormEvent, type ReactNode } from "react"
 import "./onepage/dpdp-onepage-tokens.css"
@@ -272,14 +273,14 @@ export function OpenOrganisation({
   onSignOut: () => void
   plans?: PlanWirePayload[]
 }) {
-  const [name, setName] = useState("")
+  const [name, setName] = useKeptState("signup-name", "")
   const [product, setProduct] = useState<"firm" | "institution" | null>(orgDirect ? initialEdition : sendToPartnerDoor(initialEdition, orgDirect) ? null : "firm")
-  const [practice, setPractice] = useState<PracticeKind | "">("")
+  const [practice, setPractice] = useKeptState<PracticeKind | "">("signup-practice", "")
   // DP-36: three choices first; the rarer kinds are behind "Other professional practice".
-  const [otherKind, setOtherKind] = useState(false)
-  const [registration, setRegistration] = useState("")
-  const [billing, setBilling] = useState("")
-  const [more, setMore] = useState<Record<string, string>>({})
+  const [otherKind, setOtherKind] = useKeptState("signup-other-kind", false)
+  const [registration, setRegistration] = useKeptState("signup-registration", "")
+  const [billing, setBilling] = useKeptState("signup-billing", "")
+  const [more, setMore] = useKeptState<Record<string, string>>("signup-more", {})
   const [terms, setTerms] = useState(false) // K2: never pre-ticked
   const [mode, setMode] = useState("") // the officer's appointment type: never pre-filled
   const [slip, setSlip] = useState<string | null>(null)

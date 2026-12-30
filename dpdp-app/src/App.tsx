@@ -522,10 +522,10 @@ function Page({
   // -- with the two first-visit screens WO-010 never built slotted in where
   // that file's own comments said they were missing.
   let body: ReactNode
-  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && v.membershipId) {
+  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && !readKept(laterKey(org.id), false) && v.membershipId) {
     // WO-DPDP-010 §4: the owner's first visit -- their own 3-step wizard, or
     // the "looks right -- confirm" review when a CA set the org up for them.
-    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} />
+    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} onLater={() => { writeKept(laterKey(org.id), true); onView("clients") }} />
   } else if (viewer.kind === "ca" && viewer.caSub === "partner" && !v.firstVisitSeenAt && v.membershipId) {
     // WO-DPDP-010 §4: the CA partner's three steps.
     const jobCount = rows.filter((r) => r.by === v.email && !r.na).length
@@ -632,9 +632,10 @@ function Page({
 // the owner has not confirmed, the review screen replaces the wizard (the
 // CA already did the wizard's work), and dpdp_owner_confirm_setup stamps
 // both owner_confirmed_at and first_visit_seen_at.
+const laterKey = (orgId: string) => `own-list-later:${orgId}`
 const assignKey = (orgId: string, email: string) => `assign:${orgId}:${email}`
 
-function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void }) {
+function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void; onLater: () => void }) {
   const { org, viewer: v, rows } = page
   const [setup, setSetup] = useState<OrgSetupPayload | null>(null)
   const [areas, setAreas] = useState<Area[] | null>(null)
@@ -674,6 +675,7 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
     <FirstVisitWizard
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
       keepKey={`wizard:${org.id}:${v.email}`} assignOnly={assigning}
+      onLater={org.product === "firm" && !setup.setUpBy ? onLater : undefined}
       onSkip={assigning ? async () => { dropKept(keep); await refetch() } : undefined}
       onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep) }}
       payNote={<PackNudge client={client} orgId={org.id} />}

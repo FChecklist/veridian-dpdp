@@ -16,8 +16,10 @@ export type AreaAnswer = { emails: string; na: boolean }
 // error box instead of bubbling out of a server action. Copy is verbatim
 // from the Next.js version.
 export function FirstVisitWizard({
-  orgName, rows, areas, ownerEmail, refetch, onComplete, payNote, keepKey, assignOnly, onSkip,
+  orgName, rows, areas, ownerEmail, refetch, onComplete, payNote, keepKey, assignOnly, onSkip, onLater,
 }: {
+  /** DP-08: a new firm may add its first client first; its own list waits. */
+  onLater?: () => void
   /** Where the typed answers are kept in this tab until saved (DP-33). */
   keepKey: string
   /** DP-05: a firm made the list, so only "Who looks after what?" is shown, with the names already given. */
@@ -140,6 +142,7 @@ export function FirstVisitWizard({
                     ✓ Create the list
                   </button>
                   <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>Nothing is sent to anybody yet.</span>
+                  {onLater && <button type="button" onClick={onLater} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13.5, textDecoration: "underline", padding: "13px 4px" }}>Add a client first</button>}
                 </div>
               </>
             ) : (
