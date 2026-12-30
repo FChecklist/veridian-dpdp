@@ -332,7 +332,7 @@ test.describe("tfirst -- first visits", () => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await page.getByLabel("Customer data", { exact: true }).fill("notanemail")
-    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await expect(page.getByText("These do not look like email addresses — fix them or clear the box: Customer data: notanemail", { exact: true })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
     await page.goto("/app/")
@@ -345,6 +345,7 @@ test.describe("tfirst -- first visits", () => {
     await page.getByLabel("Customer data", { exact: true }).fill("staff@example.test")
     await page.getByLabel("All staff", { exact: true }).fill("member@example.test, member2@example.test")
     await page.getByRole("checkbox", { name: "We don’t have this", exact: true }).nth(2).check() // Payroll firm
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toHaveCount(0)
     await expect(row(page, "Name the " + GRIEVANCE_OFFICER).getByText("YES", { exact: true })).toBeVisible() // naming the GO is itself the job
@@ -364,6 +365,7 @@ test.describe("tfirst -- first visits", () => {
   test("FIRST-09 owner: 'Not sure? Leave it empty — it shows amber' -- 'N controls have nobody looking after them' and 'Show me' lists exactly those", async ({ page }) => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     // 31 jobs - the 2 the mock seeds as already done - the 3 chain steps
     // (owner / manager / partner) - the 4 more the prefilled Grievance

@@ -33,6 +33,7 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
     await page.getByLabel("All staff", { exact: true }).fill("owner@example.test")
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
 
     // Group jobs: the three answers, by name. "Done" closes a one-person
@@ -55,6 +56,7 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
   test("owner: an AI draft in the URL fragment is shown, changes nothing until Confirm, then is recorded", async ({ page }) => {
     await signIn(page, "owner@example.test")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByRole("heading", { name: "🤖 AI work link", exact: true })).toBeVisible()
 
@@ -115,6 +117,7 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     await page.getByLabel("All staff", { exact: true }).fill("team@newclient.example")
     await page.reload()
     await expect(page.getByLabel("All staff", { exact: true })).toHaveValue("team@newclient.example")
+    await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
     await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByText("🕘 History", { exact: true })).toBeVisible()
     await expect(page.getByText(/confirmed the list their CA set up/)).toBeVisible()

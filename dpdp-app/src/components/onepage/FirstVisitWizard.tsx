@@ -1,5 +1,5 @@
 import "./dpdp-onepage-tokens.css"
-import { useState, useTransition, type ReactNode } from "react"
+import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { dropKept, useKeptState, useStepState } from "@/lib/kept-state"
 import { AREA_CAN_MARK_NA, AREA_HELP, AREA_PREFILL_WITH_OWNER, PARTS, partsForRows, type ObligationRow } from "@/lib/dpdp-onepage/view-model"
 
@@ -34,8 +34,14 @@ export function FirstVisitWizard({
   /** Shown above the "send the first emails" button: the soft ask for the trial pack (PackNudge). Building the list stays free; nothing here blocks the button. */
   payNote?: ReactNode
 }) {
-  const [walked, setStep, backTo] = useStepState<1 | 2>("dpdpOwnerStep", 1)
-  const step = assignOnly ? 2 : walked
+  // DP-34: step 3 shows every answer with "Edit" beside it, and only there is anything saved.
+  const [walked, setStep, backTo] = useStepState<1 | 2 | 3>("dpdpOwnerStep", 1)
+  const step = assignOnly ? (walked === 3 ? 3 : 2) : walked
+  const [editArea, setEditArea] = useState<string | null>(null)
+  useEffect(() => {
+    if (step !== 2 || !editArea) return
+    document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(editArea)}"]`)?.focus()
+  }, [step, editArea])
   const [pending, startTransition] = useTransition()
   // A person already named on one of an area's jobs is shown, so saving never silently replaces them.
   const [given] = useState<Record<string, string>>(() => {
@@ -60,7 +66,8 @@ export function FirstVisitWizard({
     setAnswers((prev) => ({ ...prev, [area]: { ...answers[area], na } }))
   }
 
-  function handleSave() {
+  /** True when every typed address looks like one. */
+  function checked(): boolean {
     setError(null)
     const bad: string[] = []
     for (const a of areas) {
@@ -71,8 +78,13 @@ export function FirstVisitWizard({
     }
     if (bad.length) {
       setError(`These do not look like email addresses — fix them or clear the box: ${bad.join(", ")}`)
-      return
+      return false
     }
+    return true
+  }
+
+  function handleSave() {
+    if (!checked()) return
     // An unchanged name is not sent again.
     const changed = areas.filter((a) => answers[a.area].na || !given[a.area] || answers[a.area].emails.trim() !== given[a.area])
     const assignments = changed.map((a) => {
@@ -105,8 +117,8 @@ export function FirstVisitWizard({
         </div>
         <div className="rounded-[22px] border overflow-hidden" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
           <div className="grid grid-cols-2 sm:grid-cols-3" style={{ borderBottom: "1px solid var(--dpdp-line2)", background: "#FAFBFD" }}>
-            {(assignOnly ? ["Who looks after what"] : ["Create your list", "Who looks after what"]).map((label, i) => {
-              const n = i + 1
+            {(assignOnly ? ["Who looks after what", "Check"] : ["Create your list", "Who looks after what", "Check"]).map((label, i) => {
+              const n = assignOnly ? i + 2 : i + 1
               const state = n < step ? "dn" : n === step ? "on" : ""
               return (
                 <div key={label} className="flex gap-2.5 items-center px-[18px] py-3.5" style={{ fontSize: 13, fontWeight: 600, color: state === "on" ? "var(--dpdp-ink)" : "var(--dpdp-ink3)", background: state === "on" ? "#fff" : undefined, boxShadow: state === "on" ? "inset 0 -2px 0 var(--dpdp-v)" : undefined }}>
@@ -145,7 +157,7 @@ export function FirstVisitWizard({
                   {onLater && <button type="button" onClick={onLater} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13.5, textDecoration: "underline", padding: "13px 4px" }}>Add a client first</button>}
                 </div>
               </>
-            ) : (
+            ) : step === 2 ? (
               <>
                 <h2 style={{ fontSize: 24, margin: "0 0 6px", fontWeight: 700 }}>Who looks after what?</h2>
                 <p style={{ fontSize: 15, color: "var(--dpdp-ink2)", margin: "0 0 18px", maxWidth: "72ch" }}>
@@ -183,17 +195,36 @@ export function FirstVisitWizard({
                 })}
                 <datalist id="dpdp-known-people">{known.map((e) => <option key={e} value={e} />)}</datalist>
                 {error && <div className="rounded-2xl p-3.5 mt-4" style={{ background: "var(--dpdp-rL)", border: "1px solid #FBC5CF", fontSize: 13.5 }}>{error}</div>}
+                <div className="flex gap-2.5 items-center flex-wrap mt-4.5">
+                  <button type="button" onClick={() => { if (checked()) { setEditArea(null); setStep(3) } }} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 15, padding: "13px 22px", borderRadius: 14 }}>
+                    Next — check your answers
+                  </button>
+                  {onSkip ? (
+                    <button type="button" disabled={pending} onClick={() => startTransition(async () => { dropKept(keepKey); await onSkip() })} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Skip for now</button>
+                  ) : (
+                    <button type="button" onClick={() => backTo(1)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Back</button>
+                  )}
+                  <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>{answeredCount} of {areas.length} answered. Empty ones stay amber — that is fine.</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 style={{ fontSize: 24, margin: "0 0 12px", fontWeight: 700 }}>Check your answers</h2>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+                  {areas.map((a) => (
+                    <li key={a.area} className="flex justify-between gap-3 items-start py-2.5" style={{ borderBottom: "1px solid var(--dpdp-line2)", fontSize: 14 }}>
+                      <span style={{ overflowWrap: "anywhere", minWidth: 0 }}><b>{a.area}</b>: {answers[a.area].na ? "we don’t have this" : answers[a.area].emails.trim() || "nobody yet"}</span>
+                      <button type="button" aria-label={`Edit ${a.area}`} onClick={() => { setEditArea(a.area); backTo(2) }} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13.5, textDecoration: "underline", padding: "2px 4px" }}>Edit</button>
+                    </li>
+                  ))}
+                </ul>
+                {error && <div className="rounded-2xl p-3.5 mt-4" style={{ background: "var(--dpdp-rL)", border: "1px solid #FBC5CF", fontSize: 13.5 }}>{error}</div>}
                 {payNote}
                 <div className="flex gap-2.5 items-center flex-wrap mt-4.5">
                   <button type="button" disabled={pending} onClick={handleSave} className="font-bold text-white" style={{ background: "var(--dpdp-g)", fontSize: 15, padding: "13px 22px", borderRadius: 14, opacity: pending ? 0.6 : 1 }}>
                     ✓ Save. E-mails go with the weekly run.
                   </button>
-                  {onSkip ? (
-                    <button type="button" disabled={pending} onClick={() => startTransition(async () => { dropKept(keepKey); await onSkip() })} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Skip for now</button>
-                  ) : (
-                    <button type="button" disabled={pending} onClick={() => backTo(1)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Back</button>
-                  )}
-                  <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>{answeredCount} of {areas.length} answered. Empty ones stay amber — that is fine.</span>
+                  <button type="button" disabled={pending} onClick={() => backTo(2)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Back</button>
                 </div>
               </>
             )}
