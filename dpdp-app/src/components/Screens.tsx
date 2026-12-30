@@ -82,7 +82,7 @@ export function SignIn({ onSubmit, busy, error }: { onSubmit: (email: string) =>
             <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>For CA / CS / auditor / lawyer firms: {FIRM_HERO} Their clients and staff pay nothing.</p>
             <BrandMark />
           </div>
-          <p style={{ display: "inline-block", margin: "0 0 12px", padding: "5px 12px", borderRadius: 999, background: "var(--dpdp-line2)", color: "var(--dpdp-ink2)", fontSize: 13, fontWeight: 600 }}>For the business owner or compliance lead</p>
+          <p style={{ display: "inline-block", margin: "0 0 12px", padding: "5px 12px", borderRadius: 999, background: "var(--dpdp-line2)", color: "var(--dpdp-ink2)", fontSize: 13, fontWeight: 600 }}>For CA / CS firms, business owners and compliance leads</p>
           <h1 id="signin-title" style={{ fontFamily: "Sora, sans-serif", fontSize: 30, lineHeight: 1.15, fontWeight: 700, margin: "0 0 18px", color: "var(--dpdp-ink)" }}>Sign in or start free</h1>
           <ul className="grid gap-x-6 gap-y-2.5 mb-6 sm:grid-cols-2" style={{ listStyle: "none", padding: 0, margin: "0 0 24px" }}>
             {SIGNIN_BENEFITS.map((b) => (

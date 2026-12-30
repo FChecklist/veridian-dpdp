@@ -16,7 +16,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - Legal pages say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal. Wording only; no price, setting, database or behaviour change.
 - The public client page no longer shows a draft banner.
 
-## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
+## 0.6.2 - released 28 Dec 2026 (PATCH)
 
 - Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
 - Also covers DPD-16 (PR #106), already deployed: private pages now get only `Referrer-Policy: no-referrer`.
