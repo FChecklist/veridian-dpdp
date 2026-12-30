@@ -13,12 +13,13 @@ $$ select coalesce(string_agg(distinct d ->> 'subscriptionState', ',' order by d
 
 select zz_w.as_user('w-ca@fixture.test');
 select public.dpdp__create_my_org_core('Weekly Firm', 'firm') ->> 'orgId' as firm \gset
+-- The firm's account row must exist before it can add a client (0804 refuses otherwise), so it is created first.
+insert into dpdp.account (org_id, account_type, plan_key, locked_monthly_paise, opened_at)
+values (:'firm', 'firm', 'firm', 99900, now() at time zone 'UTC') on conflict (org_id) do nothing;
 select public.dpdp_create_client_org('Weekly Client', 'institution', 'w-owner@fixture.test') ->> 'orgId' as client \gset
 select zz_w.as_user('w-own@fixture.test');
 select public.dpdp__create_my_org_core('Weekly Direct', 'institution') ->> 'orgId' as direct \gset
 update dpdp.membership set state = 'active' where org_id in (:'firm', :'client', :'direct');
-insert into dpdp.account (org_id, account_type, plan_key, locked_monthly_paise, opened_at)
-values (:'firm', 'firm', 'firm', 99900, now() at time zone 'UTC') on conflict (org_id) do nothing;
 insert into dpdp.account_client (client_org_id, firm_org_id) values (:'client', :'firm') on conflict do nothing;
 
 -- Something to read: both lists must have people, or the checks below prove nothing.
@@ -48,4 +49,8 @@ select zz_w.ok(zz_w.states(:'direct') = 'trial', 'not a client, no record: trial
 insert into dpdp.subscription (org_id, trial_ends_at, state) values (:'direct', (now() at time zone 'UTC') + interval '5 days', 'trial')
   on conflict (org_id) do update set state = 'trial';
 select zz_w.ok(zz_w.states(:'direct') = 'trial', 'not a client, trial: unchanged');
+-- An organisation with no recorded setter and no client link is treated as a firm: unchanged.
+update dpdp.organisation set set_up_by_membership_id = null where id = :'direct';
+select zz_w.ok(not exists (select 1 from dpdp.account_client where client_org_id = :'direct'), 'the no-setter organisation has no client link');
+select zz_w.ok(zz_w.states(:'direct') = 'trial', 'no setter and no client link: unchanged (treated as a firm)');
 drop schema zz_w cascade;
