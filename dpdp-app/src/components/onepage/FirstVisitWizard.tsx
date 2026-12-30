@@ -177,7 +177,7 @@ export function FirstVisitWizard({
                 {payNote}
                 <div className="flex gap-2.5 items-center flex-wrap mt-4.5">
                   <button type="button" disabled={pending} onClick={handleSave} className="font-bold text-white" style={{ background: "var(--dpdp-g)", fontSize: 15, padding: "13px 22px", borderRadius: 14, opacity: pending ? 0.6 : 1 }}>
-                    ✓ Save and send the first emails
+                    ✓ Save. E-mails go with the weekly run.
                   </button>
                   {onSkip ? (
                     <button type="button" disabled={pending} onClick={() => startTransition(async () => { dropKept(keepKey); await onSkip() })} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Skip for now</button>

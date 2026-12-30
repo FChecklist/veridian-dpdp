@@ -332,20 +332,20 @@ test.describe("tfirst -- first visits", () => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await page.getByLabel("Customer data", { exact: true }).fill("notanemail")
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByText("These do not look like email addresses — fix them or clear the box: Customer data: notanemail", { exact: true })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
     await page.goto("/app/")
     await expect(page.getByRole("heading", { name: "First, here is your DPDP list", exact: true })).toBeVisible() // still the owner's first visit
   })
 
-  test("FIRST-08 owner, step 2: '✓ Save and send the first emails' names people, groups and doesn't-applies, records each, and the wizard never returns", async ({ page }) => {
+  test("FIRST-08 owner, step 2: '✓ Save. E-mails go with the weekly run.' names people, groups and doesn't-applies, records each, and the wizard never returns", async ({ page }) => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await page.getByLabel("Customer data", { exact: true }).fill("staff@example.test")
     await page.getByLabel("All staff", { exact: true }).fill("member@example.test, member2@example.test")
     await page.getByRole("checkbox", { name: "We don’t have this", exact: true }).nth(2).check() // Payroll firm
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toHaveCount(0)
     await expect(row(page, "Name the " + GRIEVANCE_OFFICER).getByText("YES", { exact: true })).toBeVisible() // naming the GO is itself the job
     await expect(row(page, CUSTOMER_DATA_ROW).getByText("staff@example.test")).toBeVisible()
@@ -364,7 +364,7 @@ test.describe("tfirst -- first visits", () => {
   test("FIRST-09 owner: 'Not sure? Leave it empty — it shows amber' -- 'N controls have nobody looking after them' and 'Show me' lists exactly those", async ({ page }) => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     // 31 jobs - the 2 the mock seeds as already done - the 3 chain steps
     // (owner / manager / partner) - the 4 more the prefilled Grievance
     // Officer + DPDP coordinator areas hand the owner = 22 (the "Mine 5"

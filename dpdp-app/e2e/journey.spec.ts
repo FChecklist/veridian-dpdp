@@ -44,7 +44,7 @@ test("firm sign-up, first client and the queued owner invitation", async ({ page
   await page.getByRole("button", { name: "Open my firm account", exact: true }).click()
   await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
   await page.getByLabel("All staff", { exact: true }).fill(email)
-  await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+  await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
 
   // A new firm has no client yet: the way to add the first one must be there.
   await page.getByRole("button", { name: "🧾 My clients (0)", exact: true }).click()
