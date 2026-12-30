@@ -57,7 +57,8 @@ select zz_w.ok(zz_w.states(:'direct') = 'trial', 'no setter and no client link: 
 select zz_w.as_user('w-ca@fixture.test');
 select public.dpdp__create_my_org_core('Weekly Firm Two', 'firm') ->> 'orgId' as firm2 \gset
 update dpdp.membership set state = 'active' where org_id = :'firm2';
-update dpdp.membership set level = 'staff' where id = (select set_up_by_membership_id from dpdp.organisation where id = :'firm2');
+update dpdp.membership set level = 'staff' where org_id = :'firm2';
+update dpdp.organisation set set_up_by_membership_id = (select id from dpdp.membership where org_id = :'firm2' limit 1) where id = :'firm2';
 select zz_w.ok(not exists (select 1 from dpdp.account_client where client_org_id = :'firm2'), 'the firm-product organisation has no client link');
 select zz_w.ok(exists (select 1 from dpdp.organisation o join dpdp.membership m on m.id = o.set_up_by_membership_id where o.id = :'firm2' and m.level <> 'owner'), 'the firm-product organisation has a non-owner setter');
 delete from dpdp.subscription where org_id = :'firm2';
