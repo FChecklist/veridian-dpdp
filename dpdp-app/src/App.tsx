@@ -552,6 +552,7 @@ function Page({
   } else {
     body = (
       <>
+        <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
         <div id="jobs" />
         <OnePageView
           orgName={org.name} rows={rows} viewer={viewer} refetch={refetch}
@@ -574,7 +575,6 @@ function Page({
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
         {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
-        <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
         {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="ai-link-settings"><AiWorkLink client={client} orgId={org.id} onMade={refetch} /></div>
         <AuditLogPanel client={client} orgId={org.id} email={email} />
@@ -611,7 +611,7 @@ function Page({
       <FirmChangeOffers client={client} onAccepted={refetch} />
       {draft && <DraftConfirm client={client} draft={draft} onDone={refetch} onDismiss={onDraftDone} />}
       {undo && <AiUndoConfirm client={client} undo={undo} onDone={refetch} onDismiss={onUndoDone} />}
-      {savedNote && <p role="status" className="max-w-[1240px] mx-auto px-5 pt-3" style={{ fontSize: 14, fontWeight: 700, color: "var(--dpdp-v)", margin: "0 auto" }}>{savedNote}</p>}
+      {savedNote && <p aria-live="polite" className="max-w-[1240px] mx-auto px-5 pt-3" style={{ fontSize: 14, fontWeight: 700, color: "var(--dpdp-v)", margin: "0 auto" }}>{savedNote}</p>}
       {body}
       {/* WO-DPDP-016 §7: lower-left, owner-only -- the component itself checks the role via dpdp_my_billing's own 42501. */}
       {viewer.kind === "owner" && <BillingPanel client={client} orgId={org.id} />}
