@@ -443,7 +443,7 @@ test.describe("tfirst -- first visits", () => {
     await expect(page.getByRole("heading", { name: "partner@example.test set this up for you", exact: true })).toHaveCount(0)
     // DP-05: then "Who looks after what?", which may be skipped; it survives a refresh until answered.
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
-    await page.reload()
+    await page.goto("/app/") // not reload(): ?mock= would seed the test data again
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
     await page.getByRole("button", { name: "Skip for now", exact: true }).click()
     await expect(page.getByText("Do this now", { exact: true })).toBeVisible()

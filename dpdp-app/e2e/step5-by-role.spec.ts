@@ -98,7 +98,7 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     await page.getByLabel("A company, NGO or firm", { exact: true }).check()
     await page.getByLabel("Owner’s email", { exact: true }).fill("owner@newclient.example")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
-    await expect(page.getByRole("cell", { name: /New Client Ltd/ })).toBeVisible()
+    await expect(page.getByRole("cell", { name: /^New Client Ltd/ })).toBeVisible()
     await expect(page.getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "🧾 My clients (2)", exact: true })).toHaveCount(0) // the shell entry is hidden on this view
     await page.getByRole("button", { name: "Open Mehta Traders", exact: true }).click()

@@ -52,7 +52,7 @@ test("firm sign-up, first client and the queued owner invitation", async ({ page
   await page.getByLabel("Client name", { exact: true }).fill("Journey Client Ltd")
   await page.getByLabel("Owner’s email", { exact: true }).fill("journey-owner@client.example")
   await page.getByRole("button", { name: "Add a client", exact: true }).click()
-  await expect(page.getByRole("cell", { name: /Journey Client Ltd/ })).toBeVisible()
+  await expect(page.getByRole("cell", { name: /^Journey Client Ltd/ })).toBeVisible()
   await expect(page.getByText("Owner invite: Not told yet: copy the message")).toBeVisible()
 })
 
