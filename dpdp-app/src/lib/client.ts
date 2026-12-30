@@ -13,7 +13,7 @@ export interface DpdpClient {
   auth: {
     getSession(): Promise<{ data: { session: AuthSession | null } }>
     onAuthStateChange(cb: AuthListener): { data: { subscription: { unsubscribe(): void } } }
-    signInWithOtp(opts: { email: string; options?: { emailRedirectTo?: string } }): Promise<{ error: { message: string } | null }>
+    signInWithOtp(opts: { email: string; options?: { emailRedirectTo?: string; captchaToken?: string } }): Promise<{ error: { message: string } | null }>
     verifyOtp(opts: { email: string; token: string; type: "email" }): Promise<{ error: { message: string } | null }>
     signOut(): Promise<{ error: { message: string } | null }>
   }

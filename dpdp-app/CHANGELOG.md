@@ -2,6 +2,11 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - 30 Dec 2026 (optional human check; no version bump until deployed)
+
+- Adds an optional Cloudflare Turnstile human check to the three places that ask for a sign-in e-mail. Off unless the build has the repository variable `VITE_TURNSTILE_SITE_KEY`; then deploy first and only afterwards switch captcha protection on in Supabase Auth.
+- The public request page waits longer for the check service (20 seconds).
+
 ## Unreleased - 29 Dec 2026 (legal wording; not deployed)
 
 - Legal pages say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal. Wording only; no price, setting, database or behaviour change.

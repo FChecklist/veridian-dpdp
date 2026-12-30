@@ -1,3 +1,4 @@
+import { humanCheckOptions } from "../lib/human-check"
 import "./onepage/dpdp-onepage-tokens.css"
 import { useEffect, useState } from "react"
 import { downloadAuditLog, getAuditOrgs, saveTextFile, verifyAuditChain, type AuditOrgs } from "@/lib/audit-api"
@@ -36,7 +37,9 @@ export function AuditLogPanel({ client, orgId, email }: { client: DpdpClient; or
   async function sendCode() {
     if (!email) return
     setBusy(true); setError(null); setMessage(null)
-    const { error: e } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: new URL("/app/", window.location.origin).href } })
+    let check: { captchaToken?: string }
+    try { check = await humanCheckOptions() } catch (err) { setBusy(false); setError((err as Error).message); return }
+    const { error: e } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: new URL("/app/", window.location.origin).href, ...check } })
     setBusy(false)
     if (e) { setError("We could not send a code. Try again in a minute."); return }
     setStep("code-sent"); setMessage("We e-mailed you a code. Enter it here (you can ignore the sign-in link in the same e-mail).")

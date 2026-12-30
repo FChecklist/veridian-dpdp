@@ -1,6 +1,7 @@
 // Project: DPDP  Date: 2026-12-26
 // Purpose: "Add to Claude". Opened from the app it explains how to add the connector; opened by Claude (with #req=...) it
 // asks the signed-in person to Allow or not. No prices and no upgrade messages belong on this page.
+import { humanCheckOptions } from "../lib/human-check"
 import { useEffect, useState, type FormEvent } from "react"
 import type { DpdpClient } from "@/lib/client"
 import { addToClaudeUrl, allow, connectorUrl, myOrganisations, postApprove, requestFromHash, signedInEmail, type Org } from "@/lib/connector"
@@ -107,7 +108,7 @@ function AllowScreen({ client, req }: { client: DpdpClient; req: string }) {
   const send = (e: FormEvent) => {
     e.preventDefault()
     void run(async () => {
-      const r = await client.auth.signInWithOtp({ email: email.trim() })
+      const r = await client.auth.signInWithOtp({ email: email.trim(), options: await humanCheckOptions() })
       if (r.error) throw new Error(r.error.message)
       setStep("code")
     })
