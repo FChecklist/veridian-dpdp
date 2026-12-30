@@ -1,5 +1,6 @@
 import "./dpdp-onepage-tokens.css"
 import { useState, useTransition, type ReactNode } from "react"
+import { dropKept, useKeptState, useStepState } from "@/lib/kept-state"
 import { AREA_CAN_MARK_NA, AREA_HELP, AREA_PREFILL_WITH_OWNER, PARTS, partsForRows, type ObligationRow } from "@/lib/dpdp-onepage/view-model"
 
 export type Area = { area: string; jobs: string[]; isGroup: boolean }
@@ -15,8 +16,13 @@ export type AreaAnswer = { emails: string; na: boolean }
 // error box instead of bubbling out of a server action. Copy is verbatim
 // from the Next.js version.
 export function FirstVisitWizard({
-  orgName, rows, areas, ownerEmail, refetch, onComplete, payNote,
+  orgName, rows, areas, ownerEmail, refetch, onComplete, payNote, keepKey, assignOnly, onSkip,
 }: {
+  /** Where the typed answers are kept in this tab until saved (DP-33). */
+  keepKey: string
+  /** DP-05: a firm made the list, so only "Who looks after what?" is shown, with the names already given. */
+  assignOnly?: boolean
+  onSkip?: () => Promise<void>
   orgName: string
   rows: ObligationRow[]
   areas: Area[]
@@ -26,23 +32,28 @@ export function FirstVisitWizard({
   /** Shown above the "send the first emails" button: the soft ask for the trial pack (PackNudge). Building the list stays free; nothing here blocks the button. */
   payNote?: ReactNode
 }) {
-  const [step, setStep] = useState<1 | 2>(1)
+  const [walked, setStep, backTo] = useStepState<1 | 2>("dpdpOwnerStep", 1)
+  const step = assignOnly ? 2 : walked
   const [pending, startTransition] = useTransition()
-  const [answers, setAnswers] = useState<Record<string, AreaAnswer>>(() => {
-    const initial: Record<string, AreaAnswer> = {}
-    for (const a of areas) initial[a.area] = { emails: AREA_PREFILL_WITH_OWNER.has(a.area) ? ownerEmail : "", na: false }
-    return initial
+  // A person already named on one of an area's jobs is shown, so saving never silently replaces them.
+  const [given] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {}
+    if (assignOnly) for (const a of areas) out[a.area] = rows.find((r) => a.jobs.includes(r.what) && r.by && !r.isGroup)?.by ?? ""
+    return out
   })
+  const [typed, setAnswers] = useKeptState<Record<string, AreaAnswer>>(keepKey, {})
+  const answers: Record<string, AreaAnswer> = {}
+  for (const a of areas) answers[a.area] = typed[a.area] ?? { emails: given[a.area] || (AREA_PREFILL_WITH_OWNER.has(a.area) ? ownerEmail : ""), na: false }
   const [error, setError] = useState<string | null>(null)
 
   const parts = partsForRows(rows)
   const totalJobs = rows.length
 
   function setEmails(area: string, emails: string) {
-    setAnswers((prev) => ({ ...prev, [area]: { ...prev[area], emails } }))
+    setAnswers((prev) => ({ ...prev, [area]: { ...answers[area], emails } }))
   }
   function toggleNa(area: string, na: boolean) {
-    setAnswers((prev) => ({ ...prev, [area]: { ...prev[area], na } }))
+    setAnswers((prev) => ({ ...prev, [area]: { ...answers[area], na } }))
   }
 
   function handleSave() {
@@ -58,7 +69,9 @@ export function FirstVisitWizard({
       setError(`These do not look like email addresses — fix them or clear the box: ${bad.join(", ")}`)
       return
     }
-    const assignments = areas.map((a) => {
+    // An unchanged name is not sent again.
+    const changed = areas.filter((a) => answers[a.area].na || !given[a.area] || answers[a.area].emails.trim() !== given[a.area])
+    const assignments = changed.map((a) => {
       const ans = answers[a.area]
       return { area: a.area, na: ans.na, emails: ans.na ? [] : ans.emails.split(/[,;\s]+/).filter(Boolean) }
     })
@@ -70,6 +83,7 @@ export function FirstVisitWizard({
     startTransition(async () => {
       try {
         await onComplete(assignments)
+        dropKept(keepKey)
         await refetch()
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
@@ -86,8 +100,8 @@ export function FirstVisitWizard({
           <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 30, fontWeight: 700, margin: 0, color: "var(--dpdp-ink)" }}>{orgName}</h1>
         </div>
         <div className="rounded-[22px] border overflow-hidden" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-          <div className="grid grid-cols-3" style={{ borderBottom: "1px solid var(--dpdp-line2)", background: "#FAFBFD" }}>
-            {["Create your list", "Who looks after what"].map((label, i) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3" style={{ borderBottom: "1px solid var(--dpdp-line2)", background: "#FAFBFD" }}>
+            {(assignOnly ? ["Who looks after what"] : ["Create your list", "Who looks after what"]).map((label, i) => {
               const n = i + 1
               const state = n < step ? "dn" : n === step ? "on" : ""
               return (
@@ -165,6 +179,11 @@ export function FirstVisitWizard({
                   <button type="button" disabled={pending} onClick={handleSave} className="font-bold text-white" style={{ background: "var(--dpdp-g)", fontSize: 15, padding: "13px 22px", borderRadius: 14, opacity: pending ? 0.6 : 1 }}>
                     ✓ Save and send the first emails
                   </button>
+                  {onSkip ? (
+                    <button type="button" disabled={pending} onClick={() => startTransition(async () => { dropKept(keepKey); await onSkip() })} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Skip for now</button>
+                  ) : (
+                    <button type="button" disabled={pending} onClick={() => backTo(1)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>Back</button>
+                  )}
                   <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>{answeredCount} of {areas.length} answered. Empty ones stay amber — that is fine.</span>
                 </div>
               </>

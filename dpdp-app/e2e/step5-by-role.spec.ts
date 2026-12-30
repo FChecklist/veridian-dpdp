@@ -96,10 +96,9 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     // CAPARTNER job, so a school client a CA creates is not listed by the
     // real dpdp_my_clients either -- see e2e/ACCEPTANCE-70.md, "findings".
     await page.getByLabel("A company, NGO or firm", { exact: true }).check()
-    await page.getByLabel("Set it up for them — name the owner now", { exact: true }).check()
     await page.getByLabel("Owner’s email", { exact: true }).fill("owner@newclient.example")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
-    await expect(page.getByText("New Client Ltd")).toBeVisible()
+    await expect(page.getByRole("cell", { name: /^New Client Ltd/ })).toBeVisible()
     await expect(page.getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "🧾 My clients (2)", exact: true })).toHaveCount(0) // the shell entry is hidden on this view
     await page.getByRole("button", { name: "Open Mehta Traders", exact: true }).click()
@@ -112,6 +111,11 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     await expect(page.getByRole("heading", { name: "Who looks after what", exact: true })).toBeVisible()
     await page.getByRole("button", { name: "Looks right — confirm", exact: true }).click()
     await expect(page.getByRole("heading", { name: "partner@example.test set this up for you", exact: true })).toHaveCount(0)
+    // DP-05: naming a person here gives them the jobs; Back stays inside the app (DP-33).
+    await page.getByLabel("All staff", { exact: true }).fill("team@newclient.example")
+    await page.reload()
+    await expect(page.getByLabel("All staff", { exact: true })).toHaveValue("team@newclient.example")
+    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
     await expect(page.getByText("🕘 History", { exact: true })).toBeVisible()
     await expect(page.getByText(/confirmed the list their CA set up/)).toBeVisible()
   })

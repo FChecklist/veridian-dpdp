@@ -3,6 +3,8 @@ import { useState, useTransition } from "react"
 import type { CaClient } from "@/lib/api"
 import { AddClientForm, type NewClient } from "./CaClients"
 import { GuidedError } from "@/components/GuidedError"
+import { ClientAdded } from "@/components/ClientMessage"
+import { useKeptState, useStepState } from "@/lib/kept-state"
 
 // WO-DPDP-010 §4 "First visit, for every role" -- the CA PARTNER's three
 // steps, which WO-010 left unbuilt ("STILL TO BUILD: CA partner's 3-step")
@@ -30,8 +32,10 @@ export function CaPartnerFirstVisit({
   onAcknowledge: () => Promise<void>
   onNotMe: () => Promise<void>
 }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [adding, setAdding] = useState(false)
+  // DP-33: the Back key moves one step inside the app; a refresh stays on the same step.
+  const [step, setStep, backTo] = useStepState<1 | 2 | 3>("dpdpCaStep", 1)
+  const [adding, setAdding] = useKeptState("client-adding", false)
+  const [added, setAdded] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [confirmingNotMe, setConfirmingNotMe] = useState(false)
@@ -124,10 +128,11 @@ export function CaPartnerFirstVisit({
                     ))}
                   </ul>
                 )}
+                {added && <ClientAdded name={added} onDone={() => setAdded(null)} />}
                 {adding ? (
-                  <AddClientForm onCreate={onCreate} onCancel={() => setAdding(false)} refetch={refetch} />
+                  <AddClientForm onCreate={onCreate} onAdded={setAdded} onCancel={() => setAdding(false)} refetch={refetch} />
                 ) : (
-                  <button type="button" onClick={() => setAdding(true)} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 14, padding: "11px 18px", borderRadius: 12 }}>
+                  <button type="button" onClick={() => { setAdded(null); setAdding(true) }} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 14, padding: "11px 18px", borderRadius: 12 }}>
                     + Add a client
                   </button>
                 )}
@@ -135,7 +140,7 @@ export function CaPartnerFirstVisit({
                   <button type="button" onClick={() => setStep(3)} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 15, padding: "13px 22px", borderRadius: 14 }}>
                     Next — how it works
                   </button>
-                  <button type="button" onClick={() => setStep(1)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>
+                  <button type="button" onClick={() => backTo(1)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>
                     Back
                   </button>
                 </div>
@@ -155,7 +160,7 @@ export function CaPartnerFirstVisit({
                   <button type="button" disabled={pending} onClick={() => runAndRefresh(onAcknowledge)} className="font-bold text-white" style={{ background: "var(--dpdp-g)", fontSize: 15, padding: "13px 22px", borderRadius: 14, opacity: pending ? 0.6 : 1 }}>
                     Got it — show me my controls
                   </button>
-                  <button type="button" disabled={pending} onClick={() => setStep(2)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>
+                  <button type="button" disabled={pending} onClick={() => backTo(2)} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "13px 10px", textDecoration: "underline" }}>
                     Back
                   </button>
                 </div>

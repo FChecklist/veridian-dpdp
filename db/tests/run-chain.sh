@@ -434,7 +434,7 @@ for f in "$p8" "$p10" "$root/db/pending-migrations/down/0798_dpdp_points_records
 done
 psql_run -c "do \$\$ begin if to_regprocedure('dpdp.client_exit_before_0801(text,text)') is null or position('undo_exit' in pg_get_functiondef('dpdp.offboarding_ends_firm_client()'::regprocedure)) = 0 or to_regprocedure('public.dpdp_client_exit_cancel(text)') is null then raise exception 'ASSERT FAILED: a refused file changed something'; end if; end \$\$"
 # Steps from 0802 on: each applied twice, rolled back, applied again, then its own assertions (a test file of the same name).
-for m in "$root"/db/pending-migrations/080[2-9]_*.sql; do
+for m in "$root"/db/pending-migrations/080[2-9]_*.sql "$root"/db/pending-migrations/081[0-9]_*.sql; do
   [ -e "$m" ] || continue
   n="$(basename "$m" .sql)"
   echo "== $n up (twice), down, up again, assertions"

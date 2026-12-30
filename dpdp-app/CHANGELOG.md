@@ -2,6 +2,15 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased (30 Dec 2026): DPDP P0 items DP-01 to DP-05 and DP-33
+
+
+- "Become a partner firm" opens the firm page; Sales Partner is its own small link.
+- After adding a client: copy or WhatsApp the sign-in message. Owner e-mail is required.
+- Invitation e-mail can be sent once and sent again; OFF until approved (migration 0810, not applied).
+- A firm's client sees "Who looks after what?" after confirming.
+- Back key and refresh keep the set-up steps and what was typed.
+
 ## Unreleased - 29 Dec 2026 (legal wording; not deployed)
 
 - Legal pages say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal. Wording only; no price, setting, database or behaviour change.

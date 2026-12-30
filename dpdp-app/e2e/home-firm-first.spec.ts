@@ -13,7 +13,7 @@ test.describe("home page: firm first", () => {
     for (const w of ["Discover", "Decide", "Do"]) await expect(page.getByRole("listitem").filter({ hasText: w }).first()).toBeVisible()
     await expect(page.getByText("It is not a one-time job. It is weekly work.")).toBeVisible()
     const become = page.getByRole("link", { name: "Become a partner firm", exact: true }).first()
-    await expect(become).toHaveAttribute("href", "/partner/")
+    await expect(become).toHaveAttribute("href", "/dpdp-firm/")
     await expect(page.getByRole("link", { name: "Terms of Service", exact: true }).first()).toHaveAttribute("href", "/terms/")
     await expect(page.getByRole("checkbox")).toHaveCount(0)
   })

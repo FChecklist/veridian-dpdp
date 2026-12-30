@@ -303,8 +303,8 @@ describe("the home page offers one way in: Become a Partner", () => {
   const html = read("index.html")
   const main = /<main class="chooser">([\s\S]*?)<\/main>/.exec(html)![1]
 
-  test("a Become a Partner button to /partner/, and no organisation door while the switch is off", () => {
-    expect(main).toMatch(/<a class="btn hm-cta-btn" href="\/partner\/">Become a partner firm<\/a>/)
+  test("a Become a partner firm button to /dpdp-firm/, and no organisation door while the switch is off", () => {
+    expect(main).toMatch(/<a class="btn hm-cta-btn" href="\/dpdp-firm\/">Become a partner firm<\/a>/)
     expect(ORG_DIRECT_ENABLED).toBe(false)
     expect(main).not.toContain("/dpdp-institution/")
     expect(main).not.toContain("edition=institution")
@@ -313,7 +313,7 @@ describe("the home page offers one way in: Become a Partner", () => {
 
   test("the only links in the page body are the known ones", () => {
     const hrefs = [...main.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1])
-    for (const h of new Set(hrefs)) expect(["/partner/", "/terms/", "/app/", "/ai-assistant/", "/about/", "/pricing/", "#how"], h).toContain(h)
+    for (const h of new Set(hrefs)) expect(["/dpdp-firm/", "/partner/", "/terms/", "/app/", "/ai-assistant/", "/about/", "/pricing/", "#how"], h).toContain(h)
     expect(main).not.toContain("?for=")
   })
 })

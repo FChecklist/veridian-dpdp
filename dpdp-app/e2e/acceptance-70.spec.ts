@@ -441,6 +441,11 @@ test.describe("tfirst -- first visits", () => {
     await seed(page, "client-owner")
     await page.getByRole("button", { name: "Looks right — confirm", exact: true }).click()
     await expect(page.getByRole("heading", { name: "partner@example.test set this up for you", exact: true })).toHaveCount(0)
+    // DP-05: then "Who looks after what?", which may be skipped; it survives a refresh until answered.
+    await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
+    await page.goto("/app/") // not reload(): ?mock= would seed the test data again
+    await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "Skip for now", exact: true }).click()
     await expect(page.getByText("Do this now", { exact: true })).toBeVisible()
     await expect(page.getByText("client-owner@example.test confirmed the list their CA set up", { exact: true })).toBeVisible()
     await page.goto("/app/")
@@ -760,15 +765,13 @@ test.describe("troles2 -- roles", () => {
     await expect(page.getByLabel("Client name", { exact: true })).toBeVisible()
     await expect(page.getByRole("radio", { name: "A company, NGO or firm", exact: true })).toBeChecked()
     await expect(page.getByRole("radio", { name: "A school", exact: true })).not.toBeChecked()
-    await expect(page.getByLabel("Owner’s email", { exact: true })).toHaveCount(0)
-    await page.getByRole("checkbox", { name: "Set it up for them — name the owner now", exact: true }).check()
     await expect(page.getByLabel("Owner’s email", { exact: true })).toBeVisible()
     await expect(page.getByText("They get the list you set up and a “looks right — confirm” screen on their first visit.", { exact: true })).toBeVisible()
     await expect(page.getByText("The whole DPDP list is opened for them at once.", { exact: true })).toBeVisible()
     await page.getByLabel("Client name", { exact: true }).fill("Joshi Motors")
     await page.getByLabel("Owner’s email", { exact: true }).fill("not-an-address")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
-    await expect(page.getByRole("alert")).toContainText("That does not look like an email address — fix it or untick “Set it up for them”.")
+    await expect(page.getByRole("alert")).toContainText("That does not look like an email address — please fix it.")
     await expect(page.getByText("Joshi Motors")).toHaveCount(0) // not added
     await page.getByRole("button", { name: "Never mind", exact: true }).click()
     await expect(page.getByLabel("Client name", { exact: true })).toHaveCount(0)
@@ -781,15 +784,19 @@ test.describe("troles2 -- roles", () => {
     await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
     await page.getByLabel("Client name", { exact: true }).fill("Joshi Motors")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
+    // DP-04: no owner e-mail, no client.
+    await expect(page.getByRole("alert")).toBeVisible()
+    await expect(row(page, /Joshi Motors/)).toHaveCount(0)
+    await page.getByLabel("Owner’s email", { exact: true }).fill("owner@joshi.example")
+    await page.getByRole("button", { name: "Add a client", exact: true }).click()
+    // DP-02: the firm is told to send the message.
+    await expect(page.getByRole("heading", { name: "Client added. Now tell them", exact: true })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Send on WhatsApp", exact: true })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=.*Joshi/)
     const joshi = row(page, /Joshi Motors/)
     await expect(joshi).toBeVisible()
     await expect(joshi.getByText("Company or firm · you set it up", { exact: true })).toBeVisible()
     await expect(joshi.getByText("0 of 31 done (0%)", { exact: true })).toBeVisible()
-    // drizzle/0612: a client created WITHOUT naming an owner has nobody who
-    // could confirm, so its stage reads "No owner named yet" (ACCEPTANCE-70.md
-    // finding 2, fixed); "Waiting for the owner to confirm" is ROLES-16's
-    // case, where an owner is named.
-    await expect(joshi.getByText("No owner named yet", { exact: true })).toBeVisible()
+    await expect(joshi.getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
     await page.getByRole("button", { name: "← Back to my page", exact: true }).click()
     await expect(page.getByRole("button", { name: "🧾 My clients (2)", exact: true })).toBeVisible()
     await expect(page.getByText('Organisation "Joshi Motors" created', { exact: true })).toBeVisible()
@@ -801,11 +808,10 @@ test.describe("troles2 -- roles", () => {
     await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
     await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
     await page.getByLabel("Client name", { exact: true }).fill("Verma Textiles")
-    await page.getByRole("checkbox", { name: "Set it up for them — name the owner now", exact: true }).check()
     await page.getByLabel("Owner’s email", { exact: true }).fill("suresh@vermatex.example")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
     await expect(row(page, /Verma Textiles/).getByText("Waiting for the owner to confirm", { exact: true })).toBeVisible()
-    await expect(row(page, /Verma Textiles/).getByText("Owner invite: Not sent yet", { exact: true })).toBeVisible() // 0772
+    await expect(row(page, /Verma Textiles/).getByText("Owner invite: Not told yet: copy the message", { exact: true })).toBeVisible() // 0772
     await page.getByRole("button", { name: "← Back to my page", exact: true }).click()
     await expect(page.getByText("Named suresh@vermatex.example as owner", { exact: true })).toBeVisible()
     await expect(page.getByText('Organisation "Verma Textiles" created', { exact: true })).toBeVisible()

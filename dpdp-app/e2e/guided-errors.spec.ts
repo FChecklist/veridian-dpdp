@@ -157,14 +157,13 @@ test.describe("guided errors -- every role, real browser", () => {
     await page.getByRole("button", { name: /^🧾 My clients/ }).click()
     await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
     await page.getByLabel("Client name", { exact: true }).fill("Joshi Motors")
-    await page.getByLabel("Set it up for them — name the owner now", { exact: true }).check()
     await page.getByLabel("Owner’s email", { exact: true }).fill("not-an-address")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
     await expectGuide(page, "Please check the e-mail address")
     await takeMeThere(page, page.getByLabel("Owner’s email", { exact: true }))
     await page.getByLabel("Owner’s email", { exact: true }).fill("owner@joshi.example.test")
     await page.getByRole("button", { name: "Add a client", exact: true }).click()
-    await expect(page.getByText("Joshi Motors")).toBeVisible()
+    await expect(page.getByRole("cell", { name: /^Joshi Motors/ })).toBeVisible()
   })
 
   test("school parent: a link that does not work says what to do, and has no technical word", async ({ page }) => {

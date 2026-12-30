@@ -50,11 +50,10 @@ test("firm sign-up, first client and the queued owner invitation", async ({ page
   await page.getByRole("button", { name: "🧾 My clients (0)", exact: true }).click()
   await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
   await page.getByLabel("Client name", { exact: true }).fill("Journey Client Ltd")
-  await page.getByRole("checkbox", { name: /Set it up for them/ }).check()
   await page.getByLabel("Owner’s email", { exact: true }).fill("journey-owner@client.example")
   await page.getByRole("button", { name: "Add a client", exact: true }).click()
-  await expect(page.getByText("Journey Client Ltd")).toBeVisible()
-  await expect(page.getByText("Owner invite: Not sent yet")).toBeVisible()
+  await expect(page.getByRole("cell", { name: /^Journey Client Ltd/ })).toBeVisible()
+  await expect(page.getByText("Owner invite: Not told yet: copy the message")).toBeVisible()
 })
 
 test("client owner: confirm, officer, policy, register, decision, own history, data map, dashboard, public page text", async ({ page }) => {
@@ -66,6 +65,7 @@ test("client owner: confirm, officer, policy, register, decision, own history, d
   await page.getByRole("button", { name: "Save officer", exact: true }).click()
   await expect(page.getByText("Officer saved.")).toBeVisible()
   await page.getByRole("button", { name: "Looks right — confirm", exact: true }).click()
+  await page.getByRole("button", { name: "Skip for now", exact: true }).click()
 
   const policy = "This is the journey client's own policy text."
   await page.getByLabel("Policy text", { exact: true }).fill(policy)

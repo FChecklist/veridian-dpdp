@@ -1,6 +1,6 @@
 // DPDP-027: the invite send path with a stub sender. No network, nothing sent.
 import { describe, expect, test } from "bun:test"
-import { type OwnerInviteDue, type OwnerInviteMessage, runOwnerInvites } from "../../../supabase/functions/_shared/owner-invite"
+import { type OwnerInviteDue, type OwnerInviteMessage, runOwnerInvites, runOwnerInviteSends } from "../../../supabase/functions/_shared/owner-invite"
 
 const due: OwnerInviteDue[] = [
   { membershipId: "m1", orgName: "Client One", firmName: "Firm", toEmail: "allowed@fixture.test", allowlisted: true },
@@ -19,5 +19,26 @@ describe("owner invite e-mail (dry run)", () => {
     expect(await runOwnerInvites(due, stub, "https://app.example.test/app/")).toEqual({ due: 2, recorded: 0, duplicate: 1, blocked: 1 })
     expect([...sent.values()].map((m) => m.to)).toEqual(["allowed@fixture.test"])
     expect(sent.get("m1")?.subject).toBe("You were added by Firm")
+  })
+})
+
+describe("owner invite e-mail (real send, stubbed)", () => {
+  test("sends once, a second run does not send again, a provider failure is marked", async () => {
+    const taken = new Set<string>()
+    const sent: string[] = []
+    const marks: string[] = []
+    const deps = {
+      claim: async (id: string) => {
+        if (taken.has(id)) return { claimed: false }
+        taken.add(id)
+        return { claimed: true, email: `${id}@fixture.test`, idempotencyKey: `k-${id}` }
+      },
+      send: async (m: OwnerInviteMessage) => { if (m.membershipId === "m2") throw new Error("down"); sent.push(m.to) },
+      mark: async (id: string, status: string) => { marks.push(`${id}:${status}`) },
+    }
+    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 1, skipped: 0, failed: 1 })
+    expect(await runOwnerInviteSends(due, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 0, skipped: 2, failed: 0 })
+    expect(sent).toEqual(["m1@fixture.test"])
+    expect(marks).toEqual(["m1:sent", "m2:failed"])
   })
 })

@@ -78,7 +78,7 @@ test.describe("WO-DPDP-012 §6 -- an assistant can use the public site by access
     await open(page, PUBLIC_PAGES[0])
     const becomePartner = page.getByRole("link", { name: BECOME_PARTNER, exact: true }).first()
     await expect(becomePartner).toBeVisible()
-    await expect(becomePartner).toHaveAttribute("href", "/partner/")
+    await expect(becomePartner).toHaveAttribute("href", "/dpdp-firm/")
     await expect(page.getByRole("link", { name: /school instead/i })).toHaveCount(0)
     await expect(page.getByRole("link", { name: HOME_SIGN_IN, exact: true })).toBeVisible()
     // The firm landing is a public page of its own: go to it directly.

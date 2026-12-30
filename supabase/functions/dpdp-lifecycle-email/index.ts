@@ -35,7 +35,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2"
 import { buildOutbound, foreignSenderWarning, logOutbound, resolveFrom } from "../_shared/mail-outbound.ts"
 import type { MailClass } from "../_shared/mail-taxonomy.ts"
 import { type ReminderKind, REMINDER_KINDS, deliverClaimedReminder, isDeliverableAddress, reminderIdempotencyKey, renderBillingDue, renderReminder, rupees, sendViaResend } from "../_shared/billing-mail.ts"
-import { type OwnerInviteDue, runOwnerInvites } from "../_shared/owner-invite.ts"
+import { type OwnerInviteClaim, type OwnerInviteDue, runOwnerInvites, runOwnerInviteSends } from "../_shared/owner-invite.ts"
 import { type DecisionMailDue, type HistoryMailDue, type MailText, renderDecisionMail, renderHistoryMail, runRecordMails } from "../_shared/record-mail.ts"
 
 const env = (k: string): string => Deno.env.get(k) ?? ""
@@ -45,6 +45,8 @@ const TIMER_SECRET = env("DPDP_TIMER_SECRET")
 const RESEND_API_KEY = env("RESEND_API_KEY")
 const EMAIL_FROM = resolveFrom(env("DPDP_EMAIL_FROM"))
 const APP_ORIGIN = (env("APP_ORIGIN") || "https://dpdp.veridian-aios.com").replace(/\/+$/, "")
+// DP-03: nothing is e-mailed to a client owner unless this is exactly "on" (owner approval of the wording first).
+const OWNER_INVITE_SEND = env("DPDP_OWNER_INVITE_SEND") === "on"
 const SENDER_WARNING = foreignSenderWarning(EMAIL_FROM)
 if (SENDER_WARNING) console.warn(SENDER_WARNING)
 
@@ -132,8 +134,34 @@ async function runBillingDue(sb: SupabaseClient, dryRun: boolean, started: numbe
   return summary
 }
 
-// Job "owner_invite" (0772, DPDP-026): ALWAYS a dry run, whatever keys are set. It records what would be sent, for
-// allowlisted addresses only, and never calls the mail provider. No schedule posts this job yet.
+// Job "owner_invite" with sending on (0810, DP-03): claim, send once, mark.
+async function runOwnerInviteSend(sb: SupabaseClient) {
+  const { data, error } = await sb.rpc("dpdp_owner_invite_due", {})
+  if (error) return { ok: false, error: error.message }
+  const due = ((data as OwnerInviteDue[] | null) ?? []).filter((d) => isDeliverableAddress(d.toEmail))
+  const summary = await runOwnerInviteSends(due, {
+    claim: async (id) => {
+      const { data: res, error: claimErr } = await sb.rpc("dpdp_owner_invite_claim", { p_membership_id: id })
+      if (claimErr) throw new Error(claimErr.message)
+      return res as OwnerInviteClaim
+    },
+    send: async (m, idempotencyKey) => {
+      const out = buildOutbound("sales_chain", m.subject, { from: EMAIL_FROM })
+      const html = `<p>${m.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p>`
+      const messageId = await sendViaResend(RESEND_API_KEY, m.to, out, { subject: m.subject, text: m.text, html }, idempotencyKey)
+      try { await logOutbound(sb, { ref: out.ref, cls: "sales_chain", to: m.to, subject: out.subject, providerMessageId: messageId || null, membershipId: m.membershipId, orgId: null }) } catch { /* the mail is sent */ }
+    },
+    mark: async (id, status) => {
+      const { error: markErr } = await sb.rpc("dpdp_owner_invite_mark", { p_membership_id: id, p_status: status })
+      if (markErr) console.warn(`owner_invite mark failed: ${markErr.message.slice(0, 160)}`)
+    },
+  }, `${APP_ORIGIN}/app/`)
+  console.log(JSON.stringify({ evt: "dpdp-lifecycle-email", job: "owner_invite", dryRun: false, ...summary }))
+  return { ok: true, job: "owner_invite", dryRun: false, ...summary }
+}
+
+// Job "owner_invite" with sending off (0772, DPDP-026): records what would be sent, for allowlisted addresses only,
+// and never calls the mail provider.
 async function runOwnerInviteDryRun(sb: SupabaseClient) {
   const { data, error } = await sb.rpc("dpdp_owner_invite_due", {})
   if (error) return { ok: false, error: error.message }
@@ -181,7 +209,7 @@ Deno.serve(async (req: Request) => {
   const started = Date.now()
   const dryRun = body.dryRun === true || !RESEND_API_KEY
   const sb = serviceClient()
-  if (body.job === "owner_invite") return json(await runOwnerInviteDryRun(sb))
+  if (body.job === "owner_invite") return json(OWNER_INVITE_SEND && !dryRun ? await runOwnerInviteSend(sb) : await runOwnerInviteDryRun(sb))
   if (body.job === "decision_email" || body.job === "history_email") return json(await runRecordMailDryRun(sb, body.job))
   if (body.job === "billing_due") return json(await runBillingDue(sb, dryRun, started))
 
