@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.6.2",
-  "released": "2026-12-28",
-  "change": "Release 0.6.2: public pages show the offline page when reloaded with no network; private pages send one Referrer-Policy.",
+  "version": "0.6.3",
+  "released": "2026-12-30",
+  "change": "Release 0.6.3: six urgent fixes (DP-01 to DP-05 and DP-33); the invitation e-mail stays switched off.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

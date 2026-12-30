@@ -2,7 +2,7 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased (30 Dec 2026): DPDP P0 items DP-01 to DP-05 and DP-33
+## 0.6.3 - released 30 Dec 2026 (PATCH): DPDP P0 items DP-01 to DP-05 and DP-33
 
 
 - "Become a partner firm" opens the firm page; Sales Partner is its own small link.
