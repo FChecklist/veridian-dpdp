@@ -502,6 +502,7 @@ function Page({
   onUndoDone: () => void
 }) {
   const [myDataOpen, setMyDataOpen] = useState(false)
+  const [savedNote, setSavedNote] = useState<string | null>(null)
   const { org, viewer: v, rows } = page
   const viewer = viewerContext(v)
   const createClient = async (c: NewClient) => { await createClientOrg(client, c.name, c.product, c.ownerEmail) }
@@ -525,7 +526,7 @@ function Page({
   if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && !readKept(laterKey(org.id), false) && v.membershipId) {
     // WO-DPDP-010 §4: the owner's first visit -- their own 3-step wizard, or
     // the "looks right -- confirm" review when a CA set the org up for them.
-    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} onLater={() => { writeKept(laterKey(org.id), true); onView("clients") }} />
+    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} onSaved={setSavedNote} onLater={() => { writeKept(laterKey(org.id), true); onView("clients") }} />
   } else if (viewer.kind === "ca" && viewer.caSub === "partner" && !v.firstVisitSeenAt && v.membershipId) {
     // WO-DPDP-010 §4: the CA partner's three steps.
     const jobCount = rows.filter((r) => r.by === v.email && !r.na).length
@@ -551,15 +552,6 @@ function Page({
   } else {
     body = (
       <>
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
-        <NoticeRead key={`notice-${org.id}`} client={client} orgId={org.id} />
-        {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
-        <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
-        {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="jobs" />
         <OnePageView
           orgName={org.name} rows={rows} viewer={viewer} refetch={refetch}
@@ -575,6 +567,15 @@ function Page({
             onNotApplicable: (id, reason) => markNotApplicable(client, id, reason),
           }}
         />
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
+        <NoticeRead key={`notice-${org.id}`} client={client} orgId={org.id} />
+        {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
+        {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
+        <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
+        {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="ai-link-settings"><AiWorkLink client={client} orgId={org.id} onMade={refetch} /></div>
         <AuditLogPanel client={client} orgId={org.id} email={email} />
         {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
@@ -610,6 +611,7 @@ function Page({
       <FirmChangeOffers client={client} onAccepted={refetch} />
       {draft && <DraftConfirm client={client} draft={draft} onDone={refetch} onDismiss={onDraftDone} />}
       {undo && <AiUndoConfirm client={client} undo={undo} onDone={refetch} onDismiss={onUndoDone} />}
+      {savedNote && <p role="status" className="max-w-[1240px] mx-auto px-5 pt-3" style={{ fontSize: 14, fontWeight: 700, color: "var(--dpdp-v)", margin: "0 auto" }}>{savedNote}</p>}
       {body}
       {/* WO-DPDP-016 §7: lower-left, owner-only -- the component itself checks the role via dpdp_my_billing's own 42501. */}
       {viewer.kind === "owner" && <BillingPanel client={client} orgId={org.id} />}
@@ -635,7 +637,7 @@ function Page({
 const laterKey = (orgId: string) => `own-list-later:${orgId}`
 const assignKey = (orgId: string, email: string) => `assign:${orgId}:${email}`
 
-function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void; onLater: () => void }) {
+function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void; onLater: () => void; onSaved: (note: string) => void }) {
   const { org, viewer: v, rows } = page
   const [setup, setSetup] = useState<OrgSetupPayload | null>(null)
   const [areas, setAreas] = useState<Area[] | null>(null)
@@ -664,7 +666,7 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater }: { client
       <>
       <OwnerReview
         orgName={org.name} caEmail={setup.setUpBy.email} rows={rows} refetch={refetch}
-        onConfirm={async () => { await ownerConfirmSetup(client, org.id); writeKept(keep, true) }}
+        onConfirm={async () => { await ownerConfirmSetup(client, org.id); writeKept(keep, true); onSaved("Confirmed. Now say who looks after what, or skip it.") }}
       />
       {officer}
       </>
@@ -676,8 +678,8 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater }: { client
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
       keepKey={`wizard:${org.id}:${v.email}`} assignOnly={assigning}
       onLater={org.product === "firm" && !setup.setUpBy ? onLater : undefined}
-      onSkip={assigning ? async () => { dropKept(keep); await refetch() } : undefined}
-      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep) }}
+      onSkip={assigning ? async () => { dropKept(keep); onSaved("Confirmed. Next: your jobs are below."); await refetch() } : undefined}
+      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep); onSaved("Saved. Next: your jobs are below.") }}
       payNote={<PackNudge client={client} orgId={org.id} />}
     />
     {officer}
