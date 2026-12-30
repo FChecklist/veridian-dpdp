@@ -275,6 +275,8 @@ export function OpenOrganisation({
   const [name, setName] = useState("")
   const [product, setProduct] = useState<"firm" | "institution" | null>(orgDirect ? initialEdition : sendToPartnerDoor(initialEdition, orgDirect) ? null : "firm")
   const [practice, setPractice] = useState<PracticeKind | "">("")
+  // DP-36: three choices first; the rarer kinds are behind "Other professional practice".
+  const [more, setMore] = useState(false)
   const [registration, setRegistration] = useState("")
   const [billing, setBilling] = useState("")
   const [more, setMore] = useState<Record<string, string>>({})
@@ -343,11 +345,20 @@ export function OpenOrganisation({
         {product === "firm" && (
           <fieldset className="flex flex-col gap-2 border-0 p-0 m-0">
             <legend style={{ fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", padding: 0, marginBottom: 6 }}>What kind of firm is it?</legend>
-            <select id="practice-kind" aria-label="Kind of firm" value={practice} onChange={(e) => setPractice(e.target.value as PracticeKind | "")} disabled={busy}
+            <select id="practice-kind" aria-label="Kind of firm" value={practice === "ca" || practice === "cs" ? practice : more ? "more" : ""}
+              onChange={(e) => { setMore(e.target.value === "more"); setPractice(e.target.value === "more" ? "" : (e.target.value as PracticeKind | "")) }} disabled={busy}
               className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }}>
               <option value="">Choose one</option>
-              {PRACTICE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              {PRACTICE_KINDS.slice(0, 2).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              <option value="more">Other professional practice</option>
             </select>
+            {more && (
+              <select aria-label="Which practice" value={practice} onChange={(e) => setPractice(e.target.value as PracticeKind | "")} disabled={busy}
+                className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }}>
+                <option value="">Choose one</option>
+                {PRACTICE_KINDS.slice(2).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              </select>
+            )}
             <input id="pro-reg" aria-label="Membership or firm registration number" type="text" maxLength={40} placeholder="Membership or firm registration number (optional)" value={registration}
               onChange={(e) => setRegistration(e.target.value)} disabled={busy} autoComplete="off"
               className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
