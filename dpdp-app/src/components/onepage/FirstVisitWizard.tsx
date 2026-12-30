@@ -46,6 +46,8 @@ export function FirstVisitWizard({
   for (const a of areas) answers[a.area] = typed[a.area] ?? { emails: given[a.area] || (AREA_PREFILL_WITH_OWNER.has(a.area) ? ownerEmail : ""), na: false }
   const [error, setError] = useState<string | null>(null)
 
+  // DP-35: a person typed once can be picked for the other areas.
+  const known = [...new Set([ownerEmail, ...Object.values(answers).flatMap((a) => a.emails.split(/[,;\s]+/))].filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))]
   const parts = partsForRows(rows)
   const totalJobs = rows.length
 
@@ -160,8 +162,11 @@ export function FirstVisitWizard({
                           <textarea rows={2} aria-label={a.area} value={ans.emails} onChange={(e) => setEmails(a.area, e.target.value)} placeholder="paste every email, separated by commas" disabled={ans.na}
                             className="w-full" style={{ padding: "11px 13px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, opacity: ans.na ? 0.35 : 1 }} />
                         ) : (
-                          <input type="email" aria-label={a.area} value={ans.emails} onChange={(e) => setEmails(a.area, e.target.value)} placeholder="your e-mail" disabled={ans.na}
+                          <input type="email" list="dpdp-known-people" aria-label={a.area} value={ans.emails} onChange={(e) => setEmails(a.area, e.target.value)} placeholder="your e-mail" disabled={ans.na}
                             className="w-full" style={{ padding: "11px 13px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, opacity: ans.na ? 0.35 : 1 }} />
+                        )}
+                        {!a.isGroup && !ans.na && ans.emails !== ownerEmail && (
+                          <button type="button" aria-label={`Me, for ${a.area}`} onClick={() => setEmails(a.area, ownerEmail)} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 12.5, textDecoration: "underline", marginTop: 4, padding: "4px 0" }}>Me</button>
                         )}
                         <div style={{ fontSize: 11.5, color: "var(--dpdp-ink3)", marginTop: 4 }}>{a.jobs.length} control{a.jobs.length !== 1 ? "s" : ""}: {a.jobs.slice(0, 3).join(" · ")}{a.jobs.length > 3 ? ` — and ${a.jobs.length - 3} more` : ""}</div>
                         {AREA_CAN_MARK_NA.has(a.area) && (
@@ -173,6 +178,7 @@ export function FirstVisitWizard({
                     </div>
                   )
                 })}
+                <datalist id="dpdp-known-people">{known.map((e) => <option key={e} value={e} />)}</datalist>
                 {error && <div className="rounded-2xl p-3.5 mt-4" style={{ background: "var(--dpdp-rL)", border: "1px solid #FBC5CF", fontSize: 13.5 }}>{error}</div>}
                 {payNote}
                 <div className="flex gap-2.5 items-center flex-wrap mt-4.5">
