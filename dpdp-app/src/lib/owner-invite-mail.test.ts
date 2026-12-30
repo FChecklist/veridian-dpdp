@@ -1,6 +1,6 @@
 // DPDP-027: the invite send path with a stub sender. No network, nothing sent.
 import { describe, expect, test } from "bun:test"
-import { type OwnerInviteDue, type OwnerInviteMessage, hasLink, runOwnerInvites, runOwnerInviteSends } from "../../../supabase/functions/_shared/owner-invite"
+import { type OwnerInviteDue, type OwnerInviteMessage, hasLink, renderOwnerInvite, runOwnerInvites, runOwnerInviteSends } from "../../../supabase/functions/_shared/owner-invite"
 
 const due: OwnerInviteDue[] = [
   { membershipId: "m1", orgName: "Client One", firmName: "Firm", toEmail: "allowed@fixture.test", allowlisted: true },
@@ -52,6 +52,10 @@ describe("owner invite e-mail (real send, stubbed)", () => {
     const linked = [due[0], { ...due[1], firmName: "Pay at evil.com now" }]
     expect(await runOwnerInviteSends(linked, deps, "https://app.example.test/app/")).toEqual({ due: 2, sent: 0, skipped: 0, failed: 0, held: 1, refused: 1 })
     expect(marks).toEqual(["m1:held", "m2:failed"])
-    expect(hasLink("Mehta & Co. (Delhi)")).toBe(false)
+    for (const bad of ["Pay at evil.shop now", "evil.com", "www.evil", "Example.in/pay Traders", "a@b"]) expect(hasLink(bad)).toBe(true)
+    for (const good of ["Mehta & Co. (Delhi)", "Example.in Traders", "S.K. Jain", "M.K.Sharma"]) expect(hasLink(good)).toBe(false)
+    const text = renderOwnerInvite({ ...due[0], orgName: "Example.in Traders" }, "https://app.example.test/app/").text
+    expect(text).toContain("Example\u2024in Traders")
+    expect(text).toContain("https://app.example.test/app/")
   })
 })
