@@ -112,7 +112,7 @@ export function OnePageView({
           <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 30, fontWeight: 700, margin: 0, lineHeight: 1.1, color: "var(--dpdp-ink)" }}>{orgName}</h1>
         </div>
 
-        <div className="grid gap-4.5 mb-1.5" style={{ gridTemplateColumns: staffView ? "1fr" : "236px 1fr" }}>
+        <div className={`grid grid-cols-1 gap-4.5 mb-1.5 ${staffView ? "" : "sm:grid-cols-[236px_1fr]"}`}>
           {!staffView && <Seal done={stats.done} total={stats.total} />}
           <div className="flex flex-col gap-3 min-w-0">
             <DoThisNow now={now_} onAction={(a) => { if (a === "mine" || a === "today" || a === "late" || a === "nobody") { setFilter(a as FilterKey); setTab("full") } }} />

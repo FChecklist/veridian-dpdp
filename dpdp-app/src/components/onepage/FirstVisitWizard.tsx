@@ -150,7 +150,7 @@ export function FirstVisitWizard({
                   const ans = answers[a.area]
                   const isPrefilled = AREA_PREFILL_WITH_OWNER.has(a.area) && ans.emails === ownerEmail
                   return (
-                    <div key={a.area} className="grid gap-3.5 items-start py-3.5" style={{ gridTemplateColumns: "240px 1fr", borderBottom: "1px solid var(--dpdp-line2)" }}>
+                    <div key={a.area} className="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-2 sm:gap-3.5 items-start py-3.5" style={{ borderBottom: "1px solid var(--dpdp-line2)" }}>
                       <div>
                         <b style={{ fontSize: 14, display: "block" }}>{a.area}{isPrefilled && <span className="ml-1.5 rounded-[20px]" style={{ display: "inline-block", background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 11, fontWeight: 700, padding: "2px 8px" }}>your email — change if someone else</span>}</b>
                         <div style={{ fontSize: 12.5, color: "var(--dpdp-ink3)", marginTop: 3 }}>{AREA_HELP[a.area] ?? ""}</div>
