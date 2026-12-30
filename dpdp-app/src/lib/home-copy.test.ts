@@ -98,8 +98,9 @@ describe("the standard sentences", () => {
     expect(ownText(main)).toContain("How it works in 3 steps")
   })
 
-  test("two hero buttons: Become a partner firm (/partner/) and See how it works (#how); and a plain notice line with the Terms link", () => {
-    expect(main).toContain('<a class="btn hm-cta-btn" href="/partner/">Become a partner firm</a> <a class="hm-cta2" href="#how">See how it works</a>')
+  test("two hero buttons: Become a partner firm (/dpdp-firm/) and See how it works (#how); and a plain notice line with the Terms link", () => {
+    expect(main).toContain('<a class="btn hm-cta-btn" href="/dpdp-firm/">Become a partner firm</a> <a class="hm-cta2" href="#how">See how it works</a>')
+    expect(main).toContain('<a href="/partner/">Become a Sales Partner</a>')
     expect(main).toContain('id="how"')
     expect(main).toContain('<p class="hm-notice">By continuing you accept the <a href="/terms/">Terms of Service</a>.</p>')
   })

@@ -398,6 +398,12 @@ export async function ownerMarkPaid(client: DpdpClient, orgId: string, interval:
   if (error) throw new RpcFailure(error)
 }
 
+/** 0810 (DP-03): send the pending owner's invitation e-mail once more. */
+export async function resendOwnerInvite(client: DpdpClient, orgId: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_resend_owner_invite", { p_org_id: orgId })
+  if (error) throw new RpcFailure(error)
+}
+
 /** Who set this org up, and whether its owner has confirmed -- decides the owner's first screen. */
 export async function fetchOrgSetup(client: DpdpClient, orgId?: string | null): Promise<OrgSetupPayload> {
   const { data, error } = await client.rpc("dpdp_org_setup", orgId ? { p_org_id: orgId } : undefined)

@@ -122,7 +122,7 @@ Who it is for:
 It is not a law firm, does not certify (no DPDP certification exists in India), does not guarantee compliance, and does not keep your compliance documents (it keeps a fingerprint of each; payment proofs you upload are the one exception).
 About VERIDIAN
 ### How it works
-🧾 Add each client Name the client and choose the type of organisation. Invite the owner by email.
+🧾 Add each client Name the client and choose the type of organisation. Add the owner’s email, then send the owner the sign-in message.
 📋 We list the controls VERIDIAN turns the Act into controls. Each control has a person, a date and its legal source.
 📧 People answer by email Each person gets one email a week and answers from the inbox. No accounts or passwords.
 ### What you get

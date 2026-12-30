@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
+import { dropAllKept, dropKept, readKept, useStepState, writeKept } from "./lib/kept-state"
 import { fetchClientRisks } from "./lib/followups"
 import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
@@ -132,7 +133,8 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   const [email, setEmail] = useState<string | null>(null)
   const [draft, setDraft] = useState<DraftFragment | null>(initialDraft)
   const [undo, setUndo] = useState<UndoFragment | null>(initialUndo)
-  const [view, setView] = useState<"page" | "clients">("page")
+  // DP-33: "My clients" is its own history entry, so Back returns to the page instead of leaving the app.
+  const [view, showView, , setView] = useStepState<"page" | "clients">("dpdpView", "page")
   // The Sales Partner screen (drizzle/0673). Open from the Share box, the top bar, or "open your organisation".
   const [partnerOpen, setPartnerOpen] = useState(false)
   // The copy of this person's page on THIS device (src/lib/device-copy): the person's own machine keeps the app and the data, so a dropped
@@ -350,6 +352,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     orgRef.current = null
     orgIsHint.current = false
     forgetOrgHint()
+    dropAllKept()
     setView("page")
     setPartnerOpen(false)
     setPhase(SIGNED_OUT)
@@ -400,7 +403,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     orgRef.current = orgId
     orgIsHint.current = false
     forgetOrgHint()
-    setView("page")
+    showView("page")
     await load()
   }
 
@@ -453,7 +456,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
         <Page
           client={client} page={phase.page} clients={phase.clients} refetch={load} email={email} onSignOut={signOut}
           copyInfo={copyInfo} onMarkYes={markYes}
-          view={view} onView={setView} onOpenOrg={openOrg} draft={draft} onDraftDone={() => setDraft(null)}
+          view={view} onView={showView} onOpenOrg={openOrg} draft={draft} onDraftDone={() => setDraft(null)}
           undo={undo} onUndoDone={() => setUndo(null)} onOpenPartner={() => setPartnerOpen(true)}
         />
       )
@@ -519,7 +522,7 @@ function Page({
   // -- with the two first-visit screens WO-010 never built slotted in where
   // that file's own comments said they were missing.
   let body: ReactNode
-  if (viewer.kind === "owner" && !v.firstVisitSeenAt && v.membershipId) {
+  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && v.membershipId) {
     // WO-DPDP-010 §4: the owner's first visit -- their own 3-step wizard, or
     // the "looks right -- confirm" review when a CA set the org up for them.
     body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} />
@@ -544,7 +547,7 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} />
+    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} />
   } else {
     body = (
       <>
@@ -629,12 +632,17 @@ function Page({
 // the owner has not confirmed, the review screen replaces the wizard (the
 // CA already did the wizard's work), and dpdp_owner_confirm_setup stamps
 // both owner_confirmed_at and first_visit_seen_at.
+const assignKey = (orgId: string, email: string) => `assign:${orgId}:${email}`
+
 function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void }) {
   const { org, viewer: v, rows } = page
   const [setup, setSetup] = useState<OrgSetupPayload | null>(null)
   const [areas, setAreas] = useState<Area[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // DP-05: after "Looks right" the owner of a firm-made list is still shown "Who looks after what?", also after a refresh.
+  const keep = assignKey(org.id, v.email)
+  const assigning = readKept(keep, false)
 
   useEffect(() => {
     let cancelled = false
@@ -650,12 +658,12 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
   // The Grievance Officer can be named at the first visit too (drizzle/0777).
   // The space below keeps "Save officer" clear of the fixed billing button at the lower left (DPDP-083).
   const officer = <div style={{ paddingBottom: 80 }}><OfficerForm client={client} orgId={org.id} /></div>
-  if (setup.setUpBy && !setup.ownerConfirmedAt) {
+  if (!assigning && setup.setUpBy && !setup.ownerConfirmedAt) {
     return (
       <>
       <OwnerReview
         orgName={org.name} caEmail={setup.setUpBy.email} rows={rows} refetch={refetch}
-        onConfirm={async () => { await ownerConfirmSetup(client, org.id) }}
+        onConfirm={async () => { await ownerConfirmSetup(client, org.id); writeKept(keep, true) }}
       />
       {officer}
       </>
@@ -665,7 +673,9 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
     <>
     <FirstVisitWizard
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
-      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments) }}
+      keepKey={`wizard:${org.id}:${v.email}`} assignOnly={assigning}
+      onSkip={assigning ? async () => { dropKept(keep); await refetch() } : undefined}
+      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep) }}
       payNote={<PackNudge client={client} orgId={org.id} />}
     />
     {officer}

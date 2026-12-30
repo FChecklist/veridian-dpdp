@@ -17,7 +17,8 @@ export const HOME_COPY = {
   h1: HERO_TITLE,
   lead: "DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA / CS / auditor / lawyer firm about it.",
   lead2: "VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.",
-  cta: { label: "Become a partner firm", href: "/partner/" },
+  cta: { label: "Become a partner firm", href: "/dpdp-firm/" },
+  salesLink: { label: "Become a Sales Partner", href: "/partner/" },
   cta2: { label: "See how it works", href: "#how" },
   ctaNote: "For a CA / CS / auditor / lawyer firm and for an Accountant Partner.",
   signIn: { label: "Already a Partner or a client? Sign in", href: "/app/" },
@@ -86,6 +87,7 @@ export function renderHome(c = HOME_COPY, orgDirect = ORG_DIRECT_ENABLED) {
   L.push(`            <p class="hm-cta hm-cta-row"><a class="btn hm-cta-btn" href="${c.cta.href}">${esc(c.cta.label)}</a> <a class="hm-cta2" href="${c.cta2.href}">${esc(c.cta2.label)}</a></p>`)
   if (orgDirect) L.push(`            <p class="hm-cta"><a class="choice" href="${c.orgDoor.href}"><span>${esc(c.orgDoor.label)}</span> <strong>${esc(c.orgDoor.sub)}</strong> <i>${esc(c.orgDoor.cta)}</i></a></p>`)
   L.push(`            <p class="hm-cta-note">${esc(c.ctaNote)}</p>`)
+  L.push(`            <p class="hm-signin"><a href="${c.salesLink.href}">${esc(c.salesLink.label)}</a></p>`)
   L.push(`            <p class="hm-notice">${esc(c.terms.before)}<a href="${c.terms.href}">${esc(c.terms.label)}</a>${esc(c.terms.after)}</p>`)
   L.push(`            <div class="hm-under">`)
   for (const u of c.under) L.push(`              <span>${esc(u)}</span>`)
