@@ -21,6 +21,7 @@ test.describe("What you have to do", () => {
     await seed(page, "owner-live")
     await expect(page.getByRole("heading", { name: "What you have to do", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "✓ Mark done" }).first()).toBeVisible()
+    await page.getByRole("button", { name: "More", exact: true }).first().click()
     await expect(page.getByRole("button", { name: "✎ Add a note" }).first()).toBeVisible()
     await expect(page.getByRole("table")).toHaveCount(0)
   })
@@ -36,6 +37,7 @@ test.describe("What you have to do", () => {
 
   test("Edit opens the note / give / date form, and the full list is one tap away with its More column still reachable", async ({ page }) => {
     await seed(page, "owner-live")
+    await page.getByRole("button", { name: "More", exact: true }).first().click()
     await page.getByRole("button", { name: "Edit this job" }).first().click()
     await expect(page.getByRole("tablist").first()).toBeVisible()
     await page.getByRole("button", { name: "See the full list of every job →" }).click()
