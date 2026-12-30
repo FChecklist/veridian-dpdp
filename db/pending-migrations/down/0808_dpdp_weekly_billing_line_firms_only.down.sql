@@ -11,7 +11,8 @@ $f$;
 select pg_temp.reword('dpdp.build_monday_digests(timestamptz,text)',
   $w$case when exists (select 1 from dpdp.account_client ac where ac.client_org_id = m.org_id)
              or exists (select 1 from dpdp.organisation o2 join dpdp.membership m2 on m2.id = o2.set_up_by_membership_id
-                         where o2.id = m.org_id and m2.level <> 'owner')
+                         where o2.id = m.org_id and m2.level <> 'owner'
+                          and coalesce(o2.product, 'firm') <> 'firm')
         then 'active' else coalesce(sub.state, 'trial') end as "subscriptionState"$w$,
   $w$coalesce(sub.state, 'trial') as "subscriptionState"$w$);
 drop function pg_temp.reword(regprocedure, text, text);

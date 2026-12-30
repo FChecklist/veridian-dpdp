@@ -24,6 +24,7 @@ $$;
 
 -- One expression is changed in the current definition, so nothing else is copied or edited.
 -- A client organisation: covered by a firm, or opened by somebody who is not its owner (the firm).
+-- A firm-product organisation is never treated as a client by the setter rule (a missing product counts as a firm, as 0603 backfilled it).
 create function pg_temp.reword(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $f$
 declare v_def text := pg_get_functiondef(p_fn);
 begin
@@ -37,7 +38,8 @@ select pg_temp.reword('dpdp.build_monday_digests(timestamptz,text)',
   $w$coalesce(sub.state, 'trial') as "subscriptionState"$w$,
   $w$case when exists (select 1 from dpdp.account_client ac where ac.client_org_id = m.org_id)
              or exists (select 1 from dpdp.organisation o2 join dpdp.membership m2 on m2.id = o2.set_up_by_membership_id
-                         where o2.id = m.org_id and m2.level <> 'owner')
+                         where o2.id = m.org_id and m2.level <> 'owner'
+                          and coalesce(o2.product, 'firm') <> 'firm')
         then 'active' else coalesce(sub.state, 'trial') end as "subscriptionState"$w$);
 drop function pg_temp.reword(regprocedure, text, text);
 
