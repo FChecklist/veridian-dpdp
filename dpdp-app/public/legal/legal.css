@@ -47,3 +47,7 @@ footer .uf-family{max-width:44rem;margin:20px auto 0;padding:16px 16px 14px;back
 /* Phones: a table is read one row at a time, so the page never scrolls sideways (checked at 320, 375 and 430 px). */
 @media (max-width:640px){table,tbody,thead,tr,th,td{display:block;width:100%;box-sizing:border-box}tr{margin:0 0 12px;border:1px solid var(--line)}th,td{border:0;border-bottom:1px solid var(--line)}tr>:last-child{border-bottom:0}td,th{overflow-wrap:anywhere}}
 @media print{header.top{background:#fff;color:#000}header.top nav{display:none}}
+/* step logo, 30 Dec 2026 (owner approved): the figures-and-steps mark at the top left on a white plate; 48px high on phones, 56px on computers; the tagline shows on computers only */
+.step-logo{width:auto;height:56px;box-sizing:content-box;padding:2px 3px;background:#fff;border-radius:8px}
+.step-tag{display:block;font-size:12px;font-weight:400}
+@media(max-width:899px){.step-logo{height:48px}.step-tag{display:none}}

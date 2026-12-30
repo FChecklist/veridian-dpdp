@@ -75,7 +75,8 @@ export function SignIn({ onSubmit, busy, error }: { onSubmit: (email: string) =>
     <div className="dpdp-onepage min-h-screen">
       <div className="max-w-[780px] mx-auto px-4 py-8 sm:py-14">
         <section aria-labelledby="signin-title" className="rounded-[22px] border p-5 sm:p-9" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-          <div className="flex items-start justify-between gap-3 mb-4">
+          {/* phones: the step mark sits above the price line, so the name stays inside the card */}
+          <div className="flex flex-col-reverse items-start gap-3 mb-4 sm:flex-row sm:justify-between">
             <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>Free to start. Pay only when you agree a price.</p>
             <BrandMark />
           </div>
@@ -106,7 +107,8 @@ export type ResendState = "idle" | "sending" | "sent"
 export function BrandMark() {
   return (
     <a href="/" aria-label="Veridian DPDP" style={{ display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", fontFamily: "Sora, sans-serif", fontWeight: 700, fontSize: 15, letterSpacing: "0.02em", color: "var(--dpdp-ink)", whiteSpace: "nowrap" }}>
-      <img src="/logo-mark.svg" alt="" width={26} height={26} style={{ borderRadius: 7, display: "block" }} />
+      {/* step mark on a white plate; 48px high (owner approved 30 Dec 2026) */}
+      <img src="/step-mark.png" alt="" width={52} height={48} style={{ borderRadius: 8, display: "block", background: "#fff" }} />
       <span>VERIDIAN <span style={{ color: "var(--dpdp-v)" }}>DPDP</span></span>
     </a>
   )
@@ -132,9 +134,9 @@ export function CheckYourEmail({
     <div className="dpdp-onepage min-h-screen">
       <div className="max-w-[480px] mx-auto px-4 py-8 sm:py-14">
         <div role="dialog" aria-labelledby="check-title" className="rounded-[22px] border p-5 sm:p-8" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-          <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--dpdp-ink3)", whiteSpace: "nowrap" }}>Check your inbox</p>
-            <div className="flex items-center gap-3">
+            <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
               <BrandMark />
               <button type="button" onClick={onUseAnother} aria-label="Close and use a different email" style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 24, lineHeight: 1, padding: "4px 8px", minWidth: 44, minHeight: 44 }}>×</button>
             </div>

@@ -308,7 +308,7 @@ function nav(facts, current) {
   return [
     `<header class="nav">`,
     `  <div class="nav-inner">`,
-    `    <a class="wordmark" href="/"><img class="wordmark-logo" src="/logo-mark.svg" alt="" width="34" height="34">VERIDIAN<span class="wordmark-sub">VERy INDIAN</span></a>`,
+    `    <a class="wordmark step-brand" href="/"><img class="wordmark-logo" src="/step-mark.png" alt="" width="52" height="48">VERIDIAN<span class="wordmark-sub">VERy INDIAN</span><span class="step-tag">Step by Step. Discover. Decide. Do.</span></a>`,
     `    <nav class="nav-links" aria-label="Pages">`,
     ...links.map(([href, label]) => `      <a${href === current ? ' aria-current="page"' : ""} href="${href}">${esc(label)}</a>`),
     `    </nav>`,
