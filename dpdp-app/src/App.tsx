@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import { dropAllKept, dropKept, readKept, useStepState, writeKept } from "./lib/kept-state"
@@ -505,7 +505,7 @@ function Page({
   const [savedNote, setSavedNote] = useState<string | null>(null)
   const { org, viewer: v, rows } = page
   const viewer = viewerContext(v)
-  const createClient = async (c: NewClient) => { await createClientOrg(client, c.name, c.product, c.ownerEmail) }
+  const createClient = async (c: NewClient) => { const made = await createClientOrg(client, c.name, c.product, c.ownerEmail); await setClientContacts(client, made.orgId, c) }
   const loadRisks = useCallback(() => fetchClientRisks(client), [client])
   // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
   // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.

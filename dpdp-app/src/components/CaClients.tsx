@@ -21,7 +21,7 @@ const OWNER_INVITE_LABEL: Record<string, string> = { created: NOT_TOLD, queued: 
 // page, which re-reads dpdp_my_page for that org -- the static app's
 // equivalent of switchDpdpActiveOrg + router.refresh().
 
-export type NewClient = { name: string; product: "firm" | "institution"; ownerEmail?: string }
+export type NewClient = { name: string; product: "firm" | "institution"; ownerEmail?: string; ownerName?: string; colleagueName?: string; colleagueEmail?: string }
 
 const input = { padding: "11px 13px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, background: "#fff", width: "100%" } as const
 const label = { fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", display: "block", marginBottom: 4 } as const
@@ -33,6 +33,10 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
   const [ownerEmail, setOwnerEmail] = useKeptState("client-owner", "")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // DP-39: optional names, and one colleague from the firm.
+  const [ownerName, setOwnerName] = useKeptState("client-owner-name", "")
+  const [colleagueName, setColleagueName] = useKeptState("client-colleague-name", "")
+  const [colleagueEmail, setColleagueEmail] = useKeptState("client-colleague", "")
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -51,10 +55,15 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
       setError("That does not look like an email address — please fix it.")
       return
     }
+    const colleague = colleagueEmail.trim()
+    if (colleague && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(colleague)) {
+      setError("That does not look like an email address — please fix it.")
+      return
+    }
     startTransition(async () => {
       try {
         const added = name.trim()
-        await onCreate({ name: added, product, ownerEmail: owner })
+        await onCreate({ name: added, product, ownerEmail: owner, ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleague })
         forget()
         onAdded?.(added)
         await refetch()
@@ -69,7 +78,10 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
     setName("")
     setProduct("firm")
     setOwnerEmail("")
-    for (const k of ["client-name", "client-product", "client-owner"]) dropKept(k)
+    setOwnerName("")
+    setColleagueName("")
+    setColleagueEmail("")
+    for (const k of ["client-name", "client-product", "client-owner", "client-owner-name", "client-colleague-name", "client-colleague"]) dropKept(k)
   }
 
   return (
@@ -94,6 +106,14 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
         <input id="owner-email" name="owner-email" type="email" autoComplete="off" required value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} disabled={pending} placeholder="owner@client.example" style={input} />
         <div style={{ fontSize: 12.5, color: "var(--dpdp-ink3)", marginTop: 4 }}>They get the list you set up and a &ldquo;looks right — confirm&rdquo; screen on their first visit.</div>
       </div>
+      <details>
+        <summary style={{ fontSize: 13.5, color: "var(--dpdp-v)", cursor: "pointer" }}>Add names and a colleague from your firm (optional)</summary>
+        <div className="flex flex-col gap-2 mt-2">
+          <input type="text" aria-label="Owner’s name" maxLength={120} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} disabled={pending} placeholder="Owner’s name" style={input} />
+          <input type="text" aria-label="Colleague’s name" maxLength={120} value={colleagueName} onChange={(e) => setColleagueName(e.target.value)} disabled={pending} placeholder="Colleague’s name" style={input} />
+          <input type="email" aria-label="Colleague’s email" autoComplete="off" value={colleagueEmail} onChange={(e) => setColleagueEmail(e.target.value)} disabled={pending} placeholder="colleague@yourfirm.example" style={input} />
+        </div>
+      </details>
       {error && <GuidedError message={error} />}
       <div className="flex gap-2.5 items-center flex-wrap">
         <button type="submit" disabled={pending} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 14, padding: "11px 18px", borderRadius: 12, opacity: pending ? 0.6 : 1 }}>
