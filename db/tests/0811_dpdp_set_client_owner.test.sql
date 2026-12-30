@@ -7,16 +7,13 @@ $$ begin if not coalesce(p_ok, false) then raise exception 'ASSERT FAILED: %', p
 create function zz_so.as_user(p_email text) returns void language sql as
 $$ select set_config('request.jwt.claims', json_build_object('email', p_email)::text, false) $$;
 
-insert into dpdp.organisation (id, name, slug, product) values ('so_firm', 'SO Firm Fixture', 'so-firm-fixture', 'firm');
-insert into dpdp.identity (id, primary_email) values ('id_so_ca', 'so-ca@fixture.test'), ('id_so_out', 'so-out@fixture.test');
-insert into dpdp.identity_email (id, identity_id, email, is_primary) values
-  ('ie_so_ca', 'id_so_ca', 'so-ca@fixture.test', true), ('ie_so_out', 'id_so_out', 'so-out@fixture.test', true);
-insert into dpdp.membership (id, identity_id, org_id, level, joined_via, state) values
-  ('m_so_ca', 'id_so_ca', 'so_firm', 'owner', 'created', 'active'), ('m_so_out', 'id_so_out', 'so_firm', 'staff', 'invited', 'active');
-
+-- the firm opens its own account (only a firm account can add a client), and an outsider who belongs to another firm
 select zz_so.as_user('so-ca@fixture.test');
+set role authenticated;
+select public.dpdp_open_account('firm', 'SO Firm', 'ca', 'SO-0001', p_terms_version => '2026-10-13', p_terms_accepted => true) ->> 'orgId' as so_firm \gset
 select r ->> 'orgId' as so_org, r ->> 'ownerMembershipId' as so_old
   from public.dpdp_create_client_org('SO Client Fixture', 'firm', 'so-first@fixture.test') r \gset
+reset role;
 select set_config('zz_so.org', :'so_org', false);
 
 -- somebody else cannot
