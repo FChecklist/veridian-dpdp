@@ -182,7 +182,7 @@ describe("plans, prices and the client cap", () => {
     // the wizard shows it above the send button, and the button is not disabled by it
     const wizard = readFileSync(join(import.meta.dir, "..", "components", "onepage", "FirstVisitWizard.tsx"), "utf8")
     expect(wizard.indexOf("{payNote}")).toBeGreaterThan(-1)
-    expect(wizard.indexOf("{payNote}")).toBeLessThan(wizard.indexOf("Save and send the first emails"))
+    expect(wizard.indexOf("{payNote}")).toBeLessThan(wizard.indexOf("Save. E-mails go with the weekly run."))
     expect(wizard).toContain("disabled={pending}")
   })
 

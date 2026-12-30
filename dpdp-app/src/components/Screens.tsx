@@ -1,3 +1,4 @@
+import { FIRM_HERO } from "@/lib/price-config.mjs"
 import { useState, type FormEvent, type ReactNode } from "react"
 import "./onepage/dpdp-onepage-tokens.css"
 import { SIGNIN_BENEFITS } from "@/lib/signin-benefits"
@@ -77,7 +78,7 @@ export function SignIn({ onSubmit, busy, error }: { onSubmit: (email: string) =>
         <section aria-labelledby="signin-title" className="rounded-[22px] border p-5 sm:p-9" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
           {/* phones: the step mark sits above the price line, so the name stays inside the card */}
           <div className="flex flex-col-reverse items-start gap-3 mb-4 sm:flex-row sm:justify-between">
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>Free to start. Pay only when you agree a price.</p>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>{FIRM_HERO}</p>
             <BrandMark />
           </div>
           <p style={{ display: "inline-block", margin: "0 0 12px", padding: "5px 12px", borderRadius: 999, background: "var(--dpdp-line2)", color: "var(--dpdp-ink2)", fontSize: 13, fontWeight: 600 }}>For the business owner or compliance lead</p>
@@ -371,7 +372,7 @@ export function OpenOrganisation({
           className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
         {product === "firm" && plans && plans.length > 0 && <EarningsCalculator plans={plans} />}
         <p style={{ fontSize: 13, color: "var(--dpdp-ink2)", margin: "2px 0 0" }}>
-          <b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}
+          {product === "firm" ? FIRM_HERO : <><b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}</>}
         </p>
         <TermsCheckbox box={BOX_K2} checked={terms} onChange={setTerms} disabled={busy} />
         <button type="submit" disabled={busy || !product || !terms} aria-describedby={terms ? undefined : "terms-why-k2"} className="font-bold text-white" style={{ ...primaryButton, opacity: busy || !product || !terms ? 0.6 : 1 }}>
