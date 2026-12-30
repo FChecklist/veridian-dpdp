@@ -53,7 +53,7 @@ test.describe("Professional view", () => {
     await page.getByRole("button", { name: "Got it — show me my controls", exact: true }).click()
     await page.getByRole("button", { name: /My clients \(\d+\)/ }).click()
     await expect(page.getByRole("heading", { name: "How to create DPDP compliance for a client" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "All your clients at a glance" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Client by client" })).toBeVisible()
     await expect(page.getByText(/On track|Needs a push|Needs attention/).first()).toBeVisible()
   })
 })

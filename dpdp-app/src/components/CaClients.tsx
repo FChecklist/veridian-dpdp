@@ -124,37 +124,6 @@ function ragFor(c: CaClient): Rag {
   return RAGS.amber
 }
 
-function Card({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-2xl border p-[14px_16px]" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-      <span style={{ fontSize: 12.5, color: "var(--dpdp-ink3)" }}>{label}</span>
-      <b className="block mt-1" style={{ fontFamily: "Sora, sans-serif", fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>{value}</b>
-      {note && <span style={{ fontSize: 12, color: "var(--dpdp-ink3)" }}>{note}</span>}
-    </div>
-  )
-}
-
-/** One look across every client: how many, how much is done, who needs attention. */
-function ClientsDashboard({ clients }: { clients: CaClient[] }) {
-  const done = clients.reduce((n, c) => n + c.done, 0)
-  const total = clients.reduce((n, c) => n + c.total, 0)
-  const pct = total ? Math.round((done / total) * 100) : 0
-  const signed = clients.filter((c) => c.whereItIs === "Signed off").length
-  const red = clients.filter((c) => ragFor(c).key === "red").length
-  const amber = clients.filter((c) => ragFor(c).key === "amber").length
-  return (
-    <section aria-labelledby="dash-h" className="mb-5">
-      <h2 id="dash-h" style={{ fontFamily: "Sora, sans-serif", fontSize: 20, fontWeight: 700, margin: "0 0 10px", color: "var(--dpdp-ink)" }}>All your clients at a glance</h2>
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-        <Card label="Clients" value={String(clients.length)} />
-        <Card label="Jobs done, all clients" value={`${pct}%`} note={`${done} of ${total} jobs`} />
-        <Card label="Signed off" value={String(signed)} note="files with the certificate ready" />
-        <Card label="Need attention" value={String(red)} note={`${amber} more need a push`} />
-      </div>
-    </section>
-  )
-}
-
 /** The path a professional follows for each client, in order, in plain words. */
 function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
   const steps: Array<{ title: string; text: string; done: boolean; action?: ReactNode }> = [
@@ -163,7 +132,7 @@ function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
     { title: "Pick their kind of business", text: "A company, an NGO or a school. The right DPDP job list is chosen for that kind.", done: clients.length > 0 },
     { title: "The job list is made for you", text: "Every DPDP job is opened at once, each with a date and the law it comes from.", done: clients.length > 0 },
     { title: "Give each job to a person", text: "The client's owner does this: after “Looks right — confirm” they see “Who looks after what?”.", done: clients.some((c) => c.done > 0) },
-    { title: "Track it, then sign off", text: "Watch the green, amber and red on this page. When every job is done, the file is signed off and the certificate is ready.", done: clients.some((c) => c.whereItIs === "Signed off") },
+    { title: "Track it, then sign off", text: "Watch the green, amber and red on this page. When every job is done, the file can be signed off and the report pack downloaded.", done: clients.some((c) => c.whereItIs === "Signed off") },
   ]
   return (
     <section aria-labelledby="howto-h" className="rounded-2xl border p-5 mb-5" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
@@ -228,7 +197,7 @@ export function CaClients({
     <div className="dpdp-onepage">
       <div className="max-w-[900px] mx-auto px-5 py-6">
         <div className="flex justify-between items-end gap-3.5 flex-wrap mb-1.5">
-          <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 28, fontWeight: 700, margin: "0 0 6px", color: "var(--dpdp-ink)" }}>My CA clients</h1>
+          <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 28, fontWeight: 700, margin: "0 0 6px", color: "var(--dpdp-ink)" }}>My clients</h1>
           <button type="button" onClick={onBack} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "6px 8px", textDecoration: "underline" }}>
             ← Back to my page
           </button>
@@ -236,14 +205,13 @@ export function CaClients({
         <p style={{ fontSize: 14.5, color: "var(--dpdp-ink2)", margin: "0 0 20px" }}>
           Every organisation that named you as their CA manager or CA partner.
         </p>
-        <FirmDashboard clients={clients} />
-        {clients.length > 0 && <ClientsDashboard clients={clients} />}
+        {clients.length > 0 && <FirmDashboard clients={clients} />}
         <HowTo clients={clients} onAdd={startAdding} />
         {added && <ClientAdded name={added} onDone={() => setAdded(null)} />}
         {resendNote && <p role="status" style={{ fontSize: 13.5, color: "var(--dpdp-ink2)", margin: "0 0 10px" }}>{resendNote}</p>}
         {clients.length === 0 ? (
           <div className="rounded-2xl border p-6 text-center mb-4" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)", color: "var(--dpdp-ink3)" }}>
-            No client has named you yet.
+            No clients yet. Add your first one.
           </div>
         ) : (
           <div className="rounded-[22px] border overflow-auto mb-4" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>

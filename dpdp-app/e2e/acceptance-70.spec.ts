@@ -591,7 +591,7 @@ test.describe("troles2 -- roles", () => {
     await expect(page.getByText("5 of 30", { exact: true })).toBeVisible()
     await expect(page.getByText("Do this now", { exact: true })).toBeVisible()
     await expect(page.getByText("1 control has nobody looking after it", { exact: true })).toBeVisible()
-    await expect(page.getByText("Emails sent so far", { exact: true })).toBeVisible()
+    await expect(page.getByText("Emails sent so far", { exact: true })).toHaveCount(0) // DP-11
     await expect(page.getByTitle(/^\d+ of \d+ done$/)).toHaveCount(7)
     await expect(chip(page, "All", 31)).toBeVisible()
     await expect(page.getByRole("row")).toHaveCount(1 + 7 + 31) // header, 7 part headers, 31 jobs
@@ -735,7 +735,7 @@ test.describe("troles2 -- roles", () => {
     const myClients = page.getByRole("button", { name: "🧾 My clients (1)", exact: true })
     await expect(myClients).toBeVisible()
     await myClients.click()
-    await expect(page.getByRole("heading", { level: 1, name: "My CA clients", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "My clients", exact: true })).toBeVisible()
     await expect(page.getByText("Every organisation that named you as their CA manager or CA partner.", { exact: true })).toBeVisible()
     for (const h of ["Client", "As", "Done", "Where it is"]) await expect(page.getByRole("columnheader", { name: h, exact: true })).toBeVisible()
     const mehta = row(page, /Mehta Traders/)
@@ -752,7 +752,7 @@ test.describe("troles2 -- roles", () => {
     await seed(page, "manager")
     await gotIt(page)
     await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
-    await expect(page.getByRole("heading", { level: 1, name: "My CA clients", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "My clients", exact: true })).toBeVisible()
     await expect(row(page, /Mehta Traders/).getByText("CA manager", { exact: true })).toBeVisible()
     await expect(page.getByText("CA partner", { exact: true })).toHaveCount(0)
   })

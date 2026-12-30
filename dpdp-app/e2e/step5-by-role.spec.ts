@@ -87,7 +87,7 @@ test.describe("WO-DPDP-011 Step 5 -- the remaining WO-010 screens, by accessible
     const myClients = page.getByRole("button", { name: "🧾 My clients (1)", exact: true })
     await expect(myClients).toBeVisible()
     await myClients.click()
-    await expect(page.getByRole("heading", { level: 1, name: "My CA clients", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "My clients", exact: true })).toBeVisible()
     await expect(page.getByRole("columnheader", { name: "Where it is", exact: true })).toBeVisible()
     await expect(page.getByText("In progress", { exact: true })).toBeVisible()
     await page.getByRole("button", { name: "+ Add a client", exact: true }).click()
