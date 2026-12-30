@@ -4,6 +4,11 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
+## Unreleased - CHG-DPDP-20261230-002 (no version bump, not deployed, not run on any live database)
+
+- Migration 0809: a firm account is never a client account by the setter rule in `dpdp.is_client_org`. A client link still makes a client. Needs 0802 first. Applying needs the owner's yes.
+
+
 ## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
 
 - Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
