@@ -79,7 +79,7 @@ export function SignIn({ onSubmit, busy, error }: { onSubmit: (email: string) =>
         <section aria-labelledby="signin-title" className="rounded-[22px] border p-5 sm:p-9" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
           {/* phones: the step mark sits above the price line, so the name stays inside the card */}
           <div className="flex flex-col-reverse items-start gap-3 mb-4 sm:flex-row sm:justify-between">
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>{FIRM_HERO}</p>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>For CA / CS / auditor / lawyer firms: {FIRM_HERO} Their clients and staff pay nothing.</p>
             <BrandMark />
           </div>
           <p style={{ display: "inline-block", margin: "0 0 12px", padding: "5px 12px", borderRadius: 999, background: "var(--dpdp-line2)", color: "var(--dpdp-ink2)", fontSize: 13, fontWeight: 600 }}>For the business owner or compliance lead</p>

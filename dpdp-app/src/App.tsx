@@ -5,7 +5,7 @@ import {
   fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
-import { dropAllKept, dropKept, readKept, useStepState, writeKept } from "./lib/kept-state"
+import { dropAllKept, dropKeptStarting, isOwed, keptBelongsTo, readKept, setOwed, useStepState, writeKept } from "./lib/kept-state"
 import { fetchClientRisks } from "./lib/followups"
 import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
@@ -249,6 +249,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
 
   useEffect(() => {
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (session?.user.email) keptBelongsTo(session.user.email) // before any screen reads what was kept
       setEmail(session?.user.email ?? null)
       emailRef.current = session?.user.email ?? null
       if (session?.user.email && store) void store.keepOnly(session.user.email).catch(() => {})
@@ -393,6 +394,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       setPhase({ name: "no-membership", busy: false, error: e instanceof Error ? e.message : String(e) })
       return
     }
+    dropKeptStarting("signup-") // the account is open: the sign-up entries are no longer needed
     await load()
   }
 
@@ -523,7 +525,7 @@ function Page({
   // -- with the two first-visit screens WO-010 never built slotted in where
   // that file's own comments said they were missing.
   let body: ReactNode
-  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && !readKept(laterKey(org.id), false) && v.membershipId) {
+  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || isOwed(assignKey(org.id, v.membershipId))) && !readKept(laterKey(org.id), false) && v.membershipId) {
     // WO-DPDP-010 §4: the owner's first visit -- their own 3-step wizard, or
     // the "looks right -- confirm" review when a CA set the org up for them.
     body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} onSaved={setSavedNote} onLater={() => { writeKept(laterKey(org.id), true); onView("clients") }} />
@@ -635,7 +637,7 @@ function Page({
 // CA already did the wizard's work), and dpdp_owner_confirm_setup stamps
 // both owner_confirmed_at and first_visit_seen_at.
 const laterKey = (orgId: string) => `own-list-later:${orgId}`
-const assignKey = (orgId: string, email: string) => `assign:${orgId}:${email}`
+const assignKey = (orgId: string, membershipId: string | null) => `assign:${orgId}:${membershipId}`
 
 function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void; onLater: () => void; onSaved: (note: string) => void }) {
   const { org, viewer: v, rows } = page
@@ -644,8 +646,8 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }:
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   // DP-05: after "Looks right" the owner of a firm-made list is still shown "Who looks after what?", also after a refresh.
-  const keep = assignKey(org.id, v.email)
-  const assigning = readKept(keep, false)
+  const keep = assignKey(org.id, v.membershipId)
+  const assigning = isOwed(keep)
 
   useEffect(() => {
     let cancelled = false
@@ -666,7 +668,7 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }:
       <>
       <OwnerReview
         orgName={org.name} caEmail={setup.setUpBy.email} rows={rows} refetch={refetch}
-        onConfirm={async () => { await ownerConfirmSetup(client, org.id); writeKept(keep, true); onSaved("Confirmed. Now say who looks after what, or skip it.") }}
+        onConfirm={async () => { await ownerConfirmSetup(client, org.id); setOwed(keep, true); onSaved("Confirmed. Now say who looks after what, or skip it.") }}
       />
       {officer}
       </>
@@ -678,8 +680,8 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }:
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
       keepKey={`wizard:${org.id}:${v.email}`} assignOnly={assigning}
       onLater={org.product === "firm" && !setup.setUpBy ? onLater : undefined}
-      onSkip={assigning ? async () => { dropKept(keep); onSaved("Confirmed. Next: your jobs are below."); await refetch() } : undefined}
-      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep); onSaved("Saved. Next: your jobs are below.") }}
+      onSkip={assigning ? async () => { setOwed(keep, false); onSaved("Confirmed. Next: your jobs are below."); await refetch() } : undefined}
+      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); setOwed(keep, false); onSaved("Saved. Next: your jobs are below.") }}
       payNote={<PackNudge client={client} orgId={org.id} />}
     />
     {officer}
