@@ -828,3 +828,8 @@ body.hm {
 .hm-evolve .hm-cards li { border-top-color: var(--a); }
 @media (max-width: 899px) { .hm-cards { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .hm .hm-cta-btn { display: block; text-align: center; } .hm-cta-row { gap: 4px; } }
+/* step logo, 30 Dec 2026 (owner approved): the figures-and-steps mark at the top left on a white plate; 48px high on phones, 56px on computers; the tagline shows on computers only */
+.nav .wordmark.step-brand,.hm .nav .wordmark.step-brand,.wordmark.step-brand{display:inline-flex;flex-direction:column;justify-content:center;padding-left:72px;min-height:60px}
+.nav .wordmark.step-brand img.wordmark-logo,.wordmark.step-brand img.wordmark-logo{width:auto;height:56px;box-sizing:content-box;padding:2px 3px;background:#fff;border-radius:8px}
+.step-tag{display:block;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;white-space:nowrap}
+@media(max-width:899px){.nav .wordmark.step-brand,.hm .nav .wordmark.step-brand,.wordmark.step-brand{padding-left:64px;min-height:52px}.nav .wordmark.step-brand img.wordmark-logo,.wordmark.step-brand img.wordmark-logo{height:48px}.step-tag{display:none}}

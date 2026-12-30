@@ -106,7 +106,8 @@ export type ResendState = "idle" | "sending" | "sent"
 export function BrandMark() {
   return (
     <a href="/" aria-label="Veridian DPDP" style={{ display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", fontFamily: "Sora, sans-serif", fontWeight: 700, fontSize: 15, letterSpacing: "0.02em", color: "var(--dpdp-ink)", whiteSpace: "nowrap" }}>
-      <img src="/logo-mark.svg" alt="" width={26} height={26} style={{ borderRadius: 7, display: "block" }} />
+      {/* step mark on a white plate; 48px high (owner approved 30 Dec 2026) */}
+      <img src="/step-mark.png" alt="" width={52} height={48} style={{ borderRadius: 8, display: "block", background: "#fff" }} />
       <span>VERIDIAN <span style={{ color: "var(--dpdp-v)" }}>DPDP</span></span>
     </a>
   )

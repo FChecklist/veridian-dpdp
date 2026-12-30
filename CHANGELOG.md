@@ -6,6 +6,8 @@ Every deployed change needs a new version here, in `dpdp-app/public/version.json
 
 ## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
 
+- Step logo: the figures-and-steps mark at the top left of the public pages and the sign-in pop-up, "Step by Step. Discover. Decide. Do." on computers, and new tab icons. Not deployed.
+
 - Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
 - CHG-DPDP-20261228-CONSOLELINK: the platform owner's payments panel inside the app has a link to the temporary ₹1 / US$ 1 payment test. Not deployed.
 - Also covers DPD-16 (PR #106), already deployed: private pages now get only `Referrer-Policy: no-referrer`.
