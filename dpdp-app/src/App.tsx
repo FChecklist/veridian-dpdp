@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import { dropAllKept, dropKept, readKept, useStepState, writeKept } from "./lib/kept-state"
@@ -547,7 +547,7 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} />
+    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} />
   } else {
     body = (
       <>

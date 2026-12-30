@@ -404,6 +404,12 @@ export async function resendOwnerInvite(client: DpdpClient, orgId: string): Prom
   if (error) throw new RpcFailure(error)
 }
 
+/** 0811 (DP-12): the firm names, or changes, a client's owner who has not accepted yet. */
+export async function setClientOwner(client: DpdpClient, orgId: string, email: string): Promise<void> {
+  const { error } = await client.rpc("dpdp_set_client_owner", { p_org_id: orgId, p_owner_email: email })
+  if (error) throw new RpcFailure(error)
+}
+
 /** Who set this org up, and whether its owner has confirmed -- decides the owner's first screen. */
 export async function fetchOrgSetup(client: DpdpClient, orgId?: string | null): Promise<OrgSetupPayload> {
   const { data, error } = await client.rpc("dpdp_org_setup", orgId ? { p_org_id: orgId } : undefined)

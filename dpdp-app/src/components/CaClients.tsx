@@ -154,10 +154,47 @@ function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
   )
 }
 
+/** DP-12: name the owner of a client the firm set up, or a different one, until somebody accepts. */
+function OwnerChange({ name, onSave }: { name: string; onSave: (email: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [email, setEmail] = useState("")
+  const [note, setNote] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  function save(e: FormEvent) {
+    e.preventDefault()
+    startTransition(async () => {
+      try {
+        await onSave(email.trim())
+        setOpen(false)
+        setEmail("")
+        setNote("Saved. Now send them the message.")
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : String(err))
+      }
+    })
+  }
+  const link = { background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline", padding: "4px 0" } as const
+  return (
+    <div className="mt-1.5">
+      {!open ? (
+        <button type="button" aria-label={`Add or change client owner for ${name}`} onClick={() => { setNote(null); setOpen(true) }} style={link}>Add or change client owner</button>
+      ) : (
+        <form onSubmit={save} noValidate className="flex gap-2 flex-wrap items-center">
+          <input type="email" aria-label={`New owner’s email for ${name}`} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} disabled={pending} placeholder="owner@client.example" style={{ ...input, width: 220, padding: "8px 10px" }} />
+          <button type="submit" disabled={pending} style={link}>Save</button>
+          <button type="button" disabled={pending} onClick={() => setOpen(false)} style={link}>Cancel</button>
+        </form>
+      )}
+      {note && <div role="status" style={{ fontSize: 12.5, color: "var(--dpdp-ink2)" }}>{note}</div>}
+    </div>
+  )
+}
+
 export function CaClients({
-  clients, onOpen, onCreate, onBack, refetch, loadRisks, onResend,
+  clients, onOpen, onCreate, onBack, refetch, loadRisks, onResend, onSetOwner,
 }: {
   onResend?: (orgId: string) => Promise<void>
+  onSetOwner?: (orgId: string, email: string) => Promise<void>
   loadRisks?: () => Promise<ClientRisk[]>
   clients: CaClient[]
   onOpen: (orgId: string) => void
@@ -233,6 +270,7 @@ export function CaClients({
                         <b style={{ fontFamily: "Sora, sans-serif", fontSize: 15, color: "var(--dpdp-ink)" }}>{c.org.name}</b>
                         <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{c.org.product === "institution" ? "School" : "Company or firm"}{c.setUpByMe ? " · you set it up" : ""}</div>
                         {c.ownerInviteState && <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{`Owner invite: ${OWNER_INVITE_LABEL[c.ownerInviteState] ?? NOT_TOLD}`}</div>}
+                        {onSetOwner && c.setUpByMe && !c.ownerConfirmedAt && <OwnerChange name={c.org.name} onSave={async (email) => { await onSetOwner(c.org.id, email); await refetch() }} />}
                         {c.ownerInviteState && <div className="mt-1.5 flex gap-2 flex-wrap">
                           <CopyMessageButton name={c.org.name} />
                           {onResend && (c.ownerInviteState === "sent" || c.ownerInviteState === "failed") && <button type="button" onClick={() => void resend(c.org.id)} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline" }}>Send again</button>}
