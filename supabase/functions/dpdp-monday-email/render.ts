@@ -64,6 +64,8 @@ export type EscalatedItem = {
 export type Digest = {
   /** True when there is a newer privacy notice this person has not marked as read (migration 0799). */
   noticeDue?: boolean
+  /** DP-22: set by the sender when MONDAY_JOBS_FIRST is "on". */
+  jobsFirst?: boolean
   membershipId: string
   identityId: string
   orgId: string
@@ -556,7 +558,7 @@ function aiOptions(digest: Digest, links: RenderLinks, hasButtons = true): { htm
     // No link could be made (or none was asked for): point at the page.
     const rows: Array<[string, string]> = [
       ["Option 1 — Relax, let an AI do it for you.", `Open your page below, copy your AI work link and paste it into ${AI_NAMES} or any AI chat.`],
-      ...o2.map(([l, r]) => [l, hasButtons ? "Use the buttons under your controls below, in this email." : r] as [string, string]),
+      ...o2.map(([l, r]) => [l, hasButtons ? `Use the buttons under your controls ${digest.jobsFirst ? "above" : "below"}, in this email.` : r] as [string, string]),
       [o3[0], "Open your page below and do it by hand."],
     ]
     return {
@@ -726,6 +728,15 @@ export function renderDigest(digest: Digest, links: RenderLinks, kind: "monday_d
     textParts.push(line, "")
   }
 
+  // DP-22 (switch MONDAY_JOBS_FIRST, off): the person's own jobs come before the longer notes.
+  const jobsFirst = digest.jobsFirst === true && mine.length > 0 && !digest.aiChangesOnly
+  const pushMine = () => {
+    htmlParts.push(`<h2 style="color:#1C2B3A;font-size:15px;margin:16px 0 8px;">Your controls (${mine.length})</h2>`)
+    textParts.push(`YOUR CONTROLS (${mine.length})`)
+    for (const j of mine) { htmlParts.push(jobHtml(j, digest, links, true)); textParts.push(jobText(j, digest, links, true), "") }
+  }
+  if (jobsFirst) pushMine()
+
   // Owner (2026-09-30): the AI work link goes IN the email, so most people never
   // open the page at all -- they copy it, paste it into their AI, and the work
   // is done. Option 1 is that; Option 2 is the buttons under each job; Option 3
@@ -747,9 +758,7 @@ export function renderDigest(digest: Digest, links: RenderLinks, kind: "monday_d
   }
 
   if (mine.length) {
-    htmlParts.push(`<h2 style="color:#1C2B3A;font-size:15px;margin:16px 0 8px;">Your controls (${mine.length})</h2>`)
-    textParts.push(`YOUR CONTROLS (${mine.length})`)
-    for (const j of mine) { htmlParts.push(jobHtml(j, digest, links, true)); textParts.push(jobText(j, digest, links, true), "") }
+    if (!jobsFirst) pushMine()
   } else if (digest.level !== "owner" && kind !== "statutory" && !digest.aiChangesOnly) {
     htmlParts.push(`<p style="color:#475569;font-size:14px;">Nothing for you this week. You will get an email if anything new comes up.</p>`)
     textParts.push("Nothing for you this week. You will get an email if anything new comes up.", "")
