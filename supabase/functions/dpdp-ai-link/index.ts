@@ -132,7 +132,8 @@ const EMAIL_FROM = resolveFrom(Deno.env.get("DPDP_EMAIL_FROM"))
  */
 async function noteUse(token: string, req: Request): Promise<void> {
   try {
-    const prefix = clientPrefix(req.headers.get("x-dpdp-client-ip"))
+    // A request that did not come through our proxy is judged by the address the gateway saw, never by one it names itself.
+    const prefix = clientPrefix(fromProxy(req) ? req.headers.get("x-dpdp-client-ip") : netFromHeaders(req.headers, false).ip)
     const family = uaFamily(req.headers.get("user-agent"))
     if (!prefix && family === "unknown") return
     const r = await rpc<{ alert: boolean } & Partial<UseAlert>>("dpdp_ai_link_note_use", { p_token: token, p_ip_prefix: prefix ?? "", p_ua_family: family })
@@ -152,6 +153,8 @@ async function noteUse(token: string, req: Request): Promise<void> {
     console.error(`${FUNCTION_NAME}: unfamiliar-use alert failed`)
   }
 }
+
+const fromProxy = (req: Request): boolean => proxyTrusted(req.headers, Deno.env.get("DPDP_VISIT_PROXY_KEY") ?? "")
 
 function dbClient() {
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
@@ -412,7 +415,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const guideHash = GUIDE_ROUTES.includes(route.kind) && res.status < 300 ? await sha256HexOfBytes(await res.clone().arrayBuffer()) : null
         const out = await auditAiLinkCall({
           rpc: rpc as unknown as Rpc, writer: auditWriter, headers: req.headers, url, method, relativePath, routeKind: route.kind, status: res.status,
-          callId, linkId: begun.error ? null : begun.data.linkId, guideHash, vendorRanges: AUDIT_VENDOR_RANGES,
+          callId, linkId: begun.error ? null : begun.data.linkId, guideHash, vendorRanges: AUDIT_VENDOR_RANGES, trustProxyHeaders: fromProxy(req),
         })
         if (!out.written && out.reason && out.reason !== "unknown_link") console.error(`${FUNCTION_NAME}: audit row not written (${out.reason})`)
       } catch {

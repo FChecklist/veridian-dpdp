@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, fetchMyAccount, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, fetchMyAccount, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, myPendingRequests, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import { dropAllKept, dropKeptStarting, isOwed, keptBelongsTo, readKept, setOwed, useStepState, writeKept } from "./lib/kept-state"
@@ -11,7 +11,8 @@ import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
-import { clearJoin, firstSeenAt, forgetEmail, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
+import { joinRefusal } from "./lib/join-code"
+import { clearJoin, firstSeenAt, forgetEmail, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, rememberJoin, type Landing } from "./lib/landing"
 import { PaymentDue } from "./components/PaymentDue"
 import { JoinRequests } from "./components/JoinRequests"
 import { AwaitingApproval } from "./components/AwaitingApproval"
@@ -170,6 +171,9 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   const orgRef = useRef<string | null>(orgHintFromUrl())
   // true while orgRef holds only the organisation a weekly e-mail link named (a hint, not a choice): if the signed-in person is not a member of it, the page falls back to their newest one
   const orgIsHint = useRef<boolean>(orgHintFromUrl() !== null)
+  // The server's answer when it refused an invite code; `joinAnswered` stops the code in the address being sent again on every refetch.
+  const [joinError, setJoinError] = useState<string | null>(null)
+  const joinAnswered = useRef(false)
 
   // Refetches can overlap (two job controls saved close together); only the newest one may put its page on screen, or an older, slower answer
   // would win and show a row as it was before the last change.
@@ -187,7 +191,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     // different client) a silent no-op. Best-effort, like the referral
     // code's own landing-page handling: a stale/typo'd code must never
     // block a person who is signing in for a completely unrelated reason.
-    const pendingJoin = landing.joinCode ?? recallJoin()
+    const pendingJoin = joinAnswered.current ? null : landing.joinCode ?? recallJoin()
     // P07 0764: a redeemed code is a request, so the person has no access yet. Remembered here for the awaiting-approval screen.
     let joinedPending = false
     if (pendingJoin) {
@@ -195,8 +199,11 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       try {
         const joined = await joinOrgViaInvite(client, pendingJoin)
         joinedPending = joined.pending === true
-      } catch {
-        // invalid/expired/already-used code: nothing to recover, load() carries on as normal
+        joinAnswered.current = true
+      } catch (e) {
+        // A refused code is told to the person; with no answer the code is kept for a later load. load() carries on either way.
+        const refusal = joinRefusal(e)
+        if (refusal) { joinAnswered.current = true; setJoinError(refusal) } else rememberJoin(pendingJoin)
       }
     }
     try {
@@ -240,7 +247,9 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
         // P07 0764: a person with a waiting request, or an owner invitation to accept, is told so instead of being offered a new organisation.
         // On a database without 0764 the invitation lookup fails and this is the old screen.
         const invites = await myPendingOwnerInvites(client).catch(() => [] as PendingOwnerInvite[])
-        if (joinedPending || invites.length > 0) setPhase({ name: "awaiting-approval", requested: joinedPending, invites })
+        // 0816: a request made in an earlier sign-in is still waiting. A database without it answers with an error: none.
+        const requested = joinedPending || (await myPendingRequests(client).catch(() => 0)) > 0
+        if (requested || invites.length > 0) setPhase({ name: "awaiting-approval", requested, invites })
         else setPhase({ name: "no-membership", busy: false, error: null })
       }
       else setPhase({ name: "error", message: e instanceof Error ? e.message : String(e) })
@@ -350,6 +359,8 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     await client.auth.signOut()
     forgetLoginReport()
     forgetEmail()
+    setJoinError(null)
+    joinAnswered.current = false
     orgRef.current = null
     orgIsHint.current = false
     forgetOrgHint()
@@ -476,6 +487,9 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   return (
     <>
       <BrandLine share={phase.name === "app" && shareRole ? { client, orgId: phase.page.org.id, role: shareRole, onOpenPartner: () => setPartnerOpen(true) } : null} />
+      {joinError && (phase.name === "app" || phase.name === "no-membership" || phase.name === "awaiting-approval") && (
+        <p role="alert" style={{ margin: "12px auto", maxWidth: 560, padding: "0 24px", fontSize: 14 }}>{joinError}</p>
+      )}
       {screen}
       {/* A separate Moneypenny Chat module is mounted here later. Renders nothing yet; one mount for every Partner and client screen. */}
       <MoneypennyChatMount productId={MONEYPENNY_PRODUCT_ID} />

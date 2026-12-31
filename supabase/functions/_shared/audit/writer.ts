@@ -49,6 +49,20 @@ export function makeWriter(rpc: Rpc, ring: () => Promise<KeyRing>, now: () => nu
   }
 }
 
+/**
+ * May the forwarded x-dpdp-client-* headers of this request be believed? The Pages functions prove who they are with the shared
+ * secret DPDP_VISIT_PROXY_KEY (x-dpdp-proxy-key); a direct caller cannot. While no secret of 16 characters or more is set, the
+ * headers are believed as before, so nothing changes until the owner sets it on both sides.
+ */
+export function proxyTrusted(h: { get(n: string): string | null }, key: string): boolean {
+  if (key.length < 16) return true
+  const presented = h.get("x-dpdp-proxy-key") ?? ""
+  if (presented.length !== key.length) return false
+  let d = 0
+  for (let i = 0; i < key.length; i++) d |= presented.charCodeAt(i) ^ key.charCodeAt(i)
+  return d === 0
+}
+
 /** The caller's network facts from the request headers: the address Cloudflare / the gateway saw, never one the body claims. */
 export function netFromHeaders(h: { get(n: string): string | null }, trustProxyHeaders = true): { ip: string | null; country: string | null; asn: string | null; userAgent: string | null } {
   const fwd = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || null

@@ -1315,6 +1315,8 @@ export function createMockClient(scenario?: string): DpdpClient {
           save(state)
           return ok({ ok: true, orgId: org.id, membershipId: `pending-${email}` })
         }
+        case "dpdp_my_pending_requests":
+          return ok({ waiting: Object.values(state.orgs).filter((o) => pendingOf(o).includes(me)).length })
         case "dpdp_my_pending_owner_invites":
           return ok([])
         case "dpdp_accept_owner_invite":

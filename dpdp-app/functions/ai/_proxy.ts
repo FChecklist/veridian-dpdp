@@ -147,7 +147,7 @@ export function responseContentType(upstream: Response): string {
  * segment, or a body over the Edge Function's own limit never reaches
  * upstream.
  */
-export async function proxyRequest(request: Request, path: string | string[] | null | undefined, fetchImpl: FetchLike = fetch): Promise<Response> {
+export async function proxyRequest(request: Request, path: string | string[] | null | undefined, fetchImpl: FetchLike = fetch, proxyKey = ""): Promise<Response> {
   const parsed = parsePath(path)
   if (!parsed) return notFound()
   const url = new URL(request.url)
@@ -169,6 +169,8 @@ export async function proxyRequest(request: Request, path: string | string[] | n
   // The caller's address, for the unfamiliar-use alert only (the Edge Function keeps a /24 prefix at most). Cloudflare sets this header itself.
   const clientIp = request.headers.get("cf-connecting-ip")
   if (clientIp) headers["x-dpdp-client-ip"] = clientIp
+  // Proves to the Edge Function that the address headers come from here and not from a direct caller.
+  if (proxyKey) headers["x-dpdp-proxy-key"] = proxyKey
   // For the audit trail (country and network of the caller, as Cloudflare saw them). Absent outside Cloudflare; never taken from the caller's own headers.
   const country = request.headers.get("cf-ipcountry")
   if (country) headers["x-dpdp-client-country"] = country
