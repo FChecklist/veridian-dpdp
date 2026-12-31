@@ -2,6 +2,16 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.8.0 - released 31 Dec 2026 (MINOR): DPDP part of P2 and firm start
+
+- A firm can add many clients from a pasted sheet or CSV, up to 100 at a time; each row is checked first.
+- A firm's sign-up, own-list and first-client screens show the same three numbered steps; finished set-up cards stay folded above the open one.
+- "Copy weekly summary" on each client row (counts only; nothing is sent) and "Save as PDF" on the evidence pack.
+- "Give a job to someone" lists people already named, and "Me" fills your own address.
+- "Sales Partner" and "My data" sit under one "Menu" when signed in; optional sign-up boxes sit below the terms tick; "Share VERIDIAN" opens the phone's share sheet.
+- The weekly e-mail can put a person's own jobs first, but this is switched off and its server function is not deployed: the e-mail is unchanged.
+- No database change. The invitation e-mail stays off.
+
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
