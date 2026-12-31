@@ -1,6 +1,6 @@
 // Project DPDP, DP-02 (30 Dec 2026): no invitation e-mail has gone, so the firm is told to send the link itself.
 import { useState } from "react"
-import { clientMessage, signInLink, whatsappUrl } from "@/lib/client-message"
+import { clientMessage, signInLink, weeklySummary, whatsappUrl } from "@/lib/client-message"
 
 const small = { fontSize: 13, padding: "9px 14px", borderRadius: 10, border: "1.4px solid var(--dpdp-line)", background: "#fff", color: "var(--dpdp-v)", fontWeight: 700 } as const
 
@@ -17,6 +17,24 @@ export function CopyMessageButton({ name }: { name: string }) {
   return (
     <button type="button" onClick={() => void copy()} aria-label={`Copy message for ${name}`} style={small}>
       {copied === "yes" ? "Copied" : copied === "failed" ? "Could not copy" : "Copy message"}
+    </button>
+  )
+}
+
+/** DP-28: copies the weekly update for one client. Nothing is sent by the app. */
+export function CopySummaryButton({ name, done, total, signedOff }: { name: string; done: number; total: number; signedOff: boolean }) {
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no")
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(weeklySummary({ name, done, total, signedOff }, signInLink(window.location.origin)))
+      setCopied("yes")
+    } catch {
+      setCopied("failed")
+    }
+  }
+  return (
+    <button type="button" onClick={() => void copy()} aria-label={`Copy weekly summary for ${name}`} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline", padding: "4px 0" }}>
+      {copied === "yes" ? "Summary copied" : copied === "failed" ? "Could not copy" : "Copy weekly summary"}
     </button>
   )
 }

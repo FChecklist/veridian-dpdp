@@ -60,6 +60,21 @@ export function ProvePanel({ client, orgId, offline, onChanged }: { client: Dpdp
     })
   }
 
+  // DP-23: one tap opens the device's print sheet, where "Save as PDF" makes the file. The pack is drawn in a hidden frame, so nothing is uploaded.
+  async function savePdf() {
+    await run(async () => {
+      const pack = await fetchEvidencePack(client, orgId)
+      const frame = document.createElement("iframe")
+      frame.title = "Evidence pack for printing"
+      frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"
+      frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print() }
+      frame.srcdoc = packToHtml(pack)
+      document.body.appendChild(frame)
+      setTimeout(() => frame.remove(), 10 * 60_000)
+      return "Choose “Save as PDF” in the print window."
+    })
+  }
+
   return (
     <div className="mt-8" id="icp-prove" data-testid="icp-prove">
       <h3 style={{ ...h3, fontSize: 18 }}>Prove: your records</h3>
@@ -87,6 +102,7 @@ export function ProvePanel({ client, orgId, offline, onChanged }: { client: Dpdp
             <p style={hint}>One page with your register, records, notices, consent counts, breaches, requests, agreements, deletions, jobs, the weekly record and a check of the History. It holds no person&apos;s name, e-mail or phone. It lists what you recorded; it is not a certificate.</p>
             <div className="flex gap-2 flex-wrap">
               <button type="button" disabled={disabled} onClick={() => void openPack(false)} className="font-bold text-white rounded-lg" style={btn}>Open the pack to print</button>
+              <button type="button" disabled={disabled} onClick={() => void savePdf()} className="rounded-lg" style={ghost}>Save as PDF</button>
               <button type="button" disabled={disabled} onClick={() => void openPack(true)} className="rounded-lg" style={ghost}>Download as a file (JSON)</button>
             </div>
           </section>

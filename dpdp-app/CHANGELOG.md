@@ -2,6 +2,15 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - 31 Dec 2026: DPDP items left after 0.7.0
+
+- Give a job to someone: people already named can be picked, and "Me" fills your own address (DP-35).
+- Header: "Sales Partner" and "My data" sit under one "Menu" (DP-37).
+- Sign-up: the optional boxes sit below the terms tick and the button (A4-DP-04).
+- A firm can copy a weekly summary for each client. It holds counts only and nothing is sent by the app (DP-28).
+- Evidence pack: "Save as PDF" opens the print window in one tap (DP-23).
+- The public "Share VERIDIAN" line opens the phone's share sheet (DP-25).
+
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.

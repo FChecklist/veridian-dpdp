@@ -6,6 +6,7 @@ test.describe("Erasure request (mock)", () => {
   test("ask to delete my data: a reference is given and the request is listed", async ({ page }) => {
     await page.goto("/app/?mock=owner-live")
     await expect(page.getByText("Signed in as")).toBeVisible({ timeout: 10_000 })
+    await page.getByText("Menu", { exact: true }).click()
     await page.getByRole("button", { name: "My data" }).click()
     const panel = page.getByRole("dialog", { name: "Your data and rights" })
     await panel.getByLabel("Delete my data").check()
