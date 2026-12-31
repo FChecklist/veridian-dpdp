@@ -2,6 +2,17 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - 31 Dec 2026: DPDP items left after 0.7.0 (PRs 123 to 127; none deployed)
+
+- Giving a job: people already named can be picked, and "Me" fills your own address. "Sales Partner" and "My data" sit under one "Menu".
+- Sign-up: the optional boxes sit below the terms tick and the button.
+- A firm can copy a weekly summary for each client (counts only; the app sends nothing).
+- Evidence pack: "Save as PDF". The public "Share VERIDIAN" line opens the phone's share sheet.
+- "My clients" can add many clients from a sheet (PR 124).
+- The firm that set a client up can give that client's jobs (PR 125; database change 0813, not applied).
+- Weekly e-mail can put a person's own jobs first (PR 126; switch `MONDAY_JOBS_FIRST`, off).
+- A firm's start shows three numbered steps; finished set-up cards stay folded in sight (PR 127).
+
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
