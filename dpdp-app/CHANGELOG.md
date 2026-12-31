@@ -2,6 +2,13 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.10.0 - released 31 Dec 2026 (MINOR): fixes for open minor audit findings (PR 133)
+
+- The waiting-for-approval screen also shows at later sign-ins (database 0816). A refused invite code shows the server's sentence; with no answer the code is kept.
+- Consent answers can no longer be changed or removed by the app roles (database 0814). Log rows for unknown link tokens are capped (database 0815).
+- Caps on the failed sign-in report; the AI link service believes forwarded address headers only with the shared proxy secret. Adds base-uri and object-src to the header policy.
+- Edge Functions deployed: dpdp-ai-link, dpdp-audit. No secret or e-mail switch changed.
+
 ## 0.9.0 - released 31 Dec 2026 (MINOR): mobile number boxes and the bulk-add billing note
 
 - Sign-up and "Complete your profile": "Phone" is now a country code list and a number box. The code is pre-selected from the visitor's country (Cloudflare's same-site trace page, not stored), else +91. It is saved as one line, so saved numbers keep working.

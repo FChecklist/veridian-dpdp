@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "released": "2026-12-31",
-  "change": "Release 0.9.0: mobile number as a country code list and a number box; the bulk-add panel says which clients are billed to the firm; the invitation e-mail stays switched off.",
+  "change": "Release 0.10.0: fixes for open minor audit findings; the waiting-for-approval screen also shows at later sign-ins; consent answers cannot be changed or removed by the app roles; the invitation e-mail stays switched off.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
