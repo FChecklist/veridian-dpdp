@@ -1,6 +1,8 @@
 // Project DPDP, DP-19 (31 Dec 2026): read clients pasted from a sheet, one per line: name, owner e-mail, owner name (optional).
 // Plain function, no network: the screen shows every row, good or bad, before anything is added.
 
+import { PRICES } from "./price-config.mjs"
+
 export type ImportRow = { line: number; name: string; ownerEmail: string; ownerName: string; problem: string | null }
 
 export const IMPORT_MAX = 100
@@ -38,4 +40,12 @@ export function parseClientSheet(text: string, existing: string[] = []): ImportR
     rows.push({ line: i + 1, name, ownerEmail, ownerName: ownerName.slice(0, 120), problem })
   })
   return rows
+}
+
+/** What the firm is told before adding many clients: the price itself comes from the price file and is not set here. Clients are never billed. */
+export function billedNote(existing: number, adding: number): string {
+  const rupees = `₹${(PRICES.firmExtraClientYearlyPaise / 100).toLocaleString("en-IN")}`
+  const over = Math.max(existing + adding - PRICES.firmIncludedClients, 0)
+  const base = `Your firm’s yearly plan includes ${PRICES.firmIncludedClients} clients. Each client above that is billed to your firm at ${rupees} a year; your clients are never billed.`
+  return over > 0 && adding > 0 ? `${base} With these, your list has ${existing + adding} clients, ${over} above the ${PRICES.firmIncludedClients}.` : base
 }

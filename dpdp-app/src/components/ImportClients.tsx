@@ -1,6 +1,6 @@
 // Project DPDP, DP-19: add many clients from a sheet. Every row is shown first; nothing is added until the button is pressed, and nothing is sent.
 import { useState } from "react"
-import { parseClientSheet, type ImportRow } from "@/lib/client-import"
+import { billedNote, parseClientSheet, type ImportRow } from "@/lib/client-import"
 import type { AddResult, NewClient } from "./CaClients"
 
 const link = { background: "transparent", color: "var(--dpdp-v)", fontSize: 13.5, textDecoration: "underline", padding: "8px 4px" } as const
@@ -40,6 +40,7 @@ export function ImportClients({ existing, onCreate, refetch }: { existing: strin
   return (
     <section aria-label="Add many clients" className="rounded-2xl border p-5 mt-3 text-left" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
       <p style={{ fontSize: 13.5, color: "var(--dpdp-ink2)", margin: "0 0 8px" }}>Copy the rows from your sheet and paste them here: client name, owner’s email, owner’s name (optional). Or choose a CSV file.</p>
+      <p style={{ fontSize: 13, color: "var(--dpdp-ink)", margin: "0 0 8px" }}>{billedNote(existing.length, good.length)}</p>
       <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" aria-label="Choose a CSV file" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setResult(null); setText(t) }) }} style={{ fontSize: 13, marginBottom: 8 }} />
       <textarea aria-label="Rows from your sheet" rows={5} value={text} onChange={(e) => { setResult(null); setText(e.target.value) }} readOnly={busy} placeholder="Mehta Traders, owner@client.example, Asha Mehta" className="w-full" style={{ padding: "10px 12px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, background: "#fff" }} />
       <fieldset style={{ border: 0, padding: 0, margin: "8px 0", fontSize: 14 }}>
