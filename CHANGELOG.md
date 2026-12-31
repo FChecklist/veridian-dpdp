@@ -4,7 +4,15 @@ Veridian DPDP. Newest first. Dates are in IST (Indian Standard Time).
 
 Every deployed change needs a new version here, in `dpdp-app/public/version.json` and in the Version section of `KNOWLEDGE-MAP.md`, all in the same pull request.
 
-## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
+## 0.7.0 - released 31 Dec 2026 (MINOR)
+
+- DPDP P1 and part of P2 (PRs 118 and 120), with database changes 0811 and 0812. Details: `dpdp-app/CHANGELOG.md`.
+
+## 0.6.3 - released 30 Dec 2026 (PATCH)
+
+- DPDP P0 items DP-01 to DP-05 and DP-33 (PR 117). Invitation e-mail built, switched off. Details: `dpdp-app/CHANGELOG.md`.
+
+## 0.6.2 - released 28 Dec 2026 (PATCH)
 
 - Step logo: the figures-and-steps mark at the top left of the public pages and the sign-in pop-up, "Step by Step. Discover. Decide. Do." on computers, and new tab icons. Not deployed.
 
