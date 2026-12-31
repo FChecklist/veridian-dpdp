@@ -12,6 +12,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - The firm that set a client up can give that client's jobs (PR 125; database change 0813, not applied).
 - Weekly e-mail can put a person's own jobs first (PR 126; switch `MONDAY_JOBS_FIRST`, off).
 - A firm's start shows three numbered steps; finished set-up cards stay folded in sight (PR 127).
+- Mobile number boxes are a country code list and a number box (PR 129).
 
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
