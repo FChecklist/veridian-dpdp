@@ -2,10 +2,6 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased - 31 Dec 2026: add many clients from a sheet (DP-19)
-
-- "My clients" can take rows pasted from a sheet or a CSV file. Every row is shown, good or bad, before anything is added. No database change, nothing is sent.
-
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
