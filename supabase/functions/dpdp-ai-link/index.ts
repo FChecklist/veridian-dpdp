@@ -52,7 +52,7 @@ import { mailGate } from "../_shared/mail-gate.ts"
 import { GUIDE_ROUTES, auditAiLinkCall, sha256HexOfBytes } from "../_shared/audit/ai-call.ts"
 import { parseVendorRanges } from "../_shared/audit/provenance.ts"
 import { type KeyRing, keyRingFrom } from "../_shared/audit/seal.ts"
-import { type Rpc, makeWriter } from "../_shared/audit/writer.ts"
+import { type Rpc, makeWriter, netFromHeaders, proxyTrusted } from "../_shared/audit/writer.ts"
 
 const FUNCTION_NAME = "dpdp-ai-link"
 let auditRingPromise: Promise<KeyRing> | null = null
