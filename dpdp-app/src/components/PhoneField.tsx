@@ -5,6 +5,8 @@ import { DIAL_CODES, NUMBER_MAX, codeForCountry, joinPhone, splitPhone } from "@
 /** The visitor's country from Cloudflare's own same-site trace page. Nothing is stored; any failure means "not known". */
 async function visitorCountry(): Promise<string | null> {
   try {
+    // The trace page exists only behind Cloudflare, which always serves over https; a local test server has none.
+    if (window.location.protocol !== "https:") return null
     const r = await fetch("/cdn-cgi/trace", { credentials: "omit" })
     if (!r.ok) return null
     return /^loc=([A-Z]{2})$/m.exec(await r.text())?.[1] ?? null
