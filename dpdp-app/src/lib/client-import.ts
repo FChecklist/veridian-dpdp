@@ -1,6 +1,8 @@
 // Project DPDP, DP-19 (31 Dec 2026): read clients pasted from a sheet, one per line: name, owner e-mail, owner name (optional).
 // Plain function, no network: the screen shows every row, good or bad, before anything is added.
 
+import { PRICES } from "./price-config.mjs"
+
 export type ImportRow = { line: number; name: string; ownerEmail: string; ownerName: string; problem: string | null }
 
 export const IMPORT_MAX = 100
@@ -38,4 +40,27 @@ export function parseClientSheet(text: string, existing: string[] = []): ImportR
     rows.push({ line: i + 1, name, ownerEmail, ownerName: ownerName.slice(0, 120), problem })
   })
   return rows
+}
+
+/** The firm's own account, as dpdp_my_account reports it. `cap` is a number until the firm pays monthly or yearly (drizzle/0755), then null. */
+export type FirmClients = { used: number; cap: number | null }
+
+/**
+ * What the firm is told before adding many clients. Prices come from the price file and are not set here. Clients are never billed.
+ * The free 30 days and the trial pack hold at most 10 clients, so no client is counted as "above the included 20" for such a firm.
+ * `firm` is null when the account could not be read: then both rules are stated and nothing is counted.
+ */
+export function billedNote(firm: FirmClients | null, adding: number): string {
+  const rupees = `₹${(PRICES.firmExtraClientYearlyPaise / 100).toLocaleString("en-IN")}`
+  const included = PRICES.firmIncludedClients
+  const yearly = `The yearly plan includes ${included} clients. Each client above that is billed to your firm at ${rupees} a year; your clients are never billed.`
+  if (!firm) return `The free 30 days and the trial pack cover up to ${PRICES.packMaxClients} clients. ${yearly}`
+  const total = firm.used + adding
+  if (firm.cap !== null) {
+    const trial = `Your firm is not on the yearly plan yet: the free 30 days and the trial pack cover up to ${firm.cap} clients.`
+    const tooMany = adding > 0 && total > firm.cap ? ` With these you would have ${total}, so the ones above ${firm.cap} will not be added.` : ""
+    return `${trial}${tooMany} ${yearly}`
+  }
+  const over = Math.max(total - included, 0)
+  return over > 0 && adding > 0 ? `${yearly} With these, your firm has ${total} clients, ${over} above the ${included}.` : yearly
 }

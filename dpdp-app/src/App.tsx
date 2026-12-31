@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, fetchMyAccount, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
 import { dropAllKept, dropKeptStarting, isOwed, keptBelongsTo, readKept, setOwed, useStepState, writeKept } from "./lib/kept-state"
@@ -514,6 +514,7 @@ function Page({
     try { await save(c) } catch (e) { return { contactsError: e instanceof Error ? e.message : String(e), retry: save } }
   }
   const loadRisks = useCallback(() => fetchClientRisks(client), [client])
+  const loadAccount = useCallback(() => fetchMyAccount(client, org.id), [client, org.id])
   // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
   // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.
   const [ownFirmId, setOwnFirmId] = useState<string | null>(null)
@@ -555,7 +556,7 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} />
+    body = <CaClients loadRisks={loadRisks} loadAccount={loadAccount} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} />
   } else {
     body = (
       <>
