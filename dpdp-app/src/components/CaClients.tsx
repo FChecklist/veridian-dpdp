@@ -5,6 +5,7 @@ import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { ClientAdded, CopyMessageButton } from "@/components/ClientMessage"
+import { ImportClients } from "@/components/ImportClients"
 import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
@@ -378,6 +379,7 @@ export function CaClients({
             + Add a client
           </button>
         )}
+        {!adding && <ImportClients existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} />}
       </div>
     </div>
   )
