@@ -2,6 +2,14 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
+
+- One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
+- A firm can add or change a client's owner until one accepts, and name a colleague on "Add a client" (database changes 0811, 0812).
+- Set-up ends with "Check your answers"; the classify form asks one question at a time.
+- One column on a phone; a new firm can add a client first; the public "Payment test" link is removed.
+- The invitation e-mail stays off.
+
 ## 0.6.3 - released 30 Dec 2026 (PATCH): DPDP P0 items DP-01 to DP-05 and DP-33
 
 

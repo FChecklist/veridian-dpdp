@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.6.3",
-  "released": "2026-12-30",
-  "change": "Release 0.6.3: six urgent fixes (DP-01 to DP-05 and DP-33); the invitation e-mail stays switched off.",
+  "version": "0.7.0",
+  "released": "2026-12-31",
+  "change": "Release 0.7.0: price sentence naming who pays; change a client owner; firm colleague on Add a client; check-your-answers step; the invitation e-mail stays switched off.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
