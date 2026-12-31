@@ -27,10 +27,26 @@ test("at most IMPORT_MAX good rows at a time", () => {
   expect(rows.at(-1)!.problem).toContain("at a time")
 })
 
-test("the firm is told that clients above the included number are billed to it, never to the client", () => {
-  expect(billedNote(0, 5)).toContain("includes 20 clients")
-  expect(billedNote(0, 5)).toContain("₹499 a year")
-  expect(billedNote(0, 5)).toContain("your clients are never billed")
-  expect(billedNote(0, 5)).not.toContain("above the 20.")
-  expect(billedNote(18, 5)).toContain("your list has 23 clients, 3 above the 20.")
+test("on the yearly plan: clients above the included number are billed to the firm, never to the client", () => {
+  const paid = (used: number) => ({ used, cap: null })
+  expect(billedNote(paid(0), 5)).toContain("yearly plan includes 20 clients")
+  expect(billedNote(paid(0), 5)).toContain("₹499 a year")
+  expect(billedNote(paid(0), 5)).toContain("your clients are never billed")
+  expect(billedNote(paid(0), 5)).not.toContain("above the 20.")
+  expect(billedNote(paid(18), 5)).toContain("your firm has 23 clients, 3 above the 20.")
+})
+
+test("a trial firm is told the trial covers up to 10 clients, and nothing is counted above 20", () => {
+  const note = billedNote({ used: 4, cap: 10 }, 30)
+  expect(note).toContain("the free 30 days and the trial pack cover up to 10 clients")
+  expect(note).toContain("you would have 34, so the ones above 10 will not be added")
+  expect(note).not.toContain("above the 20.")
+  expect(billedNote({ used: 4, cap: 10 }, 6)).not.toContain("will not be added")
+})
+
+test("account not read: both rules are stated and nothing is counted", () => {
+  const note = billedNote(null, 50)
+  expect(note).toContain("trial pack cover up to 10 clients")
+  expect(note).toContain("yearly plan includes 20 clients")
+  expect(note).not.toContain("With these")
 })

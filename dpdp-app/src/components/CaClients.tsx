@@ -1,6 +1,7 @@
 import "./onepage/dpdp-onepage-tokens.css"
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react"
 import type { CaClient } from "@/lib/api"
+import type { MyAccountPayload } from "@/lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
@@ -262,8 +263,9 @@ function OwnerChange({ name, onSave }: { name: string; onSave: (email: string) =
 }
 
 export function CaClients({
-  clients, onOpen, onCreate, onBack, refetch, loadRisks, onResend, onSetOwner,
+  clients, onOpen, onCreate, onBack, refetch, loadRisks, loadAccount, onResend, onSetOwner,
 }: {
+  loadAccount?: () => Promise<MyAccountPayload>
   onResend?: (orgId: string) => Promise<void>
   onSetOwner?: (orgId: string, email: string) => Promise<void>
   loadRisks?: () => Promise<ClientRisk[]>
@@ -379,7 +381,7 @@ export function CaClients({
             + Add a client
           </button>
         )}
-        {!adding && <ImportClients existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} />}
+        {!adding && <ImportClients loadAccount={loadAccount} existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} />}
       </div>
     </div>
   )
