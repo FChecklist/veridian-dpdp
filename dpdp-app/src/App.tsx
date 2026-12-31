@@ -605,10 +605,16 @@ function Page({
             🧾 My clients ({clients.length})
           </button>
         )}
-        <button type="button" onClick={onOpenPartner} className="font-semibold rounded-lg" style={{ background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 12.5, padding: "5px 10px" }}>
-          🤝 Sales Partner
-        </button>
-        <button type="button" onClick={() => setMyDataOpen(true)} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", padding: "4px 6px" }}>My data</button>
+        {/* DP-37: the less used items sit under one menu, so the header is not a row of competing buttons. */}
+        <details style={{ position: "relative" }}>
+          <summary className="font-semibold rounded-lg cursor-pointer" style={{ background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 12.5, padding: "5px 10px" }}>Menu</summary>
+          <div className="flex flex-col items-start gap-2 rounded-xl border p-3" style={{ position: "absolute", right: 0, zIndex: 30, minWidth: 180, background: "#fff", borderColor: "var(--dpdp-line)" }}>
+            <button type="button" onClick={onOpenPartner} className="font-semibold" style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, padding: "4px 0" }}>
+              🤝 Sales Partner
+            </button>
+            <button type="button" onClick={() => setMyDataOpen(true)} style={{ background: "transparent", color: "var(--dpdp-ink2)", textDecoration: "underline", padding: "4px 0" }}>My data</button>
+          </div>
+        </details>
         {email && <span>Signed in as <b>{email}</b></span>}
         <button type="button" onClick={onSignOut} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", padding: "4px 6px" }}>Sign out</button>
       </div>

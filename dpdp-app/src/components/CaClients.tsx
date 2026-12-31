@@ -4,7 +4,7 @@ import type { CaClient } from "@/lib/api"
 import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
-import { ClientAdded, CopyMessageButton } from "@/components/ClientMessage"
+import { ClientAdded, CopyMessageButton, CopySummaryButton } from "@/components/ClientMessage"
 import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
@@ -345,6 +345,7 @@ export function CaClients({
                           <CopyMessageButton name={c.org.name} />
                           {onResend && (c.ownerInviteState === "sent" || c.ownerInviteState === "failed") && <button type="button" onClick={() => void resend(c.org.id)} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline" }}>Send again</button>}
                         </div>}
+                        <div><CopySummaryButton name={c.org.name} done={c.done} total={c.total} signedOff={c.whereItIs === "Signed off"} /></div>
                       </td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}>{c.caSub === "partner" ? "CA partner" : "CA manager"}</td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}><div>{c.done} of {c.total} done ({pct}%)</div>

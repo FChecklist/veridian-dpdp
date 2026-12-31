@@ -366,6 +366,17 @@ export function OpenOrganisation({
             <p style={{ fontSize: 12.5, color: "var(--dpdp-ink3)", margin: 0 }}>This goes on your account&rsquo;s record. It does not change the price, and nobody checks it first.</p>
           </fieldset>
         )}
+        {product === "firm" && plans && plans.length > 0 && <EarningsCalculator plans={plans} />}
+        <p style={{ fontSize: 13, color: "var(--dpdp-ink2)", margin: "2px 0 0" }}>
+          {product === "firm" ? FIRM_HERO : <><b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}</>}
+        </p>
+        <TermsCheckbox box={BOX_K2} checked={terms} onChange={setTerms} disabled={busy} />
+        <button type="submit" disabled={busy || !product || !terms} aria-describedby={terms ? undefined : "terms-why-k2"} className="font-bold text-white" style={{ ...primaryButton, opacity: busy || !product || !terms ? 0.6 : 1 }}>
+          {busy ? "Opening…" : product === "firm" ? "Open my firm account" : "Open my organisation"}
+        </button>
+        <TermsWhy id="terms-why-k2" ticked={terms} />
+        <InlineError message={slip ?? error} />
+        {/* A4-DP-04: optional details sit below the terms tick and the button, so they never stand between a person and opening the account. */}
         {product && (
           <details>
             <summary style={{ fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", cursor: "pointer" }}>More about your {product === "firm" ? "firm" : "organisation"} (optional, any time later)</summary>
@@ -382,16 +393,6 @@ export function OpenOrganisation({
         <label htmlFor="billing-contact" style={{ fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)" }}>Who should get payment notes? (optional)</label>
         <input id="billing-contact" type="email" maxLength={120} placeholder="A billing contact e-mail, if not you" value={billing} onChange={(e) => setBilling(e.target.value)} disabled={busy} autoComplete="off"
           className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
-        {product === "firm" && plans && plans.length > 0 && <EarningsCalculator plans={plans} />}
-        <p style={{ fontSize: 13, color: "var(--dpdp-ink2)", margin: "2px 0 0" }}>
-          {product === "firm" ? FIRM_HERO : <><b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}</>}
-        </p>
-        <TermsCheckbox box={BOX_K2} checked={terms} onChange={setTerms} disabled={busy} />
-        <button type="submit" disabled={busy || !product || !terms} aria-describedby={terms ? undefined : "terms-why-k2"} className="font-bold text-white" style={{ ...primaryButton, opacity: busy || !product || !terms ? 0.6 : 1 }}>
-          {busy ? "Opening…" : product === "firm" ? "Open my firm account" : "Open my organisation"}
-        </button>
-        <TermsWhy id="terms-why-k2" ticked={terms} />
-        <InlineError message={slip ?? error} />
         {orgDirect && <button type="button" onClick={() => setProduct(null)} style={linkButton}>{product === "firm" ? "I am an organisation, not a professional firm" : "I am a professional firm, not an organisation"}</button>}
       </form>
       )}

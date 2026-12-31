@@ -70,7 +70,7 @@ export function JobActionsPanel({
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={tabId(active)}>
         {active === "note" && handlers.onNote && <NoteForm row={row} onSubmit={handlers.onNote} onDone={onDone} onBusy={onBusy} />}
-        {active === "assign" && handlers.onAssign && <AssignForm row={row} onSubmit={handlers.onAssign} onDone={onDone} onBusy={onBusy} />}
+        {active === "assign" && handlers.onAssign && <AssignForm row={row} me={viewer.me} allRows={allRows} onSubmit={handlers.onAssign} onDone={onDone} onBusy={onBusy} />}
         {active === "due" && handlers.onSetDue && <DueForm row={row} now={now} onSubmit={handlers.onSetDue} onDone={onDone} onBusy={onBusy} />}
         {active === "na" && handlers.onNotApplicable && (
           <NotApplicableForm row={row} viewer={viewer} allRows={allRows} onSubmit={handlers.onNotApplicable} onDone={onDone} onBusy={onBusy} />
@@ -143,14 +143,20 @@ function NoteForm({ row, onSubmit, onDone, onBusy }: FormProps) {
   )
 }
 
-function AssignForm({ row, onSubmit, onDone, onBusy }: Omit<FormProps, "onSubmit"> & { onSubmit: NonNullable<JobActionHandlers["onAssign"]> }) {
+function AssignForm({ row, me, allRows, onSubmit, onDone, onBusy }: Omit<FormProps, "onSubmit"> & { me: string; allRows: ObligationRow[]; onSubmit: NonNullable<JobActionHandlers["onAssign"]> }) {
+  // DP-35: people already named on this list can be picked, so an address is typed only once.
+  const known = [...new Set([me, ...allRows.map((r) => r.by)])].filter((e): e is string => !!e && e.includes("@") && e !== row.by)
   const [email, setEmail] = useState("")
   const [kind, setKind] = useState<ContactKind | "">("")
   const { error, busy, submit } = useSubmit(() => checkEmail(email), (v) => onSubmit(row.id, v, kind || undefined), onDone, onBusy, (v) => `Control given to ${v}.`)
   return (
     <form onSubmit={submit} noValidate>
       <label htmlFor={`assign-${row.id}`} style={label}>Their email address</label>
-      <input id={`assign-${row.id}`} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={busy} placeholder="their e-mail" style={field} />
+      <input id={`assign-${row.id}`} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={busy} placeholder="their e-mail" list={`people-${row.id}`} style={field} />
+      <datalist id={`people-${row.id}`}>{known.map((e) => <option key={e} value={e} />)}</datalist>
+      {known.includes(me) && !busy && (
+        <button type="button" aria-label="Give it to me" onClick={() => setEmail(me)} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 12.5, textDecoration: "underline", marginTop: 4, padding: "4px 0" }}>Me</button>
+      )}
       <label htmlFor={`kind-${row.id}`} style={{ ...label, marginTop: 8 }}>Contact type (optional)</label>
       <select id={`kind-${row.id}`} value={kind} onChange={(e) => setKind(e.target.value as ContactKind | "")} style={field}>
         <option value="">Not set</option>
