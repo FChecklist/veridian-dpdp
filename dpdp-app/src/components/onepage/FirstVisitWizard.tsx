@@ -1,6 +1,7 @@
 import "./dpdp-onepage-tokens.css"
-import { useEffect, useState, useTransition, type ReactNode } from "react"
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react"
 import { dropKept, useKeptState, useStepState } from "@/lib/kept-state"
+import { JourneySteps } from "@/components/JourneySteps"
 import { AREA_CAN_MARK_NA, AREA_HELP, AREA_PREFILL_WITH_OWNER, PARTS, partsForRows, type ObligationRow } from "@/lib/dpdp-onepage/view-model"
 
 export type Area = { area: string; jobs: string[]; isGroup: boolean }
@@ -43,6 +44,14 @@ export function FirstVisitWizard({
     document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(editArea)}"]`)?.focus()
   }, [step, editArea])
   const [pending, startTransition] = useTransition()
+  // A4-DP-02: after Next or Back the page moves to the card now open. Not on the first showing.
+  const card = useRef<HTMLDivElement>(null)
+  const shown = useRef(step)
+  useEffect(() => {
+    if (shown.current === step) return
+    shown.current = step
+    if (!editArea || step !== 2) card.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }, [step, editArea])
   // A person already named on one of an area's jobs is shown, so saving never silently replaces them.
   const [given] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {}
@@ -115,7 +124,19 @@ export function FirstVisitWizard({
         <div className="flex justify-between items-end gap-3.5 flex-wrap mb-5">
           <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 30, fontWeight: 700, margin: 0, color: "var(--dpdp-ink)" }}>{orgName}</h1>
         </div>
-        <div className="rounded-[22px] border overflow-hidden" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
+        {onLater && <JourneySteps current={2} />}
+        {/* A4-DP-02: what is finished stays in sight, folded to one line, and one tap goes back to it. */}
+        {!assignOnly && step > 1 && (
+          <button type="button" onClick={() => backTo(1)} className="w-full text-left rounded-2xl border px-4 py-3 mb-2" style={{ background: "#fff", borderColor: "var(--dpdp-line)", fontSize: 13.5, color: "var(--dpdp-ink2)" }}>
+            ✓ Create your list: {totalJobs} controls
+          </button>
+        )}
+        {step === 3 && (
+          <button type="button" onClick={() => backTo(2)} className="w-full text-left rounded-2xl border px-4 py-3 mb-2" style={{ background: "#fff", borderColor: "var(--dpdp-line)", fontSize: 13.5, color: "var(--dpdp-ink2)" }}>
+            ✓ Who looks after what: {answeredCount} of {areas.length} answered
+          </button>
+        )}
+        <div ref={card} className="rounded-[22px] border overflow-hidden" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
           <div className="grid grid-cols-2 sm:grid-cols-3" style={{ borderBottom: "1px solid var(--dpdp-line2)", background: "#FAFBFD" }}>
             {(assignOnly ? ["Who looks after what", "Check"] : ["Create your list", "Who looks after what", "Check"]).map((label, i) => {
               const n = assignOnly ? i + 2 : i + 1

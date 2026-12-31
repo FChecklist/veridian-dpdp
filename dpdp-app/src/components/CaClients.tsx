@@ -2,6 +2,7 @@ import "./onepage/dpdp-onepage-tokens.css"
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react"
 import type { CaClient } from "@/lib/api"
 import { GuidedError } from "@/components/GuidedError"
+import { JourneySteps } from "@/components/JourneySteps"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { ClientAdded, CopyMessageButton, CopySummaryButton } from "@/components/ClientMessage"
@@ -313,6 +314,7 @@ export function CaClients({
         <p style={{ fontSize: 14.5, color: "var(--dpdp-ink2)", margin: "0 0 20px" }}>
           Every organisation that named you as their CA manager or CA partner.
         </p>
+        {clients.length === 0 && <JourneySteps current={3} />}
         {clients.length > 0 && <FirmDashboard clients={clients} />}
         <HowTo clients={clients} onAdd={startAdding} />
         {added && <ClientAdded name={added} onDone={() => setAdded(null)} />}
