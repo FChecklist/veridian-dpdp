@@ -7,7 +7,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - The waiting-for-approval screen also shows at later sign-ins (database 0816). A refused invite code shows the server's sentence; with no answer the code is kept.
 - Consent answers can no longer be changed or removed by the app roles (database 0814). Log rows for unknown link tokens are capped (database 0815).
 - Caps on the failed sign-in report; the AI link service believes forwarded address headers only with the shared proxy secret. Adds base-uri and object-src to the header policy.
-- Edge Function deployed: dpdp-audit. dpdp-ai-link is NOT deployed with this release: the new build lacked an import and was rolled back, so the forwarded-address change above is not live. No secret or e-mail switch changed.
+- Edge Functions deployed: dpdp-audit and dpdp-ai-link. The first dpdp-ai-link build lacked an import and was rolled back; the fixed build (PR 135) was deployed later the same day. No secret or e-mail switch changed.
 
 ## 0.9.0 - released 31 Dec 2026 (MINOR): mobile number boxes and the bulk-add billing note
 
