@@ -264,3 +264,17 @@ describe("[[path]]: proxyRequest", () => {
     expect(b.calls[0].url).toBe(`${UPSTREAM}/${GOOD}/draft`)
   })
 })
+
+describe("the proxy key (31 Dec 2026)", () => {
+  const send = async (key?: string) => {
+    let seen: Headers | undefined
+    const fakeFetch = (async (_u: string, init?: RequestInit) => { seen = new Headers(init?.headers); return new Response("{}", { headers: { "content-type": "application/json" } }) }) as never
+    const req = new Request("https://dpdp.veridian-aios.com/ai/x", { headers: { "x-dpdp-proxy-key": "from-the-caller" } })
+    await proxyRequest(req, ["a".repeat(64), "context"], fakeFetch, key)
+    return seen!.get("x-dpdp-proxy-key")
+  }
+  test("the configured secret is sent; the caller's own value never is", async () => {
+    expect(await send("s".repeat(20))).toBe("s".repeat(20))
+    expect(await send(undefined)).toBeNull()
+  })
+})

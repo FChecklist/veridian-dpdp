@@ -650,6 +650,13 @@ export async function myPendingOwnerInvites(client: DpdpClient): Promise<Pending
   return (data ?? []) as PendingOwnerInvite[]
 }
 
+/** How many join requests of the signed-in person are still waiting (0816). Fails on a database without it; callers treat that as none. */
+export async function myPendingRequests(client: DpdpClient): Promise<number> {
+  const { data, error } = await client.rpc("dpdp_my_pending_requests")
+  if (error) throw new RpcFailure(error)
+  return Number((data as { waiting?: unknown } | null)?.waiting ?? 0)
+}
+
 /** The invitee accepts an owner invitation. Only then do they get access, and they can sign. */
 export async function acceptOwnerInvite(client: DpdpClient, orgId: string): Promise<void> {
   const { error } = await client.rpc("dpdp_accept_owner_invite", { p_org_id: orgId })

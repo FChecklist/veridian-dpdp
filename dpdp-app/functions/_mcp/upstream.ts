@@ -19,6 +19,7 @@ export async function callLink(d: Deps, key: string, path: string, opts: { body?
   if (ip) headers["x-dpdp-client-ip"] = ip
   const country = c?.headers.get("cf-ipcountry")
   if (country) headers["x-dpdp-client-country"] = country
+  if (d.env.VISIT_PROXY_KEY) headers["x-dpdp-proxy-key"] = d.env.VISIT_PROXY_KEY
   // Recorded by the audit trail as the caller's own claim, so connector calls can be told apart and grouped.
   if (opts.session) headers["x-ai-session"] = opts.session
   if (opts.body !== undefined) headers["content-type"] = "application/json"

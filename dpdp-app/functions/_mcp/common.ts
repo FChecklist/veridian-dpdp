@@ -17,6 +17,8 @@ export type Env = {
   MCP_TOKEN_KEY?: string
   /** "1" = read-only: every tool that writes is refused. */
   MCP_WRITES_OFF?: string
+  /** Shared secret that lets the AI link service believe the forwarded address (same value as DPDP_VISIT_PROXY_KEY). */
+  VISIT_PROXY_KEY?: string
   /** The D1 database the site already has; holds only one-time-use marks and counters. */
   DB?: D1Like
 }

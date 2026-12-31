@@ -164,19 +164,39 @@ function baseInput(req: Request, body: Record<string, unknown>): Pick<AuditInput
 }
 const strOrNull = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : null)
 
+// The failed sign-in report needs no sign-in, so it is capped twice: per member per day (stored rows stay for 365 days), and
+// per source address. The source count lives in this function instance's memory only, so it slows one caller down and is not
+// a complete guard.
+export const FAILED_PER_MEMBER_10_MIN = 10
+export const FAILED_PER_MEMBER_DAY = 30
+export const FAILED_PER_SOURCE_10_MIN = 20
+const failedBySource = new Map<string, number[]>()
+function sourceThrottled(ip: string | null, nowMs: number): boolean {
+  if (!ip) return false
+  const recent = (failedBySource.get(ip) ?? []).filter((t) => t > nowMs - 10 * 60_000)
+  if (recent.length >= FAILED_PER_SOURCE_10_MIN) return true
+  recent.push(nowMs)
+  if (failedBySource.size >= 5000) failedBySource.clear() // bound the memory used
+  failedBySource.set(ip, recent)
+  return false
+}
+
 async function failedLogin(req: Request, d: Deps, body: Record<string, unknown>, writer: ReturnType<typeof makeWriter>): Promise<Response> {
   const email = strOrNull(body.email)
   // Always the same answer, so this route cannot be used to find out which addresses have an account.
   const same = (): Response => json({ ok: true }, 202)
   if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) return same()
+  if (sourceThrottled(netFromHeaders(req.headers, false).ip, d.now())) return same()
   const r = await d.rpc("dpdp_audit_resolve_caller", { p_email: email })
   if (r.error) return same()
   const c = r.data as { identityId: string | null; memberships: Membership[] }
   if (!c.identityId || !c.memberships?.length) return same()
   const org = c.memberships[0].orgId
-  const since = new Date(d.now() - 10 * 60_000).toISOString()
-  const n = await d.rpc("dpdp_audit_count_recent", { p_org: org, p_actor: c.identityId, p_type: "failed_login", p_since: since })
-  if (!n.error && Number(n.data) >= 10) return same() // a guessing run is already on the record; do not let it fill the log
+  // A guessing run is already on the record after a few rows; do not let it fill the log.
+  for (const [windowMs, max] of [[10 * 60_000, FAILED_PER_MEMBER_10_MIN], [24 * 3_600_000, FAILED_PER_MEMBER_DAY]] as const) {
+    const n = await d.rpc("dpdp_audit_count_recent", { p_org: org, p_actor: c.identityId, p_type: "failed_login", p_since: new Date(d.now() - windowMs).toISOString() })
+    if (!n.error && Number(n.data) >= max) return same()
+  }
   await writer.append({ orgId: org, eventType: "failed_login", outcome: "failed", actorType: "human", actorUserId: c.identityId, actorEmail: email, loginMethod: strOrNull(body.method) ?? "otp", ...baseInput(req, body) })
   return same()
 }

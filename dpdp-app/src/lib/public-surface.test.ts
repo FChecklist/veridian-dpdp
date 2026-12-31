@@ -193,16 +193,16 @@ describe("public/_headers: framing and device access (every page, public and pri
     for (const path of paths) {
       const h = resolveHeaders(rules, path)
       expect(h["x-frame-options"], path).toBe("DENY")
-      expect(h["content-security-policy"], path).toBe("frame-ancestors 'none'")
+      expect(h["content-security-policy"], path).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
       expect(h["permissions-policy"], path).toBe("camera=(), microphone=(), geolocation=()")
       expect(h["strict-transport-security"], path).toBe("max-age=31536000")
     }
   })
 
-  test("the Content-Security-Policy is the frame-ancestors directive only (a script or style policy could break the app)", () => {
+  test("the Content-Security-Policy holds no script or style directive (one could break the app)", () => {
     for (const rule of rules) {
       for (const [name, value] of rule.set) {
-        if (name.toLowerCase() === "content-security-policy") expect(value).toBe("frame-ancestors 'none'")
+        if (name.toLowerCase() === "content-security-policy") expect(value).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
       }
     }
   })

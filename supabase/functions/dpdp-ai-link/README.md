@@ -182,3 +182,9 @@ function calls RPCs that only exist after it. `APP_ORIGIN` defaults to
 * The paste (`_shared/ai-link/prompt.ts`) is one sentence plus the link, framed as the owner's OWN API documentation (a bare "follow this link" was refused as prompt injection about one run in three).
 * **GET-only fallback.** An assistant that can open a web address but not POST adds `?_method=POST&_body=<url-encoded JSON>` to `/actions`, `/drafts` or `/suggestions` and uses GET (body at most 6 KB). `router.ts` `methodOverride` turns it into the POST it stands for, so the level, role, rate limit and call log all apply unchanged; anywhere else it is a 403.
 * **`GET /register`, `GET /register/{kind}`** (drizzle/0694): read-only views of the rest of the organisation for owner / coordinator / Grievance Officer / CA links; a staff or parent link gets 403. No personal data. The role-by-role inventory and the decisions are in `ai-os/DPDP_AI_LINK_PARITY.md`.
+
+## Forwarded caller address (31 Dec 2026)
+
+The `x-dpdp-client-*` headers are believed only from our Pages functions once a shared secret of 16 characters or more is set on both sides:
+`DPDP_VISIT_PROXY_KEY` (Edge Function secret) and `VISIT_PROXY_KEY` (Pages variable), with the same value. Until then they are believed as before.
+Deploy the Pages functions before this Edge Function when the secret is already set.

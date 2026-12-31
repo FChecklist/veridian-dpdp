@@ -46,3 +46,8 @@ Keep a copy of the seal key somewhere that is not Supabase. Losing it makes ever
 ## What the database guarantees on its own
 
 `dpdp.audit_event`: INSERT only (the chain trigger stamps id, server clock, previous hash, content hash and row hash; a writer supplies only the sealed content); UPDATE / DELETE / TRUNCATE refused for every role. The single exception is the purge function, only for rows 365 days old of an organisation with no legal hold (checked again inside the guard trigger). The `app_runtime` role can insert and read nothing; no browser role has any grant. A superuser can still bypass triggers -- the daily chain-head e-mail to the owner, and "Verify chain" (which checks every recorded head is still in the chain), are what make that detectable.
+
+## Caps on the failed sign-in report (31 Dec 2026)
+
+`POST /event` with `failed_login` needs no sign-in. It writes at most 10 rows in 10 minutes and 30 rows in 24 hours per member, and takes at most
+20 reports in 10 minutes from one source address (counted in memory per running instance). The answer is the same whether a row is written or not.
