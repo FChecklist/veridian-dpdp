@@ -9,6 +9,7 @@ import { TermsCheckbox, TermsWhy } from "./TermsBox"
 import { BOX_K2 } from "@/lib/terms"
 import type { PlanWirePayload, ProfessionalBody } from "@/lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
+import { JourneySteps } from "./JourneySteps"
 import { ORG_DIRECT_ENABLED, sendToPartnerDoor } from "@/lib/org-direct.mjs"
 import { AppointmentModeSelect, APPOINTMENT_MODE_MISSING } from "./AppointmentModeSelect"
 
@@ -306,6 +307,7 @@ export function OpenOrganisation({
   const optionStyle = { borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" } as const
   return (
     <Card icon="🏛️" title={product === "firm" ? "Open your professional account" : product === "institution" ? "Open your organisation account" : "Open your account"}>
+      {product === "firm" && <JourneySteps current={1} />}
       <p style={lead}>
         {email ? <><b>{email}</b> isn&rsquo;t on any DPDP control yet. </> : null}
         {product === "firm"

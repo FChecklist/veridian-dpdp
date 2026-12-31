@@ -2,6 +2,11 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## Unreleased - 31 Dec 2026: one numbered start for a firm (A4-DP-01, A4-DP-02)
+
+- Account, list and first client show the same three numbered steps.
+- In set-up, finished cards stay folded above the open one, and the page moves to the open card.
+
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
