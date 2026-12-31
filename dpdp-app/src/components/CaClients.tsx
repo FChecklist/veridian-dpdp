@@ -8,6 +8,7 @@ import { ClientAdded, CopyMessageButton, CopySummaryButton } from "@/components/
 import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
+import { ImportClients } from "@/components/ImportClients"
 
 // Plain words for the stored invite state. "Not told yet" until an e-mail really goes (DP-02/DP-03).
 const NOT_TOLD = "Not told yet: copy the message"
@@ -379,6 +380,7 @@ export function CaClients({
             + Add a client
           </button>
         )}
+        {!adding && <ImportClients existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} />}
       </div>
     </div>
   )
