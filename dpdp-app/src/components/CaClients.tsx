@@ -5,10 +5,10 @@ import { GuidedError } from "@/components/GuidedError"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
 import { ClientAdded, CopyMessageButton } from "@/components/ClientMessage"
-import { ImportClients } from "@/components/ImportClients"
 import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
+import { ImportClients } from "@/components/ImportClients"
 
 // Plain words for the stored invite state. "Not told yet" until an e-mail really goes (DP-02/DP-03).
 const NOT_TOLD = "Not told yet: copy the message"
