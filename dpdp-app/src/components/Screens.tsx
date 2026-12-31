@@ -6,6 +6,7 @@ import { SIGNIN_BENEFITS } from "@/lib/signin-benefits"
 import { clientsLine, yearlyClientsLine, yearlyLadderLine, firmPlan, formatRupees, ladderLine, yearlyPerClientLine } from "@/lib/billing-state"
 import { EarningsCalculator } from "./EarningsCalculator"
 import { TermsCheckbox, TermsWhy } from "./TermsBox"
+import { PhoneField } from "./PhoneField"
 import { BOX_K2 } from "@/lib/terms"
 import type { PlanWirePayload, ProfessionalBody } from "@/lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
@@ -383,7 +384,10 @@ export function OpenOrganisation({
           <details>
             <summary style={{ fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", cursor: "pointer" }}>More about your {product === "firm" ? "firm" : "organisation"} (optional, any time later)</summary>
             <div className="flex flex-col gap-2" style={{ marginTop: 8 }}>
-              {(product === "firm" ? OPENING_FIRM_FIELDS : OPENING_INSTITUTION_FIELDS).map(([k, label]) => (
+              {(product === "firm" ? OPENING_FIRM_FIELDS : OPENING_INSTITUTION_FIELDS).map(([k, label]) => k === "phone" ? (
+                <PhoneField key={k} label={label} value={more[k] ?? ""} disabled={busy} onChange={(v) => setMore((m) => ({ ...m, [k]: v }))}
+                  style={{ border: "1px solid var(--dpdp-line)", borderRadius: 12, padding: "12px 14px", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
+              ) : (
                 <input key={k} aria-label={label} placeholder={label} type="text" maxLength={160} value={more[k] ?? ""} disabled={busy} autoComplete="off"
                   onChange={(e) => setMore((m) => ({ ...m, [k]: e.target.value }))}
                   className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />

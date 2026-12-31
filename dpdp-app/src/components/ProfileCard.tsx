@@ -3,6 +3,7 @@ import type { DpdpClient } from "@/lib/client"
 import { fetchMyAccount, saveOfficer, saveProfile } from "@/lib/api"
 import type { MyAccountPayload, ProfileProgress } from "@/lib/rpc-types"
 import { AppointmentModeSelect } from "./AppointmentModeSelect"
+import { PhoneField } from "./PhoneField"
 
 // "Complete your profile": a calm card with a progress figure. Every field is optional and nothing waits on it; a value that does not fit is
 // simply left out and said so in plain words. The owner of the account only (the server refuses anyone else).
@@ -89,7 +90,11 @@ export function ProfileCard({ client, orgId }: { client: DpdpClient; orgId: stri
               </label>
             )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
-              {fields.map(([k, label]) => (
+              {fields.map(([k, label]) => k === "phone" ? (
+                <div key={k}>{label}
+                  <PhoneField label={label} value={stored[k] === undefined || stored[k] === null ? "" : String(stored[k])} onChange={(v) => setDraft((d) => ({ ...d, [k]: v }))} style={input} />
+                </div>
+              ) : (
                 <label key={k}>{label}
                   <input style={input} defaultValue={stored[k] === undefined ? "" : String(stored[k])} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} autoComplete="off" />
                 </label>
