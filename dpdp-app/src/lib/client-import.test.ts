@@ -4,7 +4,7 @@ import { IMPORT_MAX, parseClientSheet } from "./client-import"
 
 test("a pasted sheet: heading skipped, good rows kept, bad rows explained", () => {
   const rows = parseClientSheet(
-    ["﻿Client\tOwner email\tOwner name", "Mehta Traders\towner@mehta.example\tAsha", "", "No Address\t", "\towner@x.example", "mehta traders\tother@mehta.example", "Old Client\ta@old.example"].join("\r\n"),
+    ["\uFEFFClient\tOwner email\tOwner name", "Mehta Traders\towner@mehta.example\tAsha", "", "No Address\t", "\towner@x.example", "mehta traders\tother@mehta.example", "Old Client\ta@old.example"].join("\r\n"),
     ["Old Client"],
   )
   expect(rows.map((r) => [r.name, r.problem])).toEqual([

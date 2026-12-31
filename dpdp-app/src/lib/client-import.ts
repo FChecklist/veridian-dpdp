@@ -27,7 +27,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 export function parseClientSheet(text: string, existing: string[] = []): ImportRow[] {
   const seen = new Set(existing.map((n) => n.trim().toLowerCase()))
   const rows: ImportRow[] = []
-  text.replace(/^﻿/, "").split(/\r?\n/).forEach((raw, i) => {
+  text.replace(/^\uFEFF/, "").split(/\r?\n/).forEach((raw, i) => {
     if (!raw.trim()) return
     const [name = "", ownerEmail = "", ownerName = ""] = cells(raw)
     // A heading row has no address in the second cell and says "email" there.
