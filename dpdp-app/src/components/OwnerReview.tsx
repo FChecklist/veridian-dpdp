@@ -86,6 +86,7 @@ export function OwnerReview({
                 Looks right — confirm
               </button>
               <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>Nothing is sent to anybody yet.</span>
+              <span style={{ fontSize: 13, color: "var(--dpdp-ink3)" }}>You can change any name on the next screen.</span>
             </div>
           </div>
         </div>

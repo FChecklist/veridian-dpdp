@@ -44,6 +44,7 @@ test("firm sign-up, first client and the queued owner invitation", async ({ page
   await page.getByRole("button", { name: "Open my firm account", exact: true }).click()
   await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
   await page.getByLabel("All staff", { exact: true }).fill(email)
+  await page.getByRole("button", { name: "Next — check your answers", exact: true }).click()
   await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
 
   // A new firm has no client yet: the way to add the first one must be there.
@@ -148,4 +149,8 @@ test("a colleague that cannot be saved is told to the firm and what was typed is
   await expect(page.getByText("The client was added, but your colleague")).toBeVisible()
   await expect(page.getByLabel("Colleague’s email", { exact: true })).toHaveValue("colleague@firm.example")
   await expect(page.getByRole("button", { name: "Try the colleague again", exact: true })).toBeVisible()
+  // after a refresh, the next client starts with an empty colleague
+  await page.reload() // the open form is restored
+  await page.getByText("Add names and a colleague from your firm (optional)").click()
+  await expect(page.getByLabel("Colleague’s email", { exact: true })).toHaveValue("")
 })

@@ -13,7 +13,7 @@ describe("SignIn: sign in or start free", () => {
   test("offer, role pill, title, one email field, one clear button, reassurance, trust line, brand top right", () => {
     expect(html).toContain("For CA / CS / auditor / lawyer firms: Free for 30 days. Then ₹99 for your first 3 months")
     expect(html).toContain("Their clients and staff pay nothing.")
-    expect(html).toContain("For the business owner or compliance lead")
+    expect(html).toContain("For CA / CS firms, business owners and compliance leads")
     expect(html).toContain(">Sign in or start free</h1>")
     expect(html).toContain(">Your email</label>")
     expect(html).not.toMatch(/work email/i)

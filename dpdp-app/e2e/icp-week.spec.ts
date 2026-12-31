@@ -30,7 +30,14 @@ test.describe("This week: Identify, Classify, Prove", () => {
     const line = reg.locator('[data-item="Enrolled students"]')
     await line.getByRole("button", { name: "Classify or change" }).click()
     const form = line.getByRole("group", { name: "Classify Enrolled students" })
+    // DP-38: one question at a time; Back keeps the earlier answer
+    await form.getByRole("button", { name: "Next", exact: true }).click()
+    await form.getByRole("button", { name: "Next", exact: true }).click()
     await form.getByLabel("Whose data is it?").selectOption("student")
+    await form.getByRole("button", { name: "Next", exact: true }).click()
+    await form.getByRole("button", { name: "Back", exact: true }).click()
+    await expect(form.getByLabel("Whose data is it?")).toHaveValue("student")
+    await form.getByRole("button", { name: "Show all questions", exact: true }).click()
     await form.getByLabel(/Is it children/).selectOption("yes")
     await form.getByLabel("Why do you hold it?").fill("Admission and teaching")
     await form.getByLabel("On what basis?").selectOption("not_sure")
@@ -100,6 +107,7 @@ test.describe("This week: Identify, Classify, Prove", () => {
 
     await line.getByRole("button", { name: "Classify or change" }).click()
     const form = line.getByRole("group", { name: "Classify Fee receipts" })
+    await form.getByRole("button", { name: "Show all questions", exact: true }).click()
     await expect(form.getByLabel("Where it is kept")).toHaveValue("School ERP")
     await form.getByLabel("Who looks after it?").selectOption("Admissions office")
     await form.getByLabel("Where it is kept").selectOption("Other (write it)")
@@ -110,6 +118,7 @@ test.describe("This week: Identify, Classify, Prove", () => {
     // The line with the firm's own words opens on "Other (write it)" with the words in the box; the usual answer opens as chosen.
     await line.getByRole("button", { name: "Classify or change" }).click()
     const again = line.getByRole("group", { name: "Classify Fee receipts" })
+    await again.getByRole("button", { name: "Show all questions", exact: true }).click()
     await expect(again.getByLabel("Where it is kept")).toHaveValue("__other__")
     await expect(again.getByLabel("Your own words for the place it is kept")).toHaveValue("Accounts laptop")
     await expect(again.getByLabel("Who looks after it?")).toHaveValue("Admissions office")

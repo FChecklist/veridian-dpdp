@@ -1,5 +1,5 @@
 import "./onepage/dpdp-onepage-tokens.css"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { applyIcpRules, confirmIcpItems, fetchIcpRegister, fetchIcpStatus, retireIcpItem, saveIcpItem, signOffIcpStage, startIcpRegister } from "@/lib/api"
 import type { DpdpClient } from "@/lib/client"
 import { ProvePanel } from "./ProvePanel"
@@ -217,26 +217,39 @@ function Editor({ item, busy, onSave }: { item: IcpItem; busy: boolean; onSave: 
     } : {}),
     ...(item.kind === "vendor" ? { agreementStatus: (agree || null) as AgreementStatus | null, agreementRef: aref || null } : {}),
   })
+  // DP-38: one question at a time. The answers live above, so Back and Next never lose them.
+  const questions: ReactNode[] = []
+  const ask = (q: ReactNode) => questions.push(q)
+  ask(<ChoiceOrText label="Where it is kept" ownLabel="Your own words for the place it is kept" value={whereHeld} onChange={setWhere} usual={USUAL.whereHeld} maxLength={160} style={field} />)
+  ask(<ChoiceOrText label="Who looks after it? (a role, not a name)" ownLabel="Your own words for the role that looks after it" value={holder} onChange={setHolder} usual={USUAL.holderLabel} maxLength={120} style={field} />)
+  if (personal) {
+    ask(<label>Whose data is it?<br /><select style={field} value={principalType} onChange={(e) => setPrincipal(e.target.value as PrincipalType | "")}><option value="">Choose…</option>{(Object.keys(PRINCIPAL_LABEL) as PrincipalType[]).map((k) => <option key={k} value={k}>{PRINCIPAL_LABEL[k]}</option>)}</select></label>)
+    ask(<label>Is it children&apos;s data (under 18)?<br /><select style={field} value={children} onChange={(e) => setChildren(e.target.value as "" | "yes" | "no")}><option value="">Choose…</option><option value="yes">Yes, children</option><option value="no">No, adults only</option></select></label>)
+    ask(<label>Why do you hold it?<br /><input style={field} value={purpose} maxLength={200} onChange={(e) => setPurpose(e.target.value)} placeholder="e.g. Admission and teaching" /></label>)
+    ask(<label>On what basis?<br /><select style={field} value={basis} onChange={(e) => setBasis(e.target.value as LawfulBasis | "")}><option value="">Choose…</option>{(Object.keys(BASIS_LABEL) as LawfulBasis[]).map((k) => <option key={k} value={k}>{BASIS_LABEL[k]}</option>)}</select></label>)
+    ask(<label>How much care does it need?<br /><select style={field} value={tier} onChange={(e) => setTier(e.target.value as Sensitivity | "")}><option value="">Choose…</option>{(Object.keys(SENSITIVITY_LABEL) as Sensitivity[]).map((k) => <option key={k} value={k}>{SENSITIVITY_LABEL[k]}</option>)}</select></label>)
+    ask(<label>How long do you keep it?<br /><select style={field} value={days} onChange={(e) => setDays(e.target.value)}><option value="">Another period (write it)</option>{RETENTION.map((r) => <option key={r.days} value={r.days}>{r.label}</option>)}{item.retentionDays && !RETENTION.some((r) => r.days === item.retentionDays) ? <option value={item.retentionDays}>{retentionLine(item)}</option> : null}</select></label>)
+    if (!days) ask(<label>Keep until…<br /><input style={field} value={rnote} maxLength={160} onChange={(e) => setRnote(e.target.value)} placeholder="e.g. Until the student leaves, then 3 years" /></label>)
+    ask(<label>Who else receives it?<br /><input style={field} value={recipients} maxLength={200} onChange={(e) => setRecipients(e.target.value)} placeholder="e.g. Board, bank" /></label>)
+  }
+  if (item.kind === "vendor") {
+    ask(<label>Agreement<br /><select style={field} value={agree} onChange={(e) => setAgree(e.target.value as AgreementStatus | "")}><option value="">Choose…</option>{(Object.keys(AGREEMENT_LABEL) as AgreementStatus[]).map((k) => <option key={k} value={k}>{AGREEMENT_LABEL[k]}</option>)}</select></label>)
+    ask(<label>Agreement reference<br /><input style={field} value={aref} maxLength={120} onChange={(e) => setAref(e.target.value)} placeholder="e.g. Letter dated 1 Nov" /></label>)
+  }
+  const [at, setAt] = useState(0)
+  const [all, setAll] = useState(false)
+  const here = Math.min(at, questions.length - 1)
+  const plain = { background: "transparent", color: "var(--dpdp-v)", textDecoration: "underline", padding: "8px 4px" } as const
   return (
-    <div role="group" aria-label={`Classify ${item.name}`} className="grid gap-3 mt-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", fontSize: 13 }}>
-      {/* OD-10: the usual answer or "Other (write it)"; the same one line of text is saved, so older lines still open with their own words. */}
-      <ChoiceOrText label="Where it is kept" ownLabel="Your own words for the place it is kept" value={whereHeld} onChange={setWhere} usual={USUAL.whereHeld} maxLength={160} style={field} />
-      <ChoiceOrText label="Who looks after it? (a role, not a name)" ownLabel="Your own words for the role that looks after it" value={holder} onChange={setHolder} usual={USUAL.holderLabel} maxLength={120} style={field} />
-      {personal && <>
-        <label>Whose data is it?<br /><select style={field} value={principalType} onChange={(e) => setPrincipal(e.target.value as PrincipalType | "")}><option value="">Choose…</option>{(Object.keys(PRINCIPAL_LABEL) as PrincipalType[]).map((k) => <option key={k} value={k}>{PRINCIPAL_LABEL[k]}</option>)}</select></label>
-        <label>Is it children&apos;s data (under 18)?<br /><select style={field} value={children} onChange={(e) => setChildren(e.target.value as "" | "yes" | "no")}><option value="">Choose…</option><option value="yes">Yes, children</option><option value="no">No, adults only</option></select></label>
-        <label>Why do you hold it?<br /><input style={field} value={purpose} maxLength={200} onChange={(e) => setPurpose(e.target.value)} placeholder="e.g. Admission and teaching" /></label>
-        <label>On what basis?<br /><select style={field} value={basis} onChange={(e) => setBasis(e.target.value as LawfulBasis | "")}><option value="">Choose…</option>{(Object.keys(BASIS_LABEL) as LawfulBasis[]).map((k) => <option key={k} value={k}>{BASIS_LABEL[k]}</option>)}</select></label>
-        <label>How much care does it need?<br /><select style={field} value={tier} onChange={(e) => setTier(e.target.value as Sensitivity | "")}><option value="">Choose…</option>{(Object.keys(SENSITIVITY_LABEL) as Sensitivity[]).map((k) => <option key={k} value={k}>{SENSITIVITY_LABEL[k]}</option>)}</select></label>
-        <label>How long do you keep it?<br /><select style={field} value={days} onChange={(e) => setDays(e.target.value)}><option value="">Another period (write it)</option>{RETENTION.map((r) => <option key={r.days} value={r.days}>{r.label}</option>)}{item.retentionDays && !RETENTION.some((r) => r.days === item.retentionDays) ? <option value={item.retentionDays}>{retentionLine(item)}</option> : null}</select></label>
-        {!days && <label>Keep until…<br /><input style={field} value={rnote} maxLength={160} onChange={(e) => setRnote(e.target.value)} placeholder="e.g. Until the student leaves, then 3 years" /></label>}
-        <label>Who else receives it?<br /><input style={field} value={recipients} maxLength={200} onChange={(e) => setRecipients(e.target.value)} placeholder="e.g. Board, bank" /></label>
-      </>}
-      {item.kind === "vendor" && <>
-        <label>Agreement<br /><select style={field} value={agree} onChange={(e) => setAgree(e.target.value as AgreementStatus | "")}><option value="">Choose…</option>{(Object.keys(AGREEMENT_LABEL) as AgreementStatus[]).map((k) => <option key={k} value={k}>{AGREEMENT_LABEL[k]}</option>)}</select></label>
-        <label>Agreement reference<br /><input style={field} value={aref} maxLength={120} onChange={(e) => setAref(e.target.value)} placeholder="e.g. Letter dated 1 Nov" /></label>
-      </>}
-      <div><button type="button" disabled={busy} onClick={save} className="font-bold text-white rounded-lg" style={btn}>Save</button></div>
+    <div role="group" aria-label={`Classify ${item.name}`} className="grid gap-3 mt-3" style={{ gridTemplateColumns: all ? "repeat(auto-fit, minmax(220px, 1fr))" : "1fr", fontSize: 13 }}>
+      {!all && <p style={{ margin: 0, color: "var(--dpdp-ink3)" }}>Question {here + 1} of {questions.length}</p>}
+      {questions.map((q, n) => <div key={n} style={{ display: all || n === here ? "block" : "none" }}>{q}</div>)}
+      <div className="flex gap-2 flex-wrap items-center">
+        {!all && here > 0 && <button type="button" onClick={() => setAt(here - 1)} style={plain}>Back</button>}
+        {!all && here < questions.length - 1 && <button type="button" onClick={() => setAt(here + 1)} className="font-bold text-white rounded-lg" style={btn}>Next</button>}
+        <button type="button" disabled={busy} onClick={save} className="font-bold text-white rounded-lg" style={btn}>Save</button>
+        <button type="button" onClick={() => setAll(!all)} style={plain}>{all ? "One question at a time" : "Show all questions"}</button>
+      </div>
     </div>
   )
 }
