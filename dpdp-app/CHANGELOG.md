@@ -2,10 +2,6 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased - 31 Dec 2026: weekly e-mail, jobs first (DP-22, switched off)
-
-- With `MONDAY_JOBS_FIRST=on` on `dpdp-monday-email`, a person's own jobs come before the longer notes. Off by default: the e-mail does not change. Not deployed.
-
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
