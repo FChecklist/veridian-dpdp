@@ -9,7 +9,8 @@ export const DIAL_CODES: Array<[string, string]> = [
 ]
 
 export const DEFAULT_CODE = "91"
-export const NUMBER_MAX = 14
+/** The database keeps at most 20 characters, so the number box takes a whole pasted number with its code and spaces. */
+export const LINE_MAX = 20
 
 export function codeForCountry(country: string | null | undefined): string {
   return DIAL_CODES.find(([c]) => c === country)?.[1] ?? DEFAULT_CODE
@@ -26,9 +27,30 @@ export function splitPhone(value: string): { code: string | null; number: string
   return { code: null, number: v }
 }
 
-/** The one line that is saved: empty when no number is typed. A number typed with its own "+" is kept as typed. */
+/** The one line that is saved: empty when no number is typed. A number typed with its own "+" is kept as typed; "no code" keeps it bare. */
 export function joinPhone(code: string, number: string): string {
   const n = number.replace(/[^0-9 +()-]/g, "").trim()
   if (!n) return ""
-  return n.startsWith("+") ? n : `+${code} ${n}`
+  const line = n.startsWith("+") || !code ? n : `+${code} ${n}`
+  if (line.length <= LINE_MAX) return line
+  // Too long only because of spaces or brackets: drop them rather than lose a digit.
+  const tight = n.replace(/[^0-9+]/g, "")
+  return tight.startsWith("+") || !code ? tight : `+${code} ${tight}`
+}
+
+/** The two boxes. `chosen` null means nobody has chosen yet, so the visitor's country is shown; "" means no code (a number saved without one). */
+export type PhoneBoxes = { chosen: string | null; number: string }
+
+export function openBoxes(saved: string): PhoneBoxes {
+  const { code, number } = splitPhone(saved)
+  // A number already saved without a code never gets one by itself: the person has to pick it.
+  return { chosen: code ?? (number ? "" : null), number }
+}
+
+export const shownCode = (boxes: PhoneBoxes, guess: string): string => boxes.chosen ?? guess
+
+/** Typing fixes the code on screen at that moment, so a country answer that arrives later cannot make the list differ from what is saved. */
+export function typeNumber(boxes: PhoneBoxes, guess: string, number: string): { boxes: PhoneBoxes; line: string } {
+  const code = shownCode(boxes, guess)
+  return { boxes: { chosen: code, number }, line: joinPhone(code, number) }
 }
