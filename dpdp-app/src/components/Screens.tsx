@@ -1,3 +1,5 @@
+import { useKeptState } from "@/lib/kept-state"
+import { FIRM_HERO } from "@/lib/price-config.mjs"
 import { useState, type FormEvent, type ReactNode } from "react"
 import "./onepage/dpdp-onepage-tokens.css"
 import { SIGNIN_BENEFITS } from "@/lib/signin-benefits"
@@ -77,7 +79,7 @@ export function SignIn({ onSubmit, busy, error }: { onSubmit: (email: string) =>
         <section aria-labelledby="signin-title" className="rounded-[22px] border p-5 sm:p-9" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
           {/* phones: the step mark sits above the price line, so the name stays inside the card */}
           <div className="flex flex-col-reverse items-start gap-3 mb-4 sm:flex-row sm:justify-between">
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>Free to start. Pay only when you agree a price.</p>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--dpdp-v)" }}>For CA / CS / auditor / lawyer firms: {FIRM_HERO} Their clients and staff pay nothing.</p>
             <BrandMark />
           </div>
           <p style={{ display: "inline-block", margin: "0 0 12px", padding: "5px 12px", borderRadius: 999, background: "var(--dpdp-line2)", color: "var(--dpdp-ink2)", fontSize: 13, fontWeight: 600 }}>For the business owner or compliance lead</p>
@@ -271,12 +273,14 @@ export function OpenOrganisation({
   onSignOut: () => void
   plans?: PlanWirePayload[]
 }) {
-  const [name, setName] = useState("")
+  const [name, setName] = useKeptState("signup-name", "")
   const [product, setProduct] = useState<"firm" | "institution" | null>(orgDirect ? initialEdition : sendToPartnerDoor(initialEdition, orgDirect) ? null : "firm")
-  const [practice, setPractice] = useState<PracticeKind | "">("")
-  const [registration, setRegistration] = useState("")
-  const [billing, setBilling] = useState("")
-  const [more, setMore] = useState<Record<string, string>>({})
+  const [practice, setPractice] = useKeptState<PracticeKind | "">("signup-practice", "")
+  // DP-36: three choices first; the rarer kinds are behind "Other professional practice".
+  const [otherKind, setOtherKind] = useKeptState("signup-other-kind", false)
+  const [registration, setRegistration] = useKeptState("signup-registration", "")
+  const [billing, setBilling] = useKeptState("signup-billing", "")
+  const [more, setMore] = useKeptState<Record<string, string>>("signup-more", {})
   const [terms, setTerms] = useState(false) // K2: never pre-ticked
   const [mode, setMode] = useState("") // the officer's appointment type: never pre-filled
   const [slip, setSlip] = useState<string | null>(null)
@@ -342,11 +346,20 @@ export function OpenOrganisation({
         {product === "firm" && (
           <fieldset className="flex flex-col gap-2 border-0 p-0 m-0">
             <legend style={{ fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", padding: 0, marginBottom: 6 }}>What kind of firm is it?</legend>
-            <select id="practice-kind" aria-label="Kind of firm" value={practice} onChange={(e) => setPractice(e.target.value as PracticeKind | "")} disabled={busy}
+            <select id="practice-kind" aria-label="Kind of firm" value={practice === "ca" || practice === "cs" ? practice : otherKind ? "more" : ""}
+              onChange={(e) => { setOtherKind(e.target.value === "more"); setPractice(e.target.value === "more" ? "" : (e.target.value as PracticeKind | "")) }} disabled={busy}
               className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }}>
               <option value="">Choose one</option>
-              {PRACTICE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              {PRACTICE_KINDS.slice(0, 2).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              <option value="more">Other professional practice</option>
             </select>
+            {otherKind && (
+              <select aria-label="Which practice" value={practice} onChange={(e) => setPractice(e.target.value as PracticeKind | "")} disabled={busy}
+                className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }}>
+                <option value="">Choose one</option>
+                {PRACTICE_KINDS.slice(2).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              </select>
+            )}
             <input id="pro-reg" aria-label="Membership or firm registration number" type="text" maxLength={40} placeholder="Membership or firm registration number (optional)" value={registration}
               onChange={(e) => setRegistration(e.target.value)} disabled={busy} autoComplete="off"
               className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
@@ -371,7 +384,7 @@ export function OpenOrganisation({
           className="rounded-xl border px-3.5 py-3" style={{ borderColor: "var(--dpdp-line)", fontSize: 14.5, color: "var(--dpdp-ink)", background: "#fff" }} />
         {product === "firm" && plans && plans.length > 0 && <EarningsCalculator plans={plans} />}
         <p style={{ fontSize: 13, color: "var(--dpdp-ink2)", margin: "2px 0 0" }}>
-          <b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}
+          {product === "firm" ? FIRM_HERO : <><b>Nothing to pay now.</b> You get 30 days with everything switched on.{money ? ` ${money}` : ""}</>}
         </p>
         <TermsCheckbox box={BOX_K2} checked={terms} onChange={setTerms} disabled={busy} />
         <button type="submit" disabled={busy || !product || !terms} aria-describedby={terms ? undefined : "terms-why-k2"} className="font-bold text-white" style={{ ...primaryButton, opacity: busy || !product || !terms ? 0.6 : 1 }}>

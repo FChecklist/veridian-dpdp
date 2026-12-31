@@ -32,7 +32,7 @@ export function AwaitingApproval({
 
   return (
     <main className="min-h-screen px-6 py-10" style={{ maxWidth: 560, margin: "0 auto" }}>
-      <h1 style={{ fontSize: 24, margin: "0 0 12px", fontWeight: 700 }}>Waiting for approval</h1>
+      <h1 style={{ fontSize: 24, margin: "0 0 12px", fontWeight: 700 }}>{invites.length > 0 ? "Accept your invitation" : "Waiting for approval"}</h1>
       {invites.map((i) => (
         <section key={i.membershipId} className="mb-6">
           <p style={{ fontSize: 15, margin: "0 0 10px" }}>

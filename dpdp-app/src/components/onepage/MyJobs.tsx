@@ -26,6 +26,8 @@ function JobCard({
 }) {
   const [panel, setPanel] = useState<JobActionKind | null>(null)
   const [busy, setBusy] = useState(false)
+  // DP-37: the card offers "Mark done" and "More"; the other choices wait behind More.
+  const [more, setMore] = useState(false)
   const offered = actions ? offeredActions(row, viewer, actions) : []
   const waiting = blocked(row, allRows)
   const due = dueWords(row, now)
@@ -43,13 +45,16 @@ function JobCard({
         ) : onMarkYes ? (
           <button type="button" onClick={() => onMarkYes(row.id)} className="text-white" style={{ ...big, background: "var(--dpdp-g)" }}>✓ Mark done</button>
         ) : null}
-        {offered.includes("note") && (
+        {offered.length > 0 && !more && (
+          <button type="button" aria-expanded={false} onClick={() => setMore(true)} style={{ ...big, background: "#fff", color: "var(--dpdp-v)", border: "1.4px solid var(--dpdp-v)" }}>More</button>
+        )}
+        {more && offered.includes("note") && (
           <button type="button" aria-expanded={panel === "note"} onClick={() => openPanel("note")} disabled={busy} style={{ ...big, background: "#fff", color: "var(--dpdp-v)", border: "1.4px solid var(--dpdp-v)" }}>✎ Add a note</button>
         )}
-        {offered.includes("assign") && (
+        {more && offered.includes("assign") && (
           <button type="button" aria-expanded={panel === "assign"} onClick={() => openPanel("assign")} disabled={busy} style={{ ...big, background: "#fff", color: "var(--dpdp-ink2)", border: "1.4px solid var(--dpdp-line)" }}>🙋 Ask for help</button>
         )}
-        {offered.length > 0 && (
+        {more && offered.length > 0 && (
           <button type="button" aria-expanded={panel === "due"} onClick={() => openPanel("due")} disabled={busy} style={{ ...big, background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", fontWeight: 600 }}>Edit this job</button>
         )}
       </div>

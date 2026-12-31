@@ -1,7 +1,7 @@
 import "./onepage/dpdp-onepage-tokens.css"
 import { useState, useTransition } from "react"
 import type { CaClient } from "@/lib/api"
-import { AddClientForm, type NewClient } from "./CaClients"
+import { AddClientForm, type AddResult, type NewClient } from "./CaClients"
 import { GuidedError } from "@/components/GuidedError"
 import { ClientAdded } from "@/components/ClientMessage"
 import { useKeptState, useStepState } from "@/lib/kept-state"
@@ -28,7 +28,7 @@ export function CaPartnerFirstVisit({
   jobCount: number
   clients: CaClient[]
   refetch: () => Promise<void>
-  onCreate: (c: NewClient) => Promise<void>
+  onCreate: (c: NewClient) => Promise<AddResult>
   onAcknowledge: () => Promise<void>
   onNotMe: () => Promise<void>
 }) {
@@ -117,7 +117,7 @@ export function CaPartnerFirstVisit({
                   Every organisation that named you as their CA manager or CA partner. You can add a client now — or set one up on their behalf and name the owner — or skip this and do it later from &ldquo;My clients&rdquo;.
                 </p>
                 {clients.length === 0 ? (
-                  <div className="rounded-2xl border p-5 text-center mb-4" style={{ borderColor: "var(--dpdp-line2)", color: "var(--dpdp-ink3)", fontSize: 14 }}>No client has named you yet.</div>
+                  <div className="rounded-2xl border p-5 text-center mb-4" style={{ borderColor: "var(--dpdp-line2)", color: "var(--dpdp-ink3)", fontSize: 14 }}>No clients yet. Add your first one.</div>
                 ) : (
                   <ul className="mb-4" style={{ margin: "0 0 16px", padding: 0, listStyle: "none" }}>
                     {clients.map((c) => (

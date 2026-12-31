@@ -68,7 +68,7 @@ for (const ed of EDITIONS) {
       await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
       await expect(page.getByLabel(ed.area, { exact: true })).toBeVisible()
       await page.getByLabel(ed.area, { exact: true }).fill(ed.email)
-      await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+      await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
 
       // Their page: their organisation's name, their jobs, the AI work link, the History with the creation recorded.
       await expect(page.getByText(`Mehta ${ed.slug} 1`).first()).toBeVisible()

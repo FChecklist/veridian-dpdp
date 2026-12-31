@@ -332,20 +332,20 @@ test.describe("tfirst -- first visits", () => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await page.getByLabel("Customer data", { exact: true }).fill("notanemail")
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByText("These do not look like email addresses — fix them or clear the box: Customer data: notanemail", { exact: true })).toBeVisible()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toBeVisible()
     await page.goto("/app/")
     await expect(page.getByRole("heading", { name: "First, here is your DPDP list", exact: true })).toBeVisible() // still the owner's first visit
   })
 
-  test("FIRST-08 owner, step 2: '✓ Save and send the first emails' names people, groups and doesn't-applies, records each, and the wizard never returns", async ({ page }) => {
+  test("FIRST-08 owner, step 2: '✓ Save. E-mails go with the weekly run.' names people, groups and doesn't-applies, records each, and the wizard never returns", async ({ page }) => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
     await page.getByLabel("Customer data", { exact: true }).fill("staff@example.test")
     await page.getByLabel("All staff", { exact: true }).fill("member@example.test, member2@example.test")
     await page.getByRole("checkbox", { name: "We don’t have this", exact: true }).nth(2).check() // Payroll firm
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     await expect(page.getByRole("heading", { name: "Who looks after what?", exact: true })).toHaveCount(0)
     await expect(row(page, "Name the " + GRIEVANCE_OFFICER).getByText("YES", { exact: true })).toBeVisible() // naming the GO is itself the job
     await expect(row(page, CUSTOMER_DATA_ROW).getByText("staff@example.test")).toBeVisible()
@@ -364,7 +364,7 @@ test.describe("tfirst -- first visits", () => {
   test("FIRST-09 owner: 'Not sure? Leave it empty — it shows amber' -- 'N controls have nobody looking after them' and 'Show me' lists exactly those", async ({ page }) => {
     await seed(page, "owner")
     await page.getByRole("button", { name: "✓ Create the list", exact: true }).click()
-    await page.getByRole("button", { name: "✓ Save and send the first emails", exact: true }).click()
+    await page.getByRole("button", { name: "✓ Save. E-mails go with the weekly run.", exact: true }).click()
     // 31 jobs - the 2 the mock seeds as already done - the 3 chain steps
     // (owner / manager / partner) - the 4 more the prefilled Grievance
     // Officer + DPDP coordinator areas hand the owner = 22 (the "Mine 5"
@@ -591,7 +591,7 @@ test.describe("troles2 -- roles", () => {
     await expect(page.getByText("5 of 30", { exact: true })).toBeVisible()
     await expect(page.getByText("Do this now", { exact: true })).toBeVisible()
     await expect(page.getByText("1 control has nobody looking after it", { exact: true })).toBeVisible()
-    await expect(page.getByText("Emails sent so far", { exact: true })).toBeVisible()
+    await expect(page.getByText("Emails sent so far", { exact: true })).toHaveCount(0) // DP-11
     await expect(page.getByTitle(/^\d+ of \d+ done$/)).toHaveCount(7)
     await expect(chip(page, "All", 31)).toBeVisible()
     await expect(page.getByRole("row")).toHaveCount(1 + 7 + 31) // header, 7 part headers, 31 jobs
@@ -735,7 +735,7 @@ test.describe("troles2 -- roles", () => {
     const myClients = page.getByRole("button", { name: "🧾 My clients (1)", exact: true })
     await expect(myClients).toBeVisible()
     await myClients.click()
-    await expect(page.getByRole("heading", { level: 1, name: "My CA clients", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "My clients", exact: true })).toBeVisible()
     await expect(page.getByText("Every organisation that named you as their CA manager or CA partner.", { exact: true })).toBeVisible()
     for (const h of ["Client", "As", "Done", "Where it is"]) await expect(page.getByRole("columnheader", { name: h, exact: true })).toBeVisible()
     const mehta = row(page, /Mehta Traders/)
@@ -752,7 +752,7 @@ test.describe("troles2 -- roles", () => {
     await seed(page, "manager")
     await gotIt(page)
     await page.getByRole("button", { name: "🧾 My clients (1)", exact: true }).click()
-    await expect(page.getByRole("heading", { level: 1, name: "My CA clients", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "My clients", exact: true })).toBeVisible()
     await expect(row(page, /Mehta Traders/).getByText("CA manager", { exact: true })).toBeVisible()
     await expect(page.getByText("CA partner", { exact: true })).toHaveCount(0)
   })
