@@ -148,7 +148,7 @@ async function runOwnerInviteSend(sb: SupabaseClient) {
     send: async (m, idempotencyKey) => {
       const out = buildOutbound("sales_chain", m.subject, { from: EMAIL_FROM })
       const html = `<p>${m.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n\n/g, "</p><p>")}</p>`
-      const messageId = await sendViaResend(RESEND_API_KEY, m.to, out, { subject: m.subject, text: m.text, html }, idempotencyKey)
+      const messageId = await sendViaResend(RESEND_API_KEY, m.to, out, { text: m.text, html }, idempotencyKey)
       try { await logOutbound(sb, { ref: out.ref, cls: "sales_chain", to: m.to, subject: out.subject, providerMessageId: messageId || null, membershipId: m.membershipId, orgId: null }) } catch { /* the mail is sent */ }
     },
     mark: async (id, status) => {

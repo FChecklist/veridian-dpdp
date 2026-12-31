@@ -23,7 +23,7 @@ export interface HookDeps {
 type Json = Record<string, unknown>
 type Msg = { subject: string; html: string }
 
-const b64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+const b64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const toB64 = (u: Uint8Array): string => btoa(String.fromCharCode(...u))
 
 /** Standard Webhooks check (what Supabase signs hooks with): v1,<base64 HMAC-SHA256 of "id.timestamp.body"> with the base64 key after "whsec_". */
