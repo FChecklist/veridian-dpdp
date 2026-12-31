@@ -2,6 +2,12 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.9.0 - released 31 Dec 2026 (MINOR): mobile number boxes and the bulk-add billing note
+
+- Sign-up and "Complete your profile": "Phone" is now a country code list and a number box. The code is pre-selected from the visitor's country (Cloudflare's same-site trace page, not stored), else +91. It is saved as one line, so saved numbers keep working.
+- The bulk-add panel on "My clients" says which clients are billed to the firm, according to the firm's plan. Clients are never billed. No price change.
+- No database change. No Edge Function deploy. The invitation e-mail stays off.
+
 ## 0.8.0 - released 31 Dec 2026 (MINOR): DPDP part of P2 and firm start
 
 - A firm can add many clients from a pasted sheet or CSV, up to 100 at a time; each row is checked first.
