@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "released": "2026-12-31",
-  "change": "Release 0.7.0: price sentence naming who pays; change a client owner; firm colleague on Add a client; check-your-answers step; the invitation e-mail stays switched off.",
+  "change": "Release 0.8.0: add many clients from a sheet; numbered start for a firm; weekly summary to copy and Save as PDF; header Menu; the weekly e-mail order and the invitation e-mail stay switched off.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
