@@ -1,4 +1,4 @@
-// Invite code answers, and the sign-in address removed on sign-out. Project DPDP, 31 Dec 2026.
+// Which answers to an invite code are shown to the person. Project DPDP, 31 Dec 2026.
 import { describe, expect, test } from "bun:test"
 import { RpcFailure } from "./api"
 import { joinRefusal } from "./join-code"
