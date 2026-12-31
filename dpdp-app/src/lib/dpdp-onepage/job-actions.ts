@@ -36,7 +36,8 @@ export function availableActions(row: ObligationRow, viewer: ViewerContext): Job
   const open = !row.yes && !row.na
   const out: JobActionKind[] = ["note"]
   // A group job stays with its group: dpdp_assign_person would leave the group on it, so it is not offered.
-  if (owner && open && !row.isGroup) out.push("assign")
+  // DP-20: the firm that set the client up may give jobs too (database 0813).
+  if ((owner || viewer.setUpByMe) && open && !row.isGroup) out.push("assign")
   if (owner && open) out.push("due")
   if (open && (owner || (!row.isGroup && sameAddress(row.by, viewer.me)))) out.push("na")
   return out
