@@ -2,11 +2,6 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased - 31 Dec 2026: the firm that set a client up can give jobs (DP-20)
-
-- "Give to someone" is offered to that firm too, and History records it as done by the accountant partner.
-- Needs database change 0813 (not applied).
-
 ## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
 
 - One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
