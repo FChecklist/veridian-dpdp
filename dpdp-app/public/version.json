@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "released": "2027-01-02",
-  "change": "Release 0.11.0: the firm that set a client up can give that client's jobs to people.",
+  "change": "Release 0.11.1: owner wording on the public pages (DPDP only; 'Add DPDP to your existing practice').",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

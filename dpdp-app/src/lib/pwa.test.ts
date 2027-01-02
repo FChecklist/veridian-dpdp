@@ -272,7 +272,7 @@ describe("public/offline.html", () => {
     for (const part of COMPANY_FOOTER_COPY) expect(footer).toContain(part)
     const lines = footer.split("\n").map((l) => l.trim()).filter(Boolean)
     expect(lines[lines.length - 1]).toBe("</footer>")
-    expect(lines[lines.length - 2]).toContain("owned and operated by")
+    expect(lines[lines.length - 2]).toContain("All rights reserved")
   })
 
   test("says nothing internal or unfinished", () => {

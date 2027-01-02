@@ -290,7 +290,7 @@ pages:
   "/":
     name: DPDP Compliance Management Software for India
     description: DPDP compliance management software for India. It turns the DPDP Act 2023 and DPDP Rules 2025 into controls with owners, for CA / CS / auditor / lawyer firms and their clients, companies and schools.
-    summary: "the home page: for CA / CS / auditor / lawyer firms, the weekly Discover, Decide, Do routine for each client, and how to become a partner firm"
+    summary: "the home page: for CA / CS / auditor / lawyer firms, the weekly Discover, Decide, Do routine for each client, and how to add DPDP to an existing practice"
     audience: CA / CS / auditor / lawyer firms, their clients, and companies, institutions, schools and NGOs
   "/dpdp-firm/":
     name: DPDP Act Compliance for CA / CS / Auditor / Lawyer Firms

@@ -37,8 +37,8 @@ const SIGN_IN = { path: "/app/", h1: "Sign in or start free" } as const
 
 // The home page since the firm-first redesign (owner, 24 Nov 2026): one Partner button and one sign-in link, word for word (src/lib/home-copy.mjs).
 // The organisation door is hidden while ORG_DIRECT_ENABLED is false (src/lib/org-direct.mjs); the old two-door chooser is only back when it is true.
-const BECOME_PARTNER = "Become a partner firm"
-const HOME_SIGN_IN = "Already a Partner or a client? Sign in"
+const BECOME_PARTNER = "Add DPDP to your existing practice"
+const HOME_SIGN_IN = "Already registered? Sign in"
 
 const ALL_SURFACES = [...PUBLIC_PAGES, SIGN_IN] as const
 

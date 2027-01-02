@@ -144,7 +144,7 @@ export function loadFacts(): Facts
 export function pageTitle(facts: Facts, path: string): string
 export function pageDescription(facts: Facts, path: string): string
 export function subjectTopicsClause(facts: Facts): string
-export function companyFooterParts(facts: Facts): { ownerHtml: string; rights: string }
+export function companyFooterParts(facts: Facts): { rights: string }
 export function companyFooterHtml(facts: Facts): string
 export function contactSentence(facts: Facts): string
 export function grievanceOfficerLine(facts: Facts): string
