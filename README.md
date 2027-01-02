@@ -2,10 +2,10 @@
 
 Veridian DPDP: the DPDP-compliance product (website app, payment and e-mail Edge Functions, inbound-mail worker, CI workflows). Public repository since 13 Dec 2026 (owner decision; a full-history scan found no real secrets).
 
-**This is a COPY made on 3 Nov 2026 from FChecklist/compliance-tracker commit `7ff2f835d78e097314f5539ee1d554cac1b71b7b` (code only, no history). The live deploy still comes from compliance-tracker until the owner approves the switch-over.** Nothing in this repo deploys by itself: the deploy, smoke and site-health workflows are manual-only (`workflow_dispatch`) and marked DISABLED-IN-COPY.
+**This is a COPY made on 3 Nov 2026 from FChecklist/compliance-tracker commit `7ff2f835d78e097314f5539ee1d554cac1b71b7b` (code only, no history).** **Live deploys are now made from this repository**, not from compliance-tracker: the release records in FChecklist/ops-register show app releases up to 0.10.0 (31 Dec 2026) made by running the dpdp-app deploy workflow here, with the `dpdp-ai-link` and `dpdp-audit` Edge Functions deployed on 31 Dec 2026, and `dpdp-app/CHANGELOG.md` records 0.10.1 (2 Jan 2027). Nothing deploys on a push or merge: the deploy workflow is started by hand (`workflow_dispatch`). The live-smoke and site-health workflows are also manual and still marked DISABLED-IN-COPY.
 
 ## Live hosts today (do not change)
-- Apex `veridian-aios.com` and `app.veridian-aios.com` on Cloudflare Pages project `veridian-dpdp-app` (D1 `dpdp-telemetry`).
+- `dpdp.veridian-aios.com` (and the legacy `app.veridian-aios.com`) on Cloudflare Pages project `veridian-dpdp-app` (D1 `dpdp-telemetry`); `veridian-aios.com` redirects to `dpdp.` (see `dpdp-app/DEPLOY.md`).
 - Edge Functions on the shared Supabase project; inbound mail via the Cloudflare Worker `dpdp-inbound-mail`.
 
 ## Layout
@@ -48,13 +48,10 @@ On a low-RAM Windows laptop set `NODE_OPTIONS=--max-old-space-size=2048` and run
 ## What stays in compliance-tracker
 The older Next.js DPDP side (`src/app/dpdp*`, `src/app/api/dpdp`, `src/lib/services/dpdp*`, `src/lib/dpdp*`), `drizzle/` ownership and numbering, the shared `src/lib/db/schema.ts`, `src/lib/db.ts`, tenant-scoped helpers, the `ai-os/` governance records.
 
-## Next steps (owner / boss)
-1. Set the secrets and variables above in this repo (owner enters values).
-2. Run the workflows manually (`workflow_dispatch`), starting with live-smoke and site-health.
-3. Deploy from this repo ONCE to the same Pages project and Supabase functions and compare with the live site (pages, payment order creation, e-mail path, inbound mail).
-4. Only then disable the old repo's DPDP workflows and remove the moved paths there in one PR; enable the schedules here.
+## Still open from the move
+- Enable the live-smoke and site-health checks here, and remove the moved DPDP paths from compliance-tracker.
 
 
 See [KNOWLEDGE-MAP.md](KNOWLEDGE-MAP.md) for what this repository is for and what the other repositories are for (updated 14 Nov 2026).
 
-Version history is in [CHANGELOG.md](CHANGELOG.md) (current version 0.6.0, released 25 Dec 2026).
+Release history of the site is in [dpdp-app/CHANGELOG.md](dpdp-app/CHANGELOG.md); the live version is in `dpdp-app/public/version.json`. [CHANGELOG.md](CHANGELOG.md) holds earlier notes.
