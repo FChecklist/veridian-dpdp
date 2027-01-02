@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "released": "2027-01-02",
-  "change": "Release 0.10.1: on the signed-in page the reading panels sit under one line, Summary, records and history; five small screen defects fixed.",
+  "change": "Release 0.11.0: the firm that set a client up can give that client's jobs to people.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

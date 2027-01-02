@@ -2,6 +2,13 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.11.0 - released 2 Jan 2027 (MINOR): the firm that set a client up can give jobs (PR 125, DP-20)
+
+- What: the firm recorded as having set a client up can give that client's jobs to people, not only the client's owner. History names it "The accountant partner".
+- Why: DP-20; owner decision of 2 Jan 2027.
+- Where: `dpdp-app` and database change 0813 (one function, `dpdp_assign_person`), applied to the DPDP project on 2 Jan 2027 before the app. Reversal file in `db/pending-migrations/down/`. No Edge Function deploy, no e-mail setting or price change.
+- Tests: CI on the audited head 6cff2d3 (includes the database job) and on merged main. The live function body was compared with the file. Signed-in screens not tried on the live site.
+
 ## 0.10.1 - released 2 Jan 2027 (PATCH): folded reading panels and five small screen fixes (PRs 137, 138)
 
 - What: on the signed-in page, "Where things stand", Data map, own history, audit log, DPDP policy and History sit folded under one line, "Summary, records and history" (the choice is kept on the device; `#audit-log` and `#my-history` open it). A firm that pressed "Later" sees no tick beside "Your list"; the header Menu closes after a choice; opening "Add a client" keeps the bulk-add result list; a semicolon sheet with a comma in a client name splits correctly; a long or unknown mobile number is not cut or shown as another code.
