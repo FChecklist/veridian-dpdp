@@ -47,6 +47,17 @@ test.describe("What you have to do", () => {
   })
 })
 
+test.describe("Folded panels", () => {
+  test("the reading panels start folded under one line and open with one tap", async ({ page }) => {
+    await page.addInitScript(() => { try { window.localStorage.removeItem("dpdp.more") } catch { /* ignore */ } })
+    await seed(page, "owner-live")
+    const history = page.getByText("🕘 History", { exact: true })
+    await expect(history).toBeHidden()
+    await page.getByText("Summary, records and history", { exact: true }).click()
+    await expect(history).toBeVisible()
+  })
+})
+
 test.describe("Professional view", () => {
   test("a CA partner sees the five-step guide and a dashboard across all clients", async ({ page }) => {
     await seed(page, "partner")
