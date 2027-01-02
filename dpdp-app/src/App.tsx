@@ -22,6 +22,7 @@ import { ProfileCard } from "./components/ProfileCard"
 import { OnePageView } from "./components/onepage/OnePageView"
 import { OfficerForm } from "./components/OfficerForm"
 import { PolicySection } from "./components/onepage/PolicySection"
+import { Fold } from "./components/onepage/Fold"
 import { FirstVisitWizard } from "./components/onepage/FirstVisitWizard"
 import { RoleWelcome } from "./components/onepage/RoleWelcome"
 import { NotMeWaiting } from "./components/onepage/NotMeWaiting"
@@ -590,18 +591,21 @@ function Page({
             onNotApplicable: (id, reason) => markNotApplicable(client, id, reason),
           }}
         />
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
         <NoticeRead key={`notice-${org.id}`} client={client} orgId={org.id} />
         {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
         {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
         {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="ai-link-settings"><AiWorkLink client={client} orgId={org.id} onMade={refetch} /></div>
-        <AuditLogPanel client={client} orgId={org.id} email={email} />
-        {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
-        {viewer.kind !== "staff" && <History client={client} page={page} />}
+        {/* DP-15: panels that are for reading, not for doing, are folded under one line. */}
+        <Fold title="Summary, records and history">
+          {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
+          {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
+          {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
+          <AuditLogPanel client={client} orgId={org.id} email={email} />
+          {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
+          {viewer.kind !== "staff" && <History client={client} page={page} />}
+        </Fold>
       </>
     )
   }
