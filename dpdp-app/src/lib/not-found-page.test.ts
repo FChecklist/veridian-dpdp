@@ -24,9 +24,9 @@ describe("404 page", () => {
     expect(html).not.toMatch(/rel="canonical"/)
     expect(html).not.toMatch(/<script\b/i)
   })
-  test("says plainly that the page does not exist and links home, firm, partner, sign in; the organisation page only while its switch is on", () => {
+  test("says plainly that the page does not exist and links home, firm, sign in; the organisation page only while its switch is on", () => {
     expect(html).toContain("This page does not exist")
-    for (const href of ["/", "/dpdp-firm/", "/partner/", "/app/", "/contact/"]) expect(html).toContain(`href="${href}"`)
+    for (const href of ["/", "/dpdp-firm/", "/app/", "/contact/"]) expect(html).toContain(`href="${href}"`)
     expect(html.includes('href="/dpdp-institution/"')).toBe(ORG_DIRECT_ENABLED)
   })
   test("every internal link on it is a real page or file", () => {
