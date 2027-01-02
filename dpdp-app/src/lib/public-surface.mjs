@@ -69,19 +69,13 @@ const FACT_COPY = [
   ...FOOTER_LINKS.map(([href]) => `href="${href}"`),
 ]
 
-/** The top-right of every public page's header (owner, 2026-10-01): "Sales
- * Partner" (the page that explains Refer & Earn) next to "Sign in". Both are
- * plain links with no script. The post-build check proves each string is in the
- * raw HTML of each page; src/lib/public-surface.test.ts proves they sit inside
- * the page's <header>, with Sales Partner immediately before Sign in. */
-export const NAV_PARTNER = { href: "/partner/", label: FACTS.sales_partner.nav_label }
+/** The top-right of every public page's header: the AI pill, then "Sign in". The "Sales Partner" link was removed (owner order, 2 Jan 2027). */
 export const NAV_SIGN_IN = { href: "/app/", label: "Sign in" }
 /** The free AI assistant pill, first in the same top-right group (owner, 2026-10-01): a filled accent pill, so it reads as a feature and not
  * as one more text link. It is a plain link to /ai-assistant/ and is always visible, on phones too (no menu to open). */
 export const NAV_AI = { href: "/ai-assistant/", label: FACTS.ai_assistant.nav_label }
 const HEADER_COPY = [
   `href="${NAV_AI.href}">${NAV_AI.label}</a>`,
-  `href="${NAV_PARTNER.href}">${NAV_PARTNER.label}</a>`,
   `class="nav-signin" href="${NAV_SIGN_IN.href}">${NAV_SIGN_IN.label}</a>`,
 ]
 FACT_COPY.push(...HEADER_COPY)
@@ -136,15 +130,8 @@ export const PWA = {
 }
 FACT_COPY.push('rel="manifest" href="/manifest.webmanifest"', 'name="theme-color" content="#3B3FB6"')
 
-/** The shared family block in every public footer (owner order 2026-10-18, trimmed 2026-12-02 for 0.2.2): the payments line and the links to the other things made by the same
- * seller. ONE function writes it, so the generated pages, the three landings (between BEGIN/END markers) and the eight hand-kept legal pages (inserted with the same text) are
- * byte-identical; src/lib/company-footer.test.ts and scripts/check-public-surface.mjs pin that. It sits in the footer after the legal links and before the version line and the
- * company ownership line, which stays the last line.
- * 0.2.2 (owner order, 2 Dec 2026): the public "Test a payment (₹1)" link is gone from every footer, and so are the links to the retired game sites (old pages.dev addresses). */
-export const FAMILY_LINKS = [
-  ["Startup Coach", "https://rajat-agarwal-startup-coach.pages.dev"],
-  ["IT Services by Rajat Agarwal", "https://itservices-rajat-agarwal.pages.dev"],
-]
+/** The shared block in every public footer: the payments line only (owner order, 2 Jan 2027: the links to the same maker are gone). ONE function writes it, so every footer is
+ * identical; src/lib/company-footer.test.ts and scripts/check-public-surface.mjs pin that. It sits after the legal links and before the version line and the copyright line. */
 /** TEMPORARY (CHG-DPDP-20261227-001, owner order 27 Dec 2026): the one footer link to the owner-only payment test page. It is the only exception to the
  * 0.2.2 rule above; the page refuses everyone but the platform owner. Remove this, the link and /paytest/ when the test is done. */
 export const TEMP_PAYTEST_LINK = '<a href="/paytest/">Payment test</a>'
@@ -152,10 +139,6 @@ export const FAMILY_BLOCK_LINES = [
   `<div class="uf-family">`,
   `  <p class="uf-title">Payments</p>`,
   `  <p class="uf-text">Pay online by UPI, card or net banking through Razorpay.</p>`,
-  `  <p class="uf-title">More from the same maker</p>`,
-  `  <ul class="uf-links">`,
-  ...FAMILY_LINKS.map(([label, href]) => `    <li><a href="${href}" rel="noopener">${label}</a></li>`),
-  `  </ul>`,
   `</div>`,
 ]
 /** The block as one string (no indentation); callers indent it to the page. */
@@ -164,7 +147,7 @@ FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
 /** The site version printed in every footer ("Version 0.6.2"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.11.0"
+export const SITE_VERSION = "0.11.1"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 
@@ -174,7 +157,7 @@ FACT_COPY.push(VERSION_LINE)
 export const MARK_139_TEXT = "१३९"
 export const MARK_139 = `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true" style="position:fixed;top:0;left:50%;transform:translateX(-50%);font:400 8px/1 'Nirmala UI','Noto Sans Devanagari',system-ui,sans-serif;letter-spacing:0;opacity:.55;z-index:1;pointer-events:none;user-select:none">${MARK_139_TEXT}</div>`
 
-/** The ownership line at the end of every public footer (coordinator, 2026-10-02), from facts.company. */
+/** The copyright line at the end of every public footer. */
 const COMPANY_FOOTER = companyFooterParts(FACTS)
 export const COMPANY_FOOTER_COPY = Object.values(COMPANY_FOOTER)
 FACT_COPY.push(...COMPANY_FOOTER_COPY)
@@ -293,7 +276,7 @@ export const PUBLIC_PAGES = [
       `href="${HOME_COPY.cta.href}"`,
       'href="/terms/"',
       HOME_COPY.accountantLine,
-      "Already a Partner or a client? Sign in",
+      "Already registered? Sign in",
       FACTS.brand.share_ask,
       ...FACT_COPY,
     ],

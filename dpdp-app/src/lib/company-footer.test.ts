@@ -1,25 +1,22 @@
 /// <reference types="bun-types" />
-// 2026-10-02: the seller ownership line is the LAST thing in the footer of every public page,
-// in the exact wording, built only from facts.company (data/veridian-facts.yaml) so check-claims and
-// the facts tests stay the one source. The legal pages (hand-kept HTML) carry the same line.
+// 2 Jan 2027 (owner order): the copyright line, which names VERIDIAN only, is the LAST thing in the footer of every public page,
+// in the exact wording. The year comes from data/veridian-facts.yaml. The legal pages (hand-kept HTML) carry the same line.
 import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { companyFooterHtml, companyFooterParts } from "./facts.mjs"
-import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, FAMILY_LINKS, HIDDEN_PAGES, LEGAL_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, VERSION_LINE, TEMP_PAYTEST_LINK } from "./public-surface.mjs"
+import { COMPANY_FOOTER_COPY, FACTS, FAMILY_BLOCK, HIDDEN_PAGES, LEGAL_PAGES, PUBLIC_PAGES, SITEMAP_PAGES, VERSION_LINE, TEMP_PAYTEST_LINK } from "./public-surface.mjs"
 
 const root = join(import.meta.dir, "..", "..")
 const read = (rel: string) => readFileSync(join(root, rel), "utf8")
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()
 
-const EXPECTED =
-  "VERIDIAN, this website and its software are owned and operated by IT SERVICES BY RAJAT AGARWAL. © 2026 IT SERVICES BY RAJAT AGARWAL. All rights reserved."
+const EXPECTED = "© 2026 VERIDIAN. All rights reserved."
 
-describe("the seller line", () => {
-  test("reads exactly as the coordinator worded it, from the facts file", () => {
+describe("the copyright line", () => {
+  test("reads exactly as the owner ordered it", () => {
     expect(textOf(companyFooterHtml(FACTS))).toBe(EXPECTED)
-    // The seller name in the first sentence is the link; no address, e-mail or phone is in this line.
-    expect(companyFooterHtml(FACTS)).toContain('owned and operated by <a href="https://itservices-rajat-agarwal.pages.dev/" rel="noopener">IT SERVICES BY RAJAT AGARWAL</a>.')
+    expect(companyFooterHtml(FACTS)).not.toMatch(/IT SERVICES|Rajat|href=/i)
     expect(companyFooterHtml(FACTS)).not.toMatch(/CIN|GSTIN|Registered office|Indirapuram|@|\+91/)
     expect(COMPANY_FOOTER_COPY).toEqual(Object.values(companyFooterParts(FACTS)))
   })
@@ -46,7 +43,7 @@ describe("the seller line", () => {
     }
   })
 
-  test("the line is built from the facts file: the seller name, the seller website (the link) and the copyright year", () => {
+  test("the facts file still holds the seller name and website (the legal pages use them) and the copyright year", () => {
     expect(FACTS.company.legal_name).toBe("IT SERVICES BY RAJAT AGARWAL")
     expect("cin" in FACTS.company).toBe(false)
     expect("gstin" in FACTS.company).toBe(false)
@@ -99,7 +96,7 @@ describe("legal pages: search and sharing basics", () => {
 })
 
 // 2026-10-18 (owner order, family web-quality checks C07/C08/C14): every public footer is `<footer class="... uf">`, holds working Terms / Privacy / Refund / Contact links
-// and ONE shared family block (the payments line + the links to the same maker), and still ends with the company line.
+// and ONE shared block (the payments line), and still ends with the copyright line.
 describe("the uniform footer (class uf) and the shared family block", () => {
   const trimLines = (h: string) => h.split("\n").map((l) => l.trim()).filter(Boolean).join("\n")
   const footerOf = (rel: string) => /<footer\b[\s\S]*?<\/footer>/.exec(read(rel))![0]
@@ -116,25 +113,17 @@ describe("the uniform footer (class uf) and the shared family block", () => {
 
   test("the family block is byte-identical on every page (apart from indentation) and equals the one function's output", () => {
     for (const p of everyPage) {
-      const block = /<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/.exec(footerOf(p.source))?.[0]
+      const block = /<div class="uf-family">[\s\S]*?<\/div>/.exec(footerOf(p.source))?.[0]
       expect(block, p.source).toBeDefined()
       expect(trimLines(block!), p.source).toBe(trimLines(FAMILY_BLOCK))
     }
   })
 
-  test("the block says what the owner ordered in 0.2.2: Payments and Razorpay, no public 'Test a payment' link, no retired game sites, only the two links to the same maker", () => {
+  test("the block is the payments line only: no link to another product or maker (owner order, 2 Jan 2027)", () => {
     const text = textOf(FAMILY_BLOCK)
-    expect(text).toContain("Payments Pay online by UPI, card or net banking through Razorpay.")
-    expect(FAMILY_BLOCK).not.toMatch(/paytest|Test a payment|uf-pay/i)
-    expect(FAMILY_BLOCK).not.toMatch(/corporate-[a-z-]+\.pages\.dev|All games|Tambola|Bingo|Tic Tac Toe|Snakes|Luck by Chance/)
-    expect(FAMILY_LINKS).toEqual([
-      ["Startup Coach", "https://rajat-agarwal-startup-coach.pages.dev"],
-      ["IT Services by Rajat Agarwal", "https://itservices-rajat-agarwal.pages.dev"],
-    ])
-    expect(text).toContain("More from the same maker")
-    expect(text).not.toMatch(/\bus\b/i)
-    // the only seller named is IT Services by Rajat Agarwal; nothing internal or unfinished
-    expect(FAMILY_BLOCK).not.toMatch(/shobha|kamal|pending|draft|TODO|lorem/i)
+    expect(text).toBe("Payments Pay online by UPI, card or net banking through Razorpay.")
+    expect(FAMILY_BLOCK).not.toMatch(/<a\b|paytest|Test a payment|uf-pay/i)
+    for (const p of everyPage) expect(footerOf(p.source), p.source).not.toMatch(/Startup Coach|Rajat|IT SERVICES|same maker/i)
   })
 
   test("every footer on every page (generated, landing, legal) carries the version line and none carries a public payment-test or retired-game link", () => {
@@ -154,10 +143,10 @@ describe("the uniform footer (class uf) and the shared family block", () => {
       }
       const lines = footer.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("<!--") && l !== "</footer>")
       expect(footer.trimEnd().endsWith("</footer>"), p.source).toBe(true)
-      // the last line of content before </footer> (on its own line, or on the same line for the hand-kept legal pages) is the company line
-      expect(lines[lines.length - 1]!.replace(/<\/footer>$/, ""), p.source).toContain("owned and operated by")
+      // the last line of content before </footer> (on its own line, or on the same line for the hand-kept legal pages) is the copyright line
+      expect(lines[lines.length - 1]!.replace(/<\/footer>$/, ""), p.source).toContain("All rights reserved")
       expect(lines[lines.length - 1]!.replace(/<\/footer>$/, "").startsWith("<p"), p.source).toBe(true)
-      expect(footer.indexOf("uf-family"), p.source).toBeLessThan(footer.indexOf("owned and operated by"))
+      expect(footer.indexOf("uf-family"), p.source).toBeLessThan(footer.indexOf("All rights reserved"))
       expect(footer.indexOf('href="/terms/"'), p.source).toBeLessThan(footer.indexOf("uf-family"))
     }
   })

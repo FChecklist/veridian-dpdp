@@ -27,7 +27,6 @@ import { fileURLToPath } from "node:url"
 import {
   COMPANY_FOOTER_COPY,
   FAMILY_BLOCK,
-  FAMILY_LINKS,
   HIDDEN_PAGES,
   LEGAL_PAGES,
   OG_IMAGE,
@@ -165,7 +164,7 @@ function checkCrossOrigin(label, html) {
 // ------------------------------------------------- installable app + the family footer
 // Every public, hidden and legal page links the manifest and carries the theme colour; every one of them has a footer with class "uf"
 // that holds working Terms / Privacy / Refund / Contact links and the ONE shared family block (byte-identical apart from indentation), with
-// the company ownership line still the very last thing before </footer>. (2026-10-18: the family web-quality check C04/C07/C08/C14.)
+// the copyright line still the very last thing before </footer>. (2026-10-18: the family web-quality check C04/C07/C08/C14.)
 const trimLines = (s) => s.split("\n").map((l) => l.trim()).filter(Boolean).join("\n")
 function checkInstallable(label, html) {
   const manifest = linkHref(html, "manifest")
@@ -180,16 +179,15 @@ function checkFamilyFooter(label, html) {
   for (const [word, href] of [["Terms", "/terms/"], ["Privacy", "/privacy/"], ["Refund", "/refund/"], ["Contact", "/contact/"]]) {
     expect(new RegExp(`<a href="${href}">[^<]*${word}[^<]*</a>`, "i").test(footerHtml), `${label}: footer lacks a working ${word} link to ${href}`)
   }
-  const block = /<div class="uf-family">[\s\S]*?<\/ul>\s*<\/div>/.exec(footerHtml)?.[0]
+  const block = /<div class="uf-family">[\s\S]*?<\/div>/.exec(footerHtml)?.[0]
   expect(!!block && trimLines(block) === trimLines(FAMILY_BLOCK), `${label}: footer's family block is missing or differs from the one in public-surface.mjs`)
   expect(!/Test a payment|paytest/i.test(footerHtml.replaceAll(TEMP_PAYTEST_LINK, "")), `${label}: the footer must not carry a public "Test a payment" link (0.2.2)`)
   expect(!/corporate-[a-z-]+\.pages\.dev/i.test(footerHtml), `${label}: the footer must not link the retired game sites (0.2.2)`)
   expect(footerHtml.includes(VERSION_LINE), `${label}: the footer lacks the version line ${VERSION_LINE}`)
-  for (const [, href] of FAMILY_LINKS) expect(footerHtml.includes(`href="${href}"`), `${label}: footer lacks the family link ${href}`)
-  // The company ownership line is the last line before </footer>, and the family block sits before it.
+  // The copyright line is the last line before </footer>, and the family block sits before it.
   const lines = footerHtml.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("<!--") && l !== "</footer>")
   const last = lines[lines.length - 1] ?? ""
-  for (const part of COMPANY_FOOTER_COPY) expect(last.includes(part), `${label}: the company ownership line is not the last line of the footer (lacks "${part.slice(0, 50)}")`)
+  for (const part of COMPANY_FOOTER_COPY) expect(last.includes(part), `${label}: the copyright line is not the last line of the footer (lacks "${part.slice(0, 50)}")`)
   expect(footerHtml.indexOf("uf-family") < footerHtml.indexOf(lines[lines.length - 1] ?? "\u0000"), `${label}: the family block must sit before the company line`)
 }
 
@@ -347,7 +345,7 @@ for (const priv of PRIVATE_PAGES) {
 
 // ----------------------------------------------------------------- legal pages
 // The hand-kept legal pages in public/ (terms, privacy, ...): public, indexable, in the sitemap, measured
-// by /rum.js, and carrying the company ownership line. Smaller rules than the generated pages.
+// by /rum.js, and carrying the copyright line. Smaller rules than the generated pages.
 for (const page of LEGAL_PAGES) {
   const label = page.path
   const out = page.source.replace(/^public\//, "")

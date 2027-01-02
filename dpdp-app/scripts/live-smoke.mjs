@@ -123,7 +123,7 @@ const noKey = await get("/api/telemetry")
 check(noKey.status === 404, "GET /api/telemetry without the report key is a 404", String(noKey.status))
 check(/noindex/i.test(noKey.headers.get("x-robots-tag") || "") && /no-store/i.test(noKey.headers.get("cache-control") || ""), "/api/telemetry is noindex and no-store")
 check(sitemap.body.includes("/privacy/") && sitemap.body.includes("/terms/") && sitemap.body.includes("/contact/"), "the sitemap lists the legal pages")
-check(root.body.includes("are owned and operated by") && root.body.includes("All rights reserved."), "/: the company ownership line is in the footer")
+check(root.body.includes("VERIDIAN. All rights reserved."), "/: the copyright line is in the footer")
 // The free AI assistant (owner, 2026-10-01): its own public page, the pill in the top right of every public page, the highlight on the home page.
 check(sitemap.body.includes("/ai-assistant/"), "the sitemap lists the free AI assistant page")
 const aiPage = await get("/ai-assistant/")

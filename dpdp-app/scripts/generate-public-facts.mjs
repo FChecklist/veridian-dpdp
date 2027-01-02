@@ -56,7 +56,7 @@ import { fileURLToPath } from "node:url"
 
 import { APP_DIR, companyFooterHtml, contactSentence, grievanceOfficerLine, loadClaims, loadFacts, loadProof, pageDescription, pageTitle, subjectTopicsClause } from "../src/lib/facts.mjs"
 import { ORG_DIRECT_ENABLED } from "../src/lib/org-direct.mjs"
-import { FOOTER_LINKS, HIDDEN_PAGES, NAV_AI, NAV_PARTNER, NAV_SIGN_IN, FAMILY_BLOCK, MARK_139, VERSION_LINE, OG_IMAGE, PUBLIC_ORIGIN, LISTED_PAGES, PUBLIC_PAGES, PWA, PWA_SCRIPT, REF_SCRIPT, RUM_SCRIPT, VISIT_SCRIPT, pageUrl } from "../src/lib/public-surface.mjs"
+import { FOOTER_LINKS, HIDDEN_PAGES, NAV_AI, NAV_SIGN_IN, FAMILY_BLOCK, MARK_139, VERSION_LINE, OG_IMAGE, PUBLIC_ORIGIN, LISTED_PAGES, PUBLIC_PAGES, PWA, PWA_SCRIPT, REF_SCRIPT, RUM_SCRIPT, VISIT_SCRIPT, pageUrl } from "../src/lib/public-surface.mjs"
 
 const SELF = fileURLToPath(import.meta.url)
 
@@ -285,7 +285,7 @@ function head(facts, { path, title, description, nodes, hidden = false }) {
 }
 
 /** The top-right of the header on every public page: the "Free AI assistant"
- * pill, then "Sales Partner" (the page that explains Refer & Earn), then "Sign in"
+ * pill, then "Sign in"
  * (owner, 2026-10-01). The three hand-kept pages (/, /dpdp-firm/,
  * /dpdp-institution/) carry the same links in their own headers;
  * src/lib/public-surface.test.ts proves they agree. */
@@ -293,7 +293,6 @@ function navActions(current) {
   return [
     `<div class="nav-actions">`,
     `  <a class="nav-ai"${current === NAV_AI.href ? ' aria-current="page"' : ""} href="${NAV_AI.href}">${esc(NAV_AI.label)}</a>`,
-    `  <a class="nav-partner"${current === NAV_PARTNER.href ? ' aria-current="page"' : ""} href="${NAV_PARTNER.href}">${esc(NAV_PARTNER.label)}</a>`,
     `  <a class="nav-signin" href="${NAV_SIGN_IN.href}">${esc(NAV_SIGN_IN.label)}</a>`,
     `</div>`,
   ]
@@ -332,7 +331,7 @@ function footerLinks() {
 
 /** The inside of every public footer, in one place (2026-10-18): the generated pages write it into their `<footer class="footer uf">`, and the three landings carry it between
  * `<!-- BEGIN generated: footer -->` markers, so the footer text is identical on every page (the family web-quality check compares it). Order: the page's own lines, the legal
- * links, the shared family block (payments line + links to the same maker), the version line, then the company ownership line, which stays the LAST line. */
+ * links, the shared family block (payments line only), the version line, then the company ownership line, which stays the LAST line. */
 function footerInner(facts) {
   return [
     `<b class="font-heading footer-brand">VERIDIAN · VERy INDIAN</b>`,

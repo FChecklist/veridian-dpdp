@@ -46,7 +46,6 @@ export declare const RUM_SCRIPT: { readonly src: string; readonly tag: string; r
 export declare const VISIT_SCRIPT: { readonly src: string; readonly tag: string; readonly open: string }
 export declare const PWA_SCRIPT: { readonly src: string; readonly tag: string; readonly open: string }
 export declare const PWA: { readonly manifestPath: string; readonly swPath: string; readonly offlinePath: string; readonly themeColor: string; headLines(close?: string): string[] }
-export declare const FAMILY_LINKS: readonly (readonly [string, string])[]
 export declare const FAMILY_BLOCK_LINES: readonly string[]
 export declare const FAMILY_BLOCK: string
 export declare const SITE_VERSION: string
@@ -65,7 +64,6 @@ export declare function listedPages(enabled?: boolean): readonly { readonly path
 export declare const SITEMAP_PAGES: readonly { readonly path: string; readonly source: string }[]
 export declare const REF_SCRIPT: { readonly src: string; readonly tag: string; readonly open: string }
 export declare const NAV_AI: { readonly href: string; readonly label: string }
-export declare const NAV_PARTNER: { readonly href: string; readonly label: string }
 export declare const NAV_SIGN_IN: { readonly href: string; readonly label: string }
 export declare const FACTS: Facts
 export declare const REQUIRED_BOTS: readonly string[]

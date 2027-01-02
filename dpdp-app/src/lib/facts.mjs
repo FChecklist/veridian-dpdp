@@ -150,27 +150,16 @@ export function subjectTopicsClause(facts) {
 }
 
 /** "Write to dpdp@veridian-aios.com and put the topic in the subject: ..." (plain text). */
-/**
- * The company ownership line at the very end of every public page's footer
- * (owner/coordinator, 2026-10-02): ONE short line -- who owns and operates the
- * site, linked to the seller's own website (which carries the seller's details
- * and policies), and the copyright. Every word comes from facts.company --
- * nothing is typed anywhere else -- so the generator, the hand-kept legal pages'
- * footers, the post-build check and the tests all read ONE source. The company
- * name in the first sentence is the link; no other detail is in this line.
+/** The copyright line at the end of every public footer (owner order, 2 Jan 2027: the footer names VERIDIAN only).
+ * The seller is still named in the legal pages. The generator, the post-build check and the tests all read this one place.
  */
 export function companyFooterParts(facts) {
-  const c = facts.company
-  return {
-    ownerHtml: `VERIDIAN, this website and its software are owned and operated by <a href="https://${c.website}/" rel="noopener">${c.legal_name}</a>.`,
-    rights: `© ${c.copyright_year} ${c.legal_name}. All rights reserved.`,
-  }
+  return { rights: `© ${facts.company.copyright_year} VERIDIAN. All rights reserved.` }
 }
 
-/** The footer's company paragraph, as raw HTML. */
+/** The footer's copyright paragraph, as raw HTML. */
 export function companyFooterHtml(facts) {
-  const p = companyFooterParts(facts)
-  return `<p class="footer-company">${p.ownerHtml} ${p.rights}</p>`
+  return `<p class="footer-company">${companyFooterParts(facts).rights}</p>`
 }
 
 export function contactSentence(facts) {

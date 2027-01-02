@@ -13,7 +13,6 @@ import {
   FACTS,
   FOOTER_LINKS,
   NAV_AI,
-  NAV_PARTNER,
   NAV_SIGN_IN,
   OG_IMAGE,
   REF_SCRIPT,
@@ -299,12 +298,12 @@ describe("withdrawn surfaces: /for-ai/, /for-ai.md, /facts.json", () => {
 
 // Owner order, 24 Nov 2026 (firm-first redesign): the home page has ONE way in, "Become a Partner" (/partner/). The organisation door is hidden
 // behind ORG_DIRECT_ENABLED (src/lib/org-direct.mjs); src/lib/home-copy.test.ts pins the rest of the page.
-describe("the home page offers one way in: Become a Partner", () => {
+describe("the home page offers one way in: Add DPDP to your existing practice", () => {
   const html = read("index.html")
   const main = /<main class="chooser">([\s\S]*?)<\/main>/.exec(html)![1]
 
-  test("a Become a partner firm button to /dpdp-firm/, and no organisation door while the switch is off", () => {
-    expect(main).toMatch(/<a class="btn hm-cta-btn" href="\/dpdp-firm\/">Become a partner firm<\/a>/)
+  test("an Add DPDP to your existing practice button to /dpdp-firm/, and no organisation door while the switch is off", () => {
+    expect(main).toMatch(/<a class="btn hm-cta-btn" href="\/dpdp-firm\/">Add DPDP to your existing practice<\/a>/)
     expect(ORG_DIRECT_ENABLED).toBe(false)
     expect(main).not.toContain("/dpdp-institution/")
     expect(main).not.toContain("edition=institution")
@@ -313,7 +312,7 @@ describe("the home page offers one way in: Become a Partner", () => {
 
   test("the only links in the page body are the known ones", () => {
     const hrefs = [...main.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1])
-    for (const h of new Set(hrefs)) expect(["/dpdp-firm/", "/partner/", "/terms/", "/app/", "/ai-assistant/", "/about/", "/pricing/", "#how"], h).toContain(h)
+    for (const h of new Set(hrefs)) expect(["/dpdp-firm/", "/terms/", "/app/", "/ai-assistant/", "/about/", "/pricing/", "#how"], h).toContain(h)
     expect(main).not.toContain("?for=")
   })
 })
@@ -343,35 +342,18 @@ describe("the home page's three points (owner, 2026-10-01)", () => {
   })
 })
 
-// Owner, 2026-10-01: a "Sales Partner" link in the TOP RIGHT of the header of every public page, next to Sign in.
-describe("the header of every public page: Sales Partner next to Sign in, top right", () => {
+// Owner, 2 Jan 2027: the "Sales Partner" link is gone from every public header; the top right is the AI pill and "Sign in".
+describe("the header of every public page: Sign in top right, no Sales Partner link", () => {
   const headerOf = (html: string) => /<header class="nav">([\s\S]*?)<\/header>/.exec(html)?.[1] ?? ""
 
-  test("every public page has a header whose last two links are Sales Partner (/partner/) then Sign in (/app/)", () => {
+  test("every public page has a header ending in Sign in (/app/), with no link to /partner/", () => {
     for (const p of PUBLIC_PAGES) {
       const header = headerOf(read(p.source))
       expect(header, `${p.path} has no <header class="nav">`).not.toBe("")
-      const links = [...header.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], href: /href="([^"]*)"/.exec(m[1])![1], text: m[2].replace(/<[^>]+>/g, "").trim() }))
-      const last2 = links.slice(-2)
-      expect(last2.map((l) => [l.href, l.text]), p.path).toEqual([
-        [NAV_PARTNER.href, "Sales Partner"],
-        [NAV_SIGN_IN.href, "Sign in"],
-      ])
-      expect(last2[0].attrs, p.path).toContain('class="nav-partner"')
-      expect(last2[1].attrs, p.path).toContain('class="nav-signin"')
+      expect(header, p.path).not.toMatch(/href="\/partner\/"|Sales Partner|nav-partner/)
+      expect(header.trim(), p.path).toMatch(/<a class="nav-signin" href="\/app\/">Sign in<\/a>\s*<\/div>\s*<\/div>$/)
     }
-    expect(NAV_PARTNER).toEqual({ href: "/partner/", label: "Sales Partner" })
-  })
-
-  test("both links sit inside the right-hand .nav-actions group, which is the last child of the header row", () => {
-    for (const p of PUBLIC_PAGES) {
-      const header = headerOf(read(p.source))
-      const row = /<div class="nav-inner">([\s\S]*)<\/div>\s*$/.exec(header)![1]
-      const actions = /<div class="nav-actions">([\s\S]*?)<\/div>\s*$/.exec(row.trimEnd())
-      expect(actions, `${p.path}: .nav-actions is not the last thing in the header row`).not.toBeNull()
-      expect(actions![1]).toContain('href="/partner/"')
-      expect(actions![1]).toContain('href="/app/">Sign in</a>')
-    }
+    expect(NAV_SIGN_IN).toEqual({ href: "/app/", label: "Sign in" })
   })
 
   // Owner, 2026-10-01: ONE feature highlighted separately, on the upper right: the free AI assistant. A filled pill, first in the same
@@ -385,9 +367,9 @@ describe("the header of every public page: Sales Partner next to Sign in, top ri
       const pill = links.find((l) => l.attrs.includes('class="nav-ai"'))
       expect(pill, `${p.path}: no free AI assistant pill in the top-right group`).toBeDefined()
       expect([pill!.href, pill!.text], p.path).toEqual([NAV_AI.href, NAV_AI.label])
-      // nothing but the AI pill, Sales Partner and Sign in is allowed to sit between the pill and the right edge
+      // nothing but the AI pill and Sign in is allowed to sit between the pill and the right edge
       const after = links.slice(links.indexOf(pill!) + 1).map((l) => l.href)
-      expect(after, p.path).toEqual([NAV_PARTNER.href, NAV_SIGN_IN.href])
+      expect(after, p.path).toEqual([NAV_SIGN_IN.href])
       // it is a real link in the always-visible group: not hidden, not in a menu, not behind a button
       expect(actions, p.path).not.toMatch(/hidden|aria-hidden|<button|<details|display\s*:\s*none/i)
     }

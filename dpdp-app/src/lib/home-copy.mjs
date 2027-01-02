@@ -17,11 +17,10 @@ export const HOME_COPY = {
   h1: HERO_TITLE,
   lead: "DPDP is more than an IT job. It is regular data hygiene, kept up by a process that stands apart from the IT team. Clients can ask their CA / CS / auditor / lawyer firm about it.",
   lead2: "VERIDIAN gives the firm a simple routine for each client: Discover, Decide, Do, with a dated record at every step.",
-  cta: { label: "Become a partner firm", href: "/dpdp-firm/" },
-  salesLink: { label: "Become a Sales Partner", href: "/partner/" },
+  cta: { label: "Add DPDP to your existing practice", href: "/dpdp-firm/" },
   cta2: { label: "See how it works", href: "#how" },
-  ctaNote: "For a CA / CS / auditor / lawyer firm and for an Accountant Partner.",
-  signIn: { label: "Already a Partner or a client? Sign in", href: "/app/" },
+  ctaNote: "For a CA / CS / auditor / lawyer firm.",
+  signIn: { label: "Already registered? Sign in", href: "/app/" },
   under: ["Sign in with an e-mail. No password.", "Simple. Step by step.", "A free AI assistant helps with each step"],
   strip: [
     "Built for DPDP Act 2023 & Rules 2025",
@@ -54,15 +53,15 @@ export const HOME_COPY = {
     { title: "A new fee line for each client", text: "The firm sets its own fee with each client. VERIDIAN's own plans are priced by the number of clients, on the Pricing page.", link: { label: "See Pricing", href: "/pricing/" } },
     { title: "Built on relationships the firm already has", text: "Where a client already trusts the firm, the first talk may be easier. Each client is added by name and followed in one place." },
     { title: "Nothing for IT to build", text: "There is nothing to install and no client system to connect. VERIDIAN records what the firm and the client confirm." },
-    { title: "Simple to start", text: "A Firm joins with an e-mail, no password, adds clients one by one, and follows each client's work in one place." },
+    { title: "Simple to start", text: "A Firm starts with an e-mail, no password, adds clients one by one, and follows each client's work in one place." },
   ],
   stepsTitle: "How it works in 3 steps",
   steps: [
-    { title: "The firm joins", text: "A Firm or an Accountant Partner signs in with an e-mail. No password. Where a client already trusts the firm, the first talk may be easier." },
+    { title: "The firm signs in", text: "A Firm or an Accountant Partner signs in with an e-mail. No password. Where a client already trusts the firm, the first talk may be easier." },
     { title: "The firm adds clients", text: "Each client is added by name, and the firm follows each one in one place." },
     { title: "Every week", text: "Discover, Decide, Do. Firm and client both see what is done and what is pending. Each job in a client's list shows who has it. Each step leaves a dated record. VERIDIAN stands for VERy INDIAN, and it helps the firm step by step." },
   ],
-  partnersTitle: "Two ways to become a Partner",
+  partnersTitle: "For two kinds of practice",
   partners: [
     { name: "Firm", text: "A CA / CS / auditor / lawyer firm. Runs the weekly work for clients, signs off reports and gives advice." },
     { name: "Accountant Partner", text: "An accountant or bookkeeper who is not a CA. Runs the weekly routine with clients as a reminder and follow-up service." },
@@ -87,7 +86,6 @@ export function renderHome(c = HOME_COPY, orgDirect = ORG_DIRECT_ENABLED) {
   L.push(`            <p class="hm-cta hm-cta-row"><a class="btn hm-cta-btn" href="${c.cta.href}">${esc(c.cta.label)}</a> <a class="hm-cta2" href="${c.cta2.href}">${esc(c.cta2.label)}</a></p>`)
   if (orgDirect) L.push(`            <p class="hm-cta"><a class="choice" href="${c.orgDoor.href}"><span>${esc(c.orgDoor.label)}</span> <strong>${esc(c.orgDoor.sub)}</strong> <i>${esc(c.orgDoor.cta)}</i></a></p>`)
   L.push(`            <p class="hm-cta-note">${esc(c.ctaNote)}</p>`)
-  L.push(`            <p class="hm-signin"><a href="${c.salesLink.href}">${esc(c.salesLink.label)}</a></p>`)
   L.push(`            <p class="hm-notice">${esc(c.terms.before)}<a href="${c.terms.href}">${esc(c.terms.label)}</a>${esc(c.terms.after)}</p>`)
   L.push(`            <div class="hm-under">`)
   for (const u of c.under) L.push(`              <span>${esc(u)}</span>`)

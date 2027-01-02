@@ -2,6 +2,13 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.11.1 - not released yet (PATCH): owner wording on the public pages (2 Jan 2027)
+
+- What: footers lose the links to Startup Coach and IT Services by Rajat Agarwal and the ownership sentence; the footer ends "© 2026 VERIDIAN. All rights reserved.". The "Sales Partner" links are gone from the public headers and the home page. "Become a partner firm" now reads "Add DPDP to your existing practice". "Already a Partner or a client? Sign in" now reads "Already registered? Sign in". A few "join / become a partner" lines on the home page are reworded.
+- Why: owner order, 2 Jan 2027: the site shows DPDP only, and CA / CS firms are not asked to join someone else.
+- Where: `dpdp-app` public pages only. The bodies of Terms, Privacy, Refund, Contact and the other legal pages are unchanged (their footers changed). No database, Edge Function, price or payment change. The /partner/ pages and the signed-in app are unchanged.
+- Tests: CI on the pull request.
+
 ## 0.11.0 - released 2 Jan 2027 (MINOR): the firm that set a client up can give jobs (PR 125, DP-20)
 
 - What: the firm recorded as having set a client up can give that client's jobs to people, not only the client's owner. History names it "The accountant partner".

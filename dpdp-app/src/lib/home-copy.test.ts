@@ -98,9 +98,11 @@ describe("the standard sentences", () => {
     expect(ownText(main)).toContain("How it works in 3 steps")
   })
 
-  test("two hero buttons: Become a partner firm (/dpdp-firm/) and See how it works (#how); and a plain notice line with the Terms link", () => {
-    expect(main).toContain('<a class="btn hm-cta-btn" href="/dpdp-firm/">Become a partner firm</a> <a class="hm-cta2" href="#how">See how it works</a>')
-    expect(main).toContain('<a href="/partner/">Become a Sales Partner</a>')
+  test("two hero buttons: Add DPDP to your existing practice (/dpdp-firm/) and See how it works (#how); and a plain notice line with the Terms link", () => {
+    expect(main).toContain('<a class="btn hm-cta-btn" href="/dpdp-firm/">Add DPDP to your existing practice</a> <a class="hm-cta2" href="#how">See how it works</a>')
+    expect(main).not.toContain('href="/partner/"')
+    expect(main).toContain('<p class="hm-cta-note">For a CA / CS / auditor / lawyer firm.</p>')
+    expect(main).toContain('<a href="/app/">Already registered? Sign in</a>')
     expect(main).toContain('id="how"')
     expect(main).toContain('<p class="hm-notice">By continuing you accept the <a href="/terms/">Terms of Service</a>.</p>')
   })
@@ -108,7 +110,7 @@ describe("the standard sentences", () => {
 
 describe("plain-English rules", () => {
   test("no 'my' or 'your' anywhere in the page body outside the allow-listed owner-approved fact text and the generated blocks", () => {
-    const t = words(ownText(main))
+    const t = words(ownText(main)).split("Add DPDP to your existing practice").join(" ")
     expect(t.match(/\b(my|your|yours)\b/gi) ?? []).toEqual([])
   })
 
@@ -116,6 +118,7 @@ describe("plain-English rules", () => {
   // Allow-listed by exact text: the owner-approved lines that come from data/veridian-facts.yaml and data/claims-register.yaml, not from this page.
   const WHOLE_PAGE_ALLOWED = [
     ...ALLOWED_TECHNICAL,
+    "Add DPDP to your existing practice", // owner's own button wording, 2 Jan 2027
     "Your free DPDP AI assistant",
     "Open your personal link in your own AI. It reads your controls and drafts the updates. You confirm them.",
     "Get your free AI assistant",
