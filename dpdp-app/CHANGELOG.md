@@ -2,6 +2,13 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
+## 0.10.1 - released 2 Jan 2027 (PATCH): folded reading panels and five small screen fixes (PRs 137, 138)
+
+- What: on the signed-in page, "Where things stand", Data map, own history, audit log, DPDP policy and History sit folded under one line, "Summary, records and history" (the choice is kept on the device; `#audit-log` and `#my-history` open it). A firm that pressed "Later" sees no tick beside "Your list"; the header Menu closes after a choice; opening "Add a client" keeps the bulk-add result list; a semicolon sheet with a comma in a client name splits correctly; a long or unknown mobile number is not cut or shown as another code.
+- Why: DP-15 and the notes of the audit of PRs 123 to 129.
+- Where: `dpdp-app` only. No database change, no Edge Function deploy, no e-mail or price change.
+- Tests: CI on both audited heads and on merged main. Signed-in screens not tried on the live site.
+
 ## 0.10.0 - released 31 Dec 2026 (MINOR): fixes for open minor audit findings (PR 133)
 
 - The waiting-for-approval screen also shows at later sign-ins (database 0816). A refused invite code shows the server's sentence; with no answer the code is kept.
