@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.10.0",
-  "released": "2026-12-31",
-  "change": "Release 0.10.0: fixes for open minor audit findings; the waiting-for-approval screen also shows at later sign-ins; consent answers cannot be changed or removed by the app roles; the invitation e-mail stays switched off.",
+  "version": "0.10.1",
+  "released": "2027-01-02",
+  "change": "Release 0.10.1: on the signed-in page the reading panels sit under one line, Summary, records and history; five small screen defects fixed.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }
