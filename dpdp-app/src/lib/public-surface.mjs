@@ -164,7 +164,7 @@ FACT_COPY.push(...FAMILY_BLOCK_LINES.map((l) => l.trim()))
 
 /** The site version printed in every footer ("Version 0.6.2"). Pinned equal to package.json and public/version.json by src/lib/release-0-2-2.test.ts, so a release that bumps one
  * and forgets the others fails. */
-export const SITE_VERSION = "0.10.1"
+export const SITE_VERSION = "0.11.0"
 export const VERSION_LINE = `<p class="footer-version">Version ${SITE_VERSION}</p>`
 FACT_COPY.push(VERSION_LINE)
 
