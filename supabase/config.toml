@@ -1,0 +1,6 @@
+# VERIDIAN DPDP | Date: 2027-01-02 | Purpose: ship the sign-in e-mail template files with the function.
+# index.ts reads them from disk when it starts; without this list they are left out of the deploy,
+# the function crashes and nobody gets a sign-in e-mail (live outage, 2 Jan 2027).
+[functions.dpdp-auth-send-email]
+verify_jwt = false
+static_files = ["./functions/dpdp-auth-send-email/magic-link.html", "./functions/dpdp-auth-send-email/magic-link.subject.txt"]
