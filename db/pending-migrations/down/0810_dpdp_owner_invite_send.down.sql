@@ -11,6 +11,7 @@ $$;
 drop function if exists public.dpdp_resend_owner_invite(text);
 drop function if exists public.dpdp_owner_invite_mark(text, text);
 drop function if exists public.dpdp_owner_invite_claim(text);
+drop table if exists dpdp.owner_invite_send;
 alter table dpdp.membership drop column if exists invite_claimed_at;
 alter table dpdp.membership drop column if exists invite_attempt;
 commit;
