@@ -2,16 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createDpdpClient, type DpdpClient } from "./lib/client"
 import {
   RpcFailure, acknowledgeWelcome, addNote, answerGroup, assignPerson, completeOwnerFirstVisit, createClientOrg, fetchAreas, fetchHistory, fetchMyClients, fetchMyPage, setContactKind,
-  fetchPublicPlans, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
+  fetchPublicPlans, fetchMyAccount, openAccount, saveOfficer, saveProfile, fetchOrgSetup, resendOwnerInvite, setClientOwner, setClientContacts, flagNotMe, joinOrgViaInvite, myPendingOwnerInvites, myPendingRequests, acceptOwnerInvite, markDone, markNotApplicable, ownerConfirmSetup, readDraftFragment, readUndoFragment, setDueDate, viewerContext,
   type Area, type CaClient, type DraftFragment, type MyPage, type UndoFragment,
 } from "./lib/api"
-import { dropAllKept, dropKept, readKept, useStepState, writeKept } from "./lib/kept-state"
+import { dropAllKept, dropKeptStarting, isOwed, keptBelongsTo, readKept, setOwed, useStepState, writeKept } from "./lib/kept-state"
 import { fetchClientRisks } from "./lib/followups"
 import { ChangeFirm, FirmChangeOffers } from "./components/ChangeFirm"
 import { NoticeRead } from "./components/NoticeRead"
 import type { OrgSetupPayload, PendingOwnerInvite, PlanWirePayload } from "./lib/rpc-types"
 import { isPaymentDueError } from "./lib/billing-state"
-import { clearJoin, firstSeenAt, forgetEmail, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, type Landing } from "./lib/landing"
+import { joinRefusal } from "./lib/join-code"
+import { clearJoin, firstSeenAt, forgetEmail, readLanding, recallEdition, recallEmail, recallJoin, recallPartner, recallReferral, recallSourceTag, rememberEmail, rememberJoin, type Landing } from "./lib/landing"
 import { PaymentDue } from "./components/PaymentDue"
 import { JoinRequests } from "./components/JoinRequests"
 import { AwaitingApproval } from "./components/AwaitingApproval"
@@ -21,11 +22,12 @@ import { ProfileCard } from "./components/ProfileCard"
 import { OnePageView } from "./components/onepage/OnePageView"
 import { OfficerForm } from "./components/OfficerForm"
 import { PolicySection } from "./components/onepage/PolicySection"
+import { Fold } from "./components/onepage/Fold"
 import { FirstVisitWizard } from "./components/onepage/FirstVisitWizard"
 import { RoleWelcome } from "./components/onepage/RoleWelcome"
 import { NotMeWaiting } from "./components/onepage/NotMeWaiting"
 import { Timeline, type HistoryEntry } from "./components/onepage/Timeline"
-import { CaClients, type NewClient } from "./components/CaClients"
+import { CaClients, type AddResult, type ClientContacts, type NewClient } from "./components/CaClients"
 import { CaPartnerFirstVisit } from "./components/CaPartnerFirstVisit"
 import { OwnerReview } from "./components/OwnerReview"
 import { AiWorkLink } from "./components/AiWorkLink"
@@ -170,6 +172,9 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   const orgRef = useRef<string | null>(orgHintFromUrl())
   // true while orgRef holds only the organisation a weekly e-mail link named (a hint, not a choice): if the signed-in person is not a member of it, the page falls back to their newest one
   const orgIsHint = useRef<boolean>(orgHintFromUrl() !== null)
+  // The server's answer when it refused an invite code; `joinAnswered` stops the code in the address being sent again on every refetch.
+  const [joinError, setJoinError] = useState<string | null>(null)
+  const joinAnswered = useRef(false)
 
   // Refetches can overlap (two job controls saved close together); only the newest one may put its page on screen, or an older, slower answer
   // would win and show a row as it was before the last change.
@@ -187,7 +192,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     // different client) a silent no-op. Best-effort, like the referral
     // code's own landing-page handling: a stale/typo'd code must never
     // block a person who is signing in for a completely unrelated reason.
-    const pendingJoin = landing.joinCode ?? recallJoin()
+    const pendingJoin = joinAnswered.current ? null : landing.joinCode ?? recallJoin()
     // P07 0764: a redeemed code is a request, so the person has no access yet. Remembered here for the awaiting-approval screen.
     let joinedPending = false
     if (pendingJoin) {
@@ -195,8 +200,11 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       try {
         const joined = await joinOrgViaInvite(client, pendingJoin)
         joinedPending = joined.pending === true
-      } catch {
-        // invalid/expired/already-used code: nothing to recover, load() carries on as normal
+        joinAnswered.current = true
+      } catch (e) {
+        // A refused code is told to the person; with no answer the code is kept for a later load. load() carries on either way.
+        const refusal = joinRefusal(e)
+        if (refusal) { joinAnswered.current = true; setJoinError(refusal) } else rememberJoin(pendingJoin)
       }
     }
     try {
@@ -240,7 +248,9 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
         // P07 0764: a person with a waiting request, or an owner invitation to accept, is told so instead of being offered a new organisation.
         // On a database without 0764 the invitation lookup fails and this is the old screen.
         const invites = await myPendingOwnerInvites(client).catch(() => [] as PendingOwnerInvite[])
-        if (joinedPending || invites.length > 0) setPhase({ name: "awaiting-approval", requested: joinedPending, invites })
+        // 0816: a request made in an earlier sign-in is still waiting. A database without it answers with an error: none.
+        const requested = joinedPending || (await myPendingRequests(client).catch(() => 0)) > 0
+        if (requested || invites.length > 0) setPhase({ name: "awaiting-approval", requested, invites })
         else setPhase({ name: "no-membership", busy: false, error: null })
       }
       else setPhase({ name: "error", message: e instanceof Error ? e.message : String(e) })
@@ -249,6 +259,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
 
   useEffect(() => {
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (session?.user.email) keptBelongsTo(session.user.email) // before any screen reads what was kept
       setEmail(session?.user.email ?? null)
       emailRef.current = session?.user.email ?? null
       if (session?.user.email && store) void store.keepOnly(session.user.email).catch(() => {})
@@ -349,6 +360,8 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
     await client.auth.signOut()
     forgetLoginReport()
     forgetEmail()
+    setJoinError(null)
+    joinAnswered.current = false
     orgRef.current = null
     orgIsHint.current = false
     forgetOrgHint()
@@ -393,6 +406,7 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
       setPhase({ name: "no-membership", busy: false, error: e instanceof Error ? e.message : String(e) })
       return
     }
+    dropKeptStarting("signup-") // the account is open: the sign-up entries are no longer needed
     await load()
   }
 
@@ -474,11 +488,19 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   return (
     <>
       <BrandLine share={phase.name === "app" && shareRole ? { client, orgId: phase.page.org.id, role: shareRole, onOpenPartner: () => setPartnerOpen(true) } : null} />
+      {joinError && (phase.name === "app" || phase.name === "no-membership" || phase.name === "awaiting-approval") && (
+        <p role="alert" style={{ margin: "12px auto", maxWidth: 560, padding: "0 24px", fontSize: 14 }}>{joinError}</p>
+      )}
       {screen}
       {/* A separate Moneypenny Chat module is mounted here later. Renders nothing yet; one mount for every Partner and client screen. */}
       <MoneypennyChatMount productId={MONEYPENNY_PRODUCT_ID} />
     </>
   )
+}
+
+/** A choice from the header menu closes it, so it does not stay open over what was chosen. */
+function closeMenu(from: HTMLElement) {
+  from.closest("details")?.removeAttribute("open")
 }
 
 function Page({
@@ -502,10 +524,17 @@ function Page({
   onUndoDone: () => void
 }) {
   const [myDataOpen, setMyDataOpen] = useState(false)
+  const [savedNote, setSavedNote] = useState<string | null>(null)
   const { org, viewer: v, rows } = page
-  const viewer = viewerContext(v)
-  const createClient = async (c: NewClient) => { await createClientOrg(client, c.name, c.product, c.ownerEmail) }
+  const viewer = { ...viewerContext(v), setUpByMe: clients.some((c) => c.org.id === org.id && c.setUpByMe) }
+  const createClient = async (c: NewClient): Promise<AddResult> => {
+    const made = await createClientOrg(client, c.name, c.product, c.ownerEmail)
+    const save = (k: ClientContacts) => setClientContacts(client, made.orgId, k)
+    // The client is made; a failure with the names or the colleague is told to the firm, which can try again.
+    try { await save(c) } catch (e) { return { contactsError: e instanceof Error ? e.message : String(e), retry: save } }
+  }
   const loadRisks = useCallback(() => fetchClientRisks(client), [client])
+  const loadAccount = useCallback(() => fetchMyAccount(client, org.id), [client, org.id])
   // DPDP-083: a firm that opened its own account has no client yet, so "My clients" must still show or the first one can never be added.
   // Not for an organisation that a CA set up (setUpBy): that is the client, not the firm.
   const [ownFirmId, setOwnFirmId] = useState<string | null>(null)
@@ -522,10 +551,10 @@ function Page({
   // -- with the two first-visit screens WO-010 never built slotted in where
   // that file's own comments said they were missing.
   let body: ReactNode
-  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || readKept(assignKey(org.id, v.email), false)) && v.membershipId) {
+  if (viewer.kind === "owner" && (!v.firstVisitSeenAt || isOwed(assignKey(org.id, v.membershipId))) && !readKept(laterKey(org.id), false) && v.membershipId) {
     // WO-DPDP-010 §4: the owner's first visit -- their own 3-step wizard, or
     // the "looks right -- confirm" review when a CA set the org up for them.
-    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} />
+    body = <OwnerFirstVisit client={client} page={page} refetch={refetch} onSignOut={onSignOut} onSaved={setSavedNote} onLater={() => { writeKept(laterKey(org.id), true); onView("clients") }} />
   } else if (viewer.kind === "ca" && viewer.caSub === "partner" && !v.firstVisitSeenAt && v.membershipId) {
     // WO-DPDP-010 §4: the CA partner's three steps.
     const jobCount = rows.filter((r) => r.by === v.email && !r.na).length
@@ -547,19 +576,11 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients loadRisks={loadRisks} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} />
+    body = <CaClients loadRisks={loadRisks} loadAccount={loadAccount} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} ownListPending={viewer.kind === "owner" && !v.firstVisitSeenAt} />
   } else {
     body = (
       <>
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
-        <NoticeRead key={`notice-${org.id}`} client={client} orgId={org.id} />
-        {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
-        {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
         <AiFirstSteps client={client} orgId={org.id} offline={copyInfo.offline} onMade={refetch} />
-        {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="jobs" />
         <OnePageView
           orgName={org.name} rows={rows} viewer={viewer} refetch={refetch}
@@ -575,10 +596,21 @@ function Page({
             onNotApplicable: (id, reason) => markNotApplicable(client, id, reason),
           }}
         />
+        <NoticeRead key={`notice-${org.id}`} client={client} orgId={org.id} />
+        {viewer.kind !== "parent" && <MyAnswers key={`answers-${org.id}`} client={client} orgId={org.id} version={rows} onSaved={refetch} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <IcpWeek key={org.id} client={client} orgId={org.id} offline={copyInfo.offline} canEdit onChanged={refetch} />}
+        {viewer.kind !== "staff" && viewer.kind !== "parent" && <Decide key={`decide-${org.id}`} client={client} orgId={org.id} />}
+        {viewer.kind === "owner" && <JoinRequests client={client} orgId={org.id} refetch={refetch} />}
         <div id="ai-link-settings"><AiWorkLink client={client} orgId={org.id} onMade={refetch} /></div>
-        <AuditLogPanel client={client} orgId={org.id} email={email} />
-        {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
-        {viewer.kind !== "staff" && <History client={client} page={page} />}
+        {/* DP-15: panels that are for reading, not for doing, are folded under one line. */}
+        <Fold title="Summary, records and history">
+          {viewer.kind !== "staff" && viewer.kind !== "parent" && <ClientDashboardLive client={client} orgId={org.id} rows={rows} />}
+          {viewer.kind !== "staff" && viewer.kind !== "parent" && <DataMap key={`map-${org.id}`} client={client} orgId={org.id} />}
+          {viewer.kind !== "parent" && <MyHistory key={`own-${org.id}`} client={client} orgId={org.id} />}
+          <AuditLogPanel client={client} orgId={org.id} email={email} />
+          {(viewer.kind === "owner" || viewer.kind === "ca") && <PolicySection key={org.id} client={client} orgId={org.id} />}
+          {viewer.kind !== "staff" && <History client={client} page={page} />}
+        </Fold>
       </>
     )
   }
@@ -597,10 +629,16 @@ function Page({
             🧾 My clients ({clients.length})
           </button>
         )}
-        <button type="button" onClick={onOpenPartner} className="font-semibold rounded-lg" style={{ background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 12.5, padding: "5px 10px" }}>
-          🤝 Sales Partner
-        </button>
-        <button type="button" onClick={() => setMyDataOpen(true)} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", padding: "4px 6px" }}>My data</button>
+        {/* DP-37: the less used items sit under one menu, so the header is not a row of competing buttons. */}
+        <details style={{ position: "relative" }}>
+          <summary className="font-semibold rounded-lg cursor-pointer" style={{ background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 12.5, padding: "5px 10px" }}>Menu</summary>
+          <div className="flex flex-col items-start gap-2 rounded-xl border p-3" style={{ position: "absolute", right: 0, zIndex: 30, minWidth: 180, background: "#fff", borderColor: "var(--dpdp-line)" }}>
+            <button type="button" onClick={(e) => { closeMenu(e.currentTarget); onOpenPartner() }} className="font-semibold" style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, padding: "4px 0" }}>
+              🤝 Sales Partner
+            </button>
+            <button type="button" onClick={(e) => { closeMenu(e.currentTarget); setMyDataOpen(true) }} style={{ background: "transparent", color: "var(--dpdp-ink2)", textDecoration: "underline", padding: "4px 0" }}>My data</button>
+          </div>
+        </details>
         {email && <span>Signed in as <b>{email}</b></span>}
         <button type="button" onClick={onSignOut} style={{ background: "transparent", color: "var(--dpdp-ink3)", textDecoration: "underline", padding: "4px 6px" }}>Sign out</button>
       </div>
@@ -610,6 +648,7 @@ function Page({
       <FirmChangeOffers client={client} onAccepted={refetch} />
       {draft && <DraftConfirm client={client} draft={draft} onDone={refetch} onDismiss={onDraftDone} />}
       {undo && <AiUndoConfirm client={client} undo={undo} onDone={refetch} onDismiss={onUndoDone} />}
+      {savedNote && <p aria-live="polite" className="max-w-[1240px] mx-auto px-5 pt-3" style={{ fontSize: 14, fontWeight: 700, color: "var(--dpdp-v)", margin: "0 auto" }}>{savedNote}</p>}
       {body}
       {/* WO-DPDP-016 §7: lower-left, owner-only -- the component itself checks the role via dpdp_my_billing's own 42501. */}
       {viewer.kind === "owner" && <BillingPanel client={client} orgId={org.id} />}
@@ -632,17 +671,18 @@ function Page({
 // the owner has not confirmed, the review screen replaces the wizard (the
 // CA already did the wizard's work), and dpdp_owner_confirm_setup stamps
 // both owner_confirmed_at and first_visit_seen_at.
-const assignKey = (orgId: string, email: string) => `assign:${orgId}:${email}`
+const laterKey = (orgId: string) => `own-list-later:${orgId}`
+const assignKey = (orgId: string, membershipId: string | null) => `assign:${orgId}:${membershipId}`
 
-function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void }) {
+function OwnerFirstVisit({ client, page, refetch, onSignOut, onLater, onSaved }: { client: DpdpClient; page: MyPage; refetch: () => Promise<void>; onSignOut: () => void; onLater: () => void; onSaved: (note: string) => void }) {
   const { org, viewer: v, rows } = page
   const [setup, setSetup] = useState<OrgSetupPayload | null>(null)
   const [areas, setAreas] = useState<Area[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   // DP-05: after "Looks right" the owner of a firm-made list is still shown "Who looks after what?", also after a refresh.
-  const keep = assignKey(org.id, v.email)
-  const assigning = readKept(keep, false)
+  const keep = assignKey(org.id, v.membershipId)
+  const assigning = isOwed(keep)
 
   useEffect(() => {
     let cancelled = false
@@ -663,7 +703,7 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
       <>
       <OwnerReview
         orgName={org.name} caEmail={setup.setUpBy.email} rows={rows} refetch={refetch}
-        onConfirm={async () => { await ownerConfirmSetup(client, org.id); writeKept(keep, true) }}
+        onConfirm={async () => { await ownerConfirmSetup(client, org.id); setOwed(keep, true); onSaved("Confirmed. Now say who looks after what, or skip it.") }}
       />
       {officer}
       </>
@@ -674,8 +714,9 @@ function OwnerFirstVisit({ client, page, refetch, onSignOut }: { client: DpdpCli
     <FirstVisitWizard
       orgName={org.name} rows={rows} areas={areas} ownerEmail={v.email} refetch={refetch}
       keepKey={`wizard:${org.id}:${v.email}`} assignOnly={assigning}
-      onSkip={assigning ? async () => { dropKept(keep); await refetch() } : undefined}
-      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); dropKept(keep) }}
+      onLater={org.product === "firm" && !setup.setUpBy ? onLater : undefined}
+      onSkip={assigning ? async () => { setOwed(keep, false); onSaved("Confirmed. Next: your jobs are below."); await refetch() } : undefined}
+      onComplete={async (assignments) => { await completeOwnerFirstVisit(client, org.id, assignments); setOwed(keep, false); onSaved("Saved. Next: your jobs are below.") }}
       payNote={<PackNudge client={client} orgId={org.id} />}
     />
     {officer}

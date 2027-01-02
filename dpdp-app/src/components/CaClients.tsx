@@ -1,13 +1,16 @@
 import "./onepage/dpdp-onepage-tokens.css"
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react"
 import type { CaClient } from "@/lib/api"
+import type { MyAccountPayload } from "@/lib/rpc-types"
 import { GuidedError } from "@/components/GuidedError"
+import { JourneySteps } from "@/components/JourneySteps"
 import { FirmDashboard } from "@/components/FirmDashboard"
 import { AgeBadge } from "@/components/DashboardParts"
-import { ClientAdded, CopyMessageButton } from "@/components/ClientMessage"
-import { dropKept, useKeptState } from "@/lib/kept-state"
+import { ClientAdded, CopyMessageButton, CopySummaryButton } from "@/components/ClientMessage"
+import { dropKept, readKept, useKeptState, writeKept } from "@/lib/kept-state"
 import { firmRow } from "@/lib/dashboard-rules"
 import { riskScore, riskText, type ClientRisk } from "@/lib/followups"
+import { ImportClients } from "@/components/ImportClients"
 
 // Plain words for the stored invite state. "Not told yet" until an e-mail really goes (DP-02/DP-03).
 const NOT_TOLD = "Not told yet: copy the message"
@@ -21,22 +24,55 @@ const OWNER_INVITE_LABEL: Record<string, string> = { created: NOT_TOLD, queued: 
 // page, which re-reads dpdp_my_page for that org -- the static app's
 // equivalent of switchDpdpActiveOrg + router.refresh().
 
-export type NewClient = { name: string; product: "firm" | "institution"; ownerEmail?: string }
+export type ClientContacts = { ownerName?: string; colleagueName?: string; colleagueEmail?: string }
+/** Set when the client was added but the names or the colleague were not saved. */
+export type AddResult = void | { contactsError: string; retry: (c: ClientContacts) => Promise<void> }
+export type NewClient = { name: string; product: "firm" | "institution"; ownerEmail?: string; ownerName?: string; colleagueName?: string; colleagueEmail?: string }
 
 const input = { padding: "11px 13px", border: "1px solid var(--dpdp-line)", borderRadius: 12, fontSize: 14, background: "#fff", width: "100%" } as const
 const label = { fontSize: 13, fontWeight: 600, color: "var(--dpdp-ink2)", display: "block", marginBottom: 4 } as const
 
-export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCreate: (c: NewClient) => Promise<void>; onCancel?: () => void; onAdded?: (name: string) => void; refetch: () => Promise<void> }) {
+export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCreate: (c: NewClient) => Promise<AddResult>; onCancel?: () => void; onAdded?: (name: string) => void; refetch: () => Promise<void> }) {
+  // A client that was added without its colleague saved: after a refresh, those names must not be carried to the next client.
+  useState(() => {
+    if (readKept("client-unsaved", false)) for (const k of ["client-unsaved", "client-owner-name", "client-colleague-name", "client-colleague"]) dropKept(k)
+  })
   // DP-33: what was typed survives a refresh until the client is added or the form is dismissed.
   const [name, setName] = useKeptState("client-name", "")
   const [product, setProduct] = useKeptState<"firm" | "institution">("client-product", "firm")
   const [ownerEmail, setOwnerEmail] = useKeptState("client-owner", "")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  // DP-39: optional names, and one colleague from the firm.
+  const [ownerName, setOwnerName] = useKeptState("client-owner-name", "")
+  const [colleagueName, setColleagueName] = useKeptState("client-colleague-name", "")
+  const [colleagueEmail, setColleagueEmail] = useKeptState("client-colleague", "")
+
+  const [unsaved, setUnsaved] = useState<Exclude<AddResult, void> | null>(null)
+
+  function retryContacts() {
+    if (!unsaved) return
+    setError(null)
+    startTransition(async () => {
+      try {
+        await unsaved.retry({ ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleagueEmail.trim() })
+        setUnsaved(null)
+        forget()
+        await refetch()
+        onCancel?.()
+      } catch (err) {
+        setUnsaved({ ...unsaved, contactsError: err instanceof Error ? err.message : String(err) })
+      }
+    })
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (unsaved) {
+      retryContacts()
+      return
+    }
     if (!name.trim()) {
       setError("An organisation name is required")
       return
@@ -51,10 +87,34 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
       setError("That does not look like an email address — please fix it.")
       return
     }
+    const colleague = colleagueEmail.trim()
+    if (colleague && colleague.toLowerCase() === owner.toLowerCase()) {
+      setError("The colleague’s email is the same as the owner’s. Give your colleague’s own email, or leave it empty.")
+      return
+    }
+    if (!colleague && colleagueName.trim()) {
+      setError("Type your colleague’s email too, or leave the name empty.")
+      return
+    }
+    if (colleague && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(colleague)) {
+      setError("That does not look like an email address — please fix it.")
+      return
+    }
     startTransition(async () => {
       try {
         const added = name.trim()
-        await onCreate({ name: added, product, ownerEmail: owner })
+        const result = await onCreate({ name: added, product, ownerEmail: owner, ownerName: ownerName.trim(), colleagueName: colleagueName.trim(), colleagueEmail: colleague })
+        if (result) {
+          // The client exists: drop its own entries so it cannot be added twice, keep the names and the colleague.
+          setName("")
+          setOwnerEmail("")
+          for (const k of ["client-name", "client-owner"]) dropKept(k)
+          setUnsaved(result)
+          writeKept("client-unsaved", true)
+          onAdded?.(added)
+          await refetch()
+          return
+        }
         forget()
         onAdded?.(added)
         await refetch()
@@ -69,7 +129,10 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
     setName("")
     setProduct("firm")
     setOwnerEmail("")
-    for (const k of ["client-name", "client-product", "client-owner"]) dropKept(k)
+    setOwnerName("")
+    setColleagueName("")
+    setColleagueEmail("")
+    for (const k of ["client-name", "client-product", "client-owner", "client-owner-name", "client-colleague-name", "client-colleague", "client-unsaved"]) dropKept(k)
   }
 
   return (
@@ -94,10 +157,20 @@ export function AddClientForm({ onCreate, onCancel, onAdded, refetch }: { onCrea
         <input id="owner-email" name="owner-email" type="email" autoComplete="off" required value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} disabled={pending} placeholder="owner@client.example" style={input} />
         <div style={{ fontSize: 12.5, color: "var(--dpdp-ink3)", marginTop: 4 }}>They get the list you set up and a &ldquo;looks right — confirm&rdquo; screen on their first visit.</div>
       </div>
+      <details open={unsaved ? true : undefined}>
+        <summary style={{ fontSize: 13.5, color: "var(--dpdp-v)", cursor: "pointer" }}>Add names and a colleague from your firm (optional)</summary>
+        <div className="flex flex-col gap-2 mt-2">
+          <input type="text" aria-label="Owner’s name" maxLength={120} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} disabled={pending} placeholder="Owner’s name" style={input} />
+          <input type="text" aria-label="Colleague’s name" maxLength={120} value={colleagueName} onChange={(e) => setColleagueName(e.target.value)} disabled={pending} placeholder="Colleague’s name" style={input} />
+          <input type="email" aria-label="Colleague’s email" autoComplete="off" value={colleagueEmail} onChange={(e) => setColleagueEmail(e.target.value)} disabled={pending} placeholder="colleague@yourfirm.example" style={input} />
+        </div>
+      </details>
+      {unsaved && <p role="alert" style={{ fontSize: 13.5, color: "var(--dpdp-r)", margin: 0 }}>The client was added, but your colleague and the names were not saved. Check your colleague’s email and try again.</p>}
+      {unsaved && <GuidedError message={unsaved.contactsError} />}
       {error && <GuidedError message={error} />}
       <div className="flex gap-2.5 items-center flex-wrap">
         <button type="submit" disabled={pending} className="font-bold text-white" style={{ background: "var(--dpdp-v)", fontSize: 14, padding: "11px 18px", borderRadius: 12, opacity: pending ? 0.6 : 1 }}>
-          {pending ? "Adding…" : "Add a client"}
+          {unsaved ? "Try the colleague again" : pending ? "Adding…" : "Add a client"}
         </button>
         {onCancel && (
           <button type="button" disabled={pending} onClick={() => { forget(); onCancel() }} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "11px 10px", textDecoration: "underline" }}>
@@ -124,37 +197,6 @@ function ragFor(c: CaClient): Rag {
   return RAGS.amber
 }
 
-function Card({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-2xl border p-[14px_16px]" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
-      <span style={{ fontSize: 12.5, color: "var(--dpdp-ink3)" }}>{label}</span>
-      <b className="block mt-1" style={{ fontFamily: "Sora, sans-serif", fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" }}>{value}</b>
-      {note && <span style={{ fontSize: 12, color: "var(--dpdp-ink3)" }}>{note}</span>}
-    </div>
-  )
-}
-
-/** One look across every client: how many, how much is done, who needs attention. */
-function ClientsDashboard({ clients }: { clients: CaClient[] }) {
-  const done = clients.reduce((n, c) => n + c.done, 0)
-  const total = clients.reduce((n, c) => n + c.total, 0)
-  const pct = total ? Math.round((done / total) * 100) : 0
-  const signed = clients.filter((c) => c.whereItIs === "Signed off").length
-  const red = clients.filter((c) => ragFor(c).key === "red").length
-  const amber = clients.filter((c) => ragFor(c).key === "amber").length
-  return (
-    <section aria-labelledby="dash-h" className="mb-5">
-      <h2 id="dash-h" style={{ fontFamily: "Sora, sans-serif", fontSize: 20, fontWeight: 700, margin: "0 0 10px", color: "var(--dpdp-ink)" }}>All your clients at a glance</h2>
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-        <Card label="Clients" value={String(clients.length)} />
-        <Card label="Jobs done, all clients" value={`${pct}%`} note={`${done} of ${total} jobs`} />
-        <Card label="Signed off" value={String(signed)} note="files with the certificate ready" />
-        <Card label="Need attention" value={String(red)} note={`${amber} more need a push`} />
-      </div>
-    </section>
-  )
-}
-
 /** The path a professional follows for each client, in order, in plain words. */
 function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
   const steps: Array<{ title: string; text: string; done: boolean; action?: ReactNode }> = [
@@ -163,7 +205,7 @@ function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
     { title: "Pick their kind of business", text: "A company, an NGO or a school. The right DPDP job list is chosen for that kind.", done: clients.length > 0 },
     { title: "The job list is made for you", text: "Every DPDP job is opened at once, each with a date and the law it comes from.", done: clients.length > 0 },
     { title: "Give each job to a person", text: "The client's owner does this: after “Looks right — confirm” they see “Who looks after what?”.", done: clients.some((c) => c.done > 0) },
-    { title: "Track it, then sign off", text: "Watch the green, amber and red on this page. When every job is done, the file is signed off and the certificate is ready.", done: clients.some((c) => c.whereItIs === "Signed off") },
+    { title: "Track it, then sign off", text: "Watch the green, amber and red on this page. When every job is done, the file can be signed off and the report pack downloaded.", done: clients.some((c) => c.whereItIs === "Signed off") },
   ]
   return (
     <section aria-labelledby="howto-h" className="rounded-2xl border p-5 mb-5" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
@@ -185,14 +227,54 @@ function HowTo({ clients, onAdd }: { clients: CaClient[]; onAdd: () => void }) {
   )
 }
 
+/** DP-12: name the owner of a client the firm set up, or a different one, until somebody accepts. */
+function OwnerChange({ name, onSave }: { name: string; onSave: (email: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [email, setEmail] = useState("")
+  const [note, setNote] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  function save(e: FormEvent) {
+    e.preventDefault()
+    startTransition(async () => {
+      try {
+        await onSave(email.trim())
+        setOpen(false)
+        setEmail("")
+        setNote("Saved. Now send them the message.")
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : String(err))
+      }
+    })
+  }
+  const link = { background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline", padding: "4px 0" } as const
+  return (
+    <div className="mt-1.5">
+      {!open ? (
+        <button type="button" aria-label={`Add or change client owner for ${name}`} onClick={() => { setNote(null); setOpen(true) }} style={link}>Add or change client owner</button>
+      ) : (
+        <form onSubmit={save} noValidate className="flex gap-2 flex-wrap items-center">
+          <input type="email" aria-label={`New owner’s email for ${name}`} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} disabled={pending} placeholder="owner@client.example" style={{ ...input, width: 220, padding: "8px 10px" }} />
+          <button type="submit" disabled={pending} style={link}>Save</button>
+          <button type="button" disabled={pending} onClick={() => setOpen(false)} style={link}>Cancel</button>
+        </form>
+      )}
+      {note && <div role="status" style={{ fontSize: 12.5, color: "var(--dpdp-ink2)" }}>{note}</div>}
+    </div>
+  )
+}
+
 export function CaClients({
-  clients, onOpen, onCreate, onBack, refetch, loadRisks, onResend,
+  clients, onOpen, onCreate, onBack, refetch, loadRisks, loadAccount, onResend, onSetOwner, ownListPending,
 }: {
+  /** The firm has not made its own list yet. */
+  ownListPending?: boolean
+  loadAccount?: () => Promise<MyAccountPayload>
   onResend?: (orgId: string) => Promise<void>
+  onSetOwner?: (orgId: string, email: string) => Promise<void>
   loadRisks?: () => Promise<ClientRisk[]>
   clients: CaClient[]
   onOpen: (orgId: string) => void
-  onCreate: (c: NewClient) => Promise<void>
+  onCreate: (c: NewClient) => Promise<AddResult>
   onBack: () => void
   refetch: () => Promise<void>
 }) {
@@ -228,7 +310,7 @@ export function CaClients({
     <div className="dpdp-onepage">
       <div className="max-w-[900px] mx-auto px-5 py-6">
         <div className="flex justify-between items-end gap-3.5 flex-wrap mb-1.5">
-          <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 28, fontWeight: 700, margin: "0 0 6px", color: "var(--dpdp-ink)" }}>My CA clients</h1>
+          <h1 style={{ fontFamily: "Sora, sans-serif", fontSize: 28, fontWeight: 700, margin: "0 0 6px", color: "var(--dpdp-ink)" }}>My clients</h1>
           <button type="button" onClick={onBack} style={{ background: "transparent", color: "var(--dpdp-ink3)", fontSize: 13.5, padding: "6px 8px", textDecoration: "underline" }}>
             ← Back to my page
           </button>
@@ -236,14 +318,14 @@ export function CaClients({
         <p style={{ fontSize: 14.5, color: "var(--dpdp-ink2)", margin: "0 0 20px" }}>
           Every organisation that named you as their CA manager or CA partner.
         </p>
-        <FirmDashboard clients={clients} />
-        {clients.length > 0 && <ClientsDashboard clients={clients} />}
+        {clients.length === 0 && <JourneySteps current={3} skipped={ownListPending ? 2 : undefined} />}
+        {clients.length > 0 && <FirmDashboard clients={clients} />}
         <HowTo clients={clients} onAdd={startAdding} />
         {added && <ClientAdded name={added} onDone={() => setAdded(null)} />}
         {resendNote && <p role="status" style={{ fontSize: 13.5, color: "var(--dpdp-ink2)", margin: "0 0 10px" }}>{resendNote}</p>}
         {clients.length === 0 ? (
           <div className="rounded-2xl border p-6 text-center mb-4" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)", color: "var(--dpdp-ink3)" }}>
-            No client has named you yet.
+            No clients yet. Add your first one.
           </div>
         ) : (
           <div className="rounded-[22px] border overflow-auto mb-4" style={{ background: "var(--dpdp-card)", borderColor: "var(--dpdp-line)" }}>
@@ -265,10 +347,12 @@ export function CaClients({
                         <b style={{ fontFamily: "Sora, sans-serif", fontSize: 15, color: "var(--dpdp-ink)" }}>{c.org.name}</b>
                         <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{c.org.product === "institution" ? "School" : "Company or firm"}{c.setUpByMe ? " · you set it up" : ""}</div>
                         {c.ownerInviteState && <div style={{ fontSize: 12, color: "var(--dpdp-ink3)", marginTop: 2 }}>{`Owner invite: ${OWNER_INVITE_LABEL[c.ownerInviteState] ?? NOT_TOLD}`}</div>}
+                        {onSetOwner && c.setUpByMe && !c.ownerConfirmedAt && <OwnerChange name={c.org.name} onSave={async (email) => { await onSetOwner(c.org.id, email); await refetch() }} />}
                         {c.ownerInviteState && <div className="mt-1.5 flex gap-2 flex-wrap">
                           <CopyMessageButton name={c.org.name} />
                           {onResend && (c.ownerInviteState === "sent" || c.ownerInviteState === "failed") && <button type="button" onClick={() => void resend(c.org.id)} style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, textDecoration: "underline" }}>Send again</button>}
                         </div>}
+                        <div><CopySummaryButton name={c.org.name} done={c.done} total={c.total} signedOff={c.whereItIs === "Signed off"} /></div>
                       </td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}>{c.caSub === "partner" ? "CA partner" : "CA manager"}</td>
                       <td style={{ padding: 12, borderBottom: "1px solid var(--dpdp-line2)", fontSize: 13, color: "var(--dpdp-ink2)", whiteSpace: "nowrap" }}><div>{c.done} of {c.total} done ({pct}%)</div>
@@ -302,6 +386,8 @@ export function CaClients({
             + Add a client
           </button>
         )}
+        {/* Hidden, not removed, while one client is being added: the pasted rows and the result list are kept. */}
+        <div hidden={adding} style={{ display: adding ? "none" : "contents" }}><ImportClients loadAccount={loadAccount} existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} /></div>
       </div>
     </div>
   )

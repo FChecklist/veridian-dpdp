@@ -17,14 +17,14 @@
 
 # Framing and device access (2026-10-13): no page may be shown inside another site's frame, and
 # no page asks for the camera, microphone or location. Deliberately NOT a full script/style
-# Content-Security-Policy -- only the frame-ancestors directive -- so nothing the app loads can
-# break. _headers applies to static files only; the /ai/* Pages Function (the one that returns
+# Content-Security-Policy -- only frame-ancestors, base-uri and object-src -- so nothing the app
+# loads can break. _headers applies to static files only; the /ai/* Pages Function (the one that returns
 # pages) sends X-Frame-Options and Permissions-Policy itself (functions/ai/_proxy.ts).
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
-  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000
 

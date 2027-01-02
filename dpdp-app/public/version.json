@@ -1,7 +1,7 @@
 {
   "name": "VERIDIAN DPDP site",
-  "version": "0.6.2",
-  "released": "2026-12-28",
-  "change": "Release 0.6.2: public pages show the offline page when reloaded with no network; private pages send one Referrer-Policy.",
+  "version": "0.11.0",
+  "released": "2027-01-02",
+  "change": "Release 0.11.0: the firm that set a client up can give that client's jobs to people.",
   "changelog": "dpdp-app/CHANGELOG.md"
 }

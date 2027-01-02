@@ -44,6 +44,8 @@ export type AiCallAuditInput = {
   linkId: string | null
   guideHash?: string | null
   vendorRanges: VendorRanges
+  /** False when the request did not prove it came from our proxy: its forwarded address headers are then ignored. */
+  trustProxyHeaders?: boolean
 }
 
 export async function auditAiLinkCall(d: AiCallAuditInput): Promise<{ written: boolean; reason?: string }> {
@@ -69,7 +71,7 @@ export async function auditAiLinkCall(d: AiCallAuditInput): Promise<{ written: b
     details: { method: d.method, path: d.relativePath, status: d.status, route: d.routeKind, link_level: ctx.level ?? null },
     requestId: d.callId,
     aiCallId: d.callId,
-    net: netFromHeaders(d.headers),
+    net: netFromHeaders(d.headers, d.trustProxyHeaders ?? true),
     ai: { declared: readDeclaration(d.headers, d.url.searchParams), vendorRanges: d.vendorRanges },
     link: { id: d.linkId, tokenFp: ctx.tokenFp ?? null },
     guideHash: GUIDE_ROUTES.includes(d.routeKind) && d.status < 300 ? d.guideHash ?? null : null,

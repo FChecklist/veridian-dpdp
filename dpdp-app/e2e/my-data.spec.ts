@@ -6,6 +6,7 @@ test.describe("My data (sections 11, 12 and 14)", () => {
   test("see what is held, ask for a copy, refuse an empty correction, nominate and remove", async ({ page }) => {
     await page.goto("/app/?mock=owner-live")
     await expect(page.getByText("Signed in as")).toBeVisible({ timeout: 10_000 })
+    await page.getByText("Menu", { exact: true }).click()
     await page.getByRole("button", { name: "My data" }).click()
     const panel = page.getByRole("dialog", { name: "Your data and rights" })
     await expect(panel.getByRole("heading", { name: "What we hold" })).toBeVisible()

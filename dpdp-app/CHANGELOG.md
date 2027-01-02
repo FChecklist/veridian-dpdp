@@ -2,7 +2,52 @@
 
 Newest first. One entry per release: version, release date, then what / why / where / how / logic / input / output / tests.
 
-## Unreleased (30 Dec 2026): DPDP P0 items DP-01 to DP-05 and DP-33
+## 0.11.0 - released 2 Jan 2027 (MINOR): the firm that set a client up can give jobs (PR 125, DP-20)
+
+- What: the firm recorded as having set a client up can give that client's jobs to people, not only the client's owner. History names it "The accountant partner".
+- Why: DP-20; owner decision of 2 Jan 2027.
+- Where: `dpdp-app` and database change 0813 (one function, `dpdp_assign_person`), applied to the DPDP project on 2 Jan 2027 before the app. Reversal file in `db/pending-migrations/down/`. No Edge Function deploy, no e-mail setting or price change.
+- Tests: CI on the audited head 6cff2d3 (includes the database job) and on merged main. The live function body was compared with the file. Signed-in screens not tried on the live site.
+
+## 0.10.1 - released 2 Jan 2027 (PATCH): folded reading panels and five small screen fixes (PRs 137, 138)
+
+- What: on the signed-in page, "Where things stand", Data map, own history, audit log, DPDP policy and History sit folded under one line, "Summary, records and history" (the choice is kept on the device; `#audit-log` and `#my-history` open it). A firm that pressed "Later" sees no tick beside "Your list"; the header Menu closes after a choice; opening "Add a client" keeps the bulk-add result list; a semicolon sheet with a comma in a client name splits correctly; a long or unknown mobile number is not cut or shown as another code.
+- Why: DP-15 and the notes of the audit of PRs 123 to 129.
+- Where: `dpdp-app` only. No database change, no Edge Function deploy, no e-mail or price change.
+- Tests: CI on both audited heads and on merged main. Signed-in screens not tried on the live site.
+
+## 0.10.0 - released 31 Dec 2026 (MINOR): fixes for open minor audit findings (PR 133)
+
+- The waiting-for-approval screen also shows at later sign-ins (database 0816). A refused invite code shows the server's sentence; with no answer the code is kept.
+- Consent answers can no longer be changed or removed by the app roles (database 0814). Log rows for unknown link tokens are capped (database 0815).
+- Caps on the failed sign-in report; the AI link service believes forwarded address headers only with the shared proxy secret. Adds base-uri and object-src to the header policy.
+- Edge Functions deployed: dpdp-audit and dpdp-ai-link. The first dpdp-ai-link build lacked an import and was rolled back; the fixed build (PR 135) was deployed later the same day. No secret or e-mail switch changed.
+
+## 0.9.0 - released 31 Dec 2026 (MINOR): mobile number boxes and the bulk-add billing note
+
+- Sign-up and "Complete your profile": "Phone" is now a country code list and a number box. The code is pre-selected from the visitor's country (Cloudflare's same-site trace page, not stored), else +91. It is saved as one line, so saved numbers keep working.
+- The bulk-add panel on "My clients" says which clients are billed to the firm, according to the firm's plan. Clients are never billed. No price change.
+- No database change. No Edge Function deploy. The invitation e-mail stays off.
+
+## 0.8.0 - released 31 Dec 2026 (MINOR): DPDP part of P2 and firm start
+
+- A firm can add many clients from a pasted sheet or CSV, up to 100 at a time; each row is checked first.
+- A firm's sign-up, own-list and first-client screens show the same three numbered steps; finished set-up cards stay folded above the open one.
+- "Copy weekly summary" on each client row (counts only; nothing is sent) and "Save as PDF" on the evidence pack.
+- "Give a job to someone" lists people already named, and "Me" fills your own address.
+- "Sales Partner" and "My data" sit under one "Menu" when signed in; optional sign-up boxes sit below the terms tick; "Share VERIDIAN" opens the phone's share sheet.
+- The weekly e-mail can put a person's own jobs first, but this is switched off and its server function is not deployed: the e-mail is unchanged.
+- No database change. The invitation e-mail stays off.
+
+## 0.7.0 - released 31 Dec 2026 (MINOR): DPDP P1 and part of P2
+
+- One price sentence on the firm, sign-up and sign-in screens; sign-in says clients and staff pay nothing.
+- A firm can add or change a client's owner until one accepts, and name a colleague on "Add a client" (database changes 0811, 0812).
+- Set-up ends with "Check your answers"; the classify form asks one question at a time.
+- One column on a phone; a new firm can add a client first; the public "Payment test" link is removed.
+- The invitation e-mail stays off.
+
+## 0.6.3 - released 30 Dec 2026 (PATCH): DPDP P0 items DP-01 to DP-05 and DP-33
 
 
 - "Become a partner firm" opens the firm page; Sales Partner is its own small link.
@@ -16,7 +61,7 @@ Newest first. One entry per release: version, release date, then what / why / wh
 - Legal pages say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal. Wording only; no price, setting, database or behaviour change.
 - The public client page no longer shows a draft banner.
 
-## 0.6.2 - not released yet (PATCH) (28 Dec 2026)
+## 0.6.2 - released 28 Dec 2026 (PATCH)
 
 - Fixed: reloading a public page with no network now shows the existing offline page. It showed the browser's `ERR_FAILED` because the kept copy of `/offline.html` had come through a redirect. Not deployed yet.
 - Also covers DPD-16 (PR #106), already deployed: private pages now get only `Referrer-Policy: no-referrer`.

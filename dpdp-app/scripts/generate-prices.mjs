@@ -23,7 +23,7 @@ const pack = rupees(P.packPricePaise)
 const year = rupees(P.firmYearlyPaise)
 const extra = rupees(P.firmExtraClientYearlyPaise)
 
-export const FIRM_HERO = `Start free and build your list. ${pack} for your first ${months} (up to ${P.packMaxClients} clients), then ${year} a year with ${P.firmIncludedClients} clients included and ${extra} a year for each further client.`
+export const FIRM_HERO = `Free for 30 days. Then ${pack} for your first ${months} (up to ${P.packMaxClients} clients), then ${year} a year with ${P.firmIncludedClients} clients included and ${extra} a year for each further client.`
 export const ORGANISATION_HERO = `Start free and build your list. Your CA / CS / auditor / lawyer firm opens your account, and you pay nothing.`
 
 const BLOCKS = {

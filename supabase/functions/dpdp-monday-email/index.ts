@@ -476,7 +476,7 @@ async function deliverDigests(sb: SupabaseClient, digests: Digest[], dryRun: boo
       discover,
       aiChanges: only?.changes,
       aiChangeIds: only?.ids,
-      render: (links) => renderDigest({ ...digest, ...(noticeDue.has(digest.membershipId) ? { noticeDue: true } : {}), ...(aiChangesOnly ? { aiChangesOnly: true } : {}) }, links, aiChangesOnly ? "monday_digest" : kind),
+      render: (links) => renderDigest({ ...digest, ...(env("MONDAY_JOBS_FIRST") === "on" ? { jobsFirst: true } : {}), ...(noticeDue.has(digest.membershipId) ? { noticeDue: true } : {}), ...(aiChangesOnly ? { aiChangesOnly: true } : {}) }, links, aiChangesOnly ? "monday_digest" : kind),
     }, dryRun, summary)
   }
 }

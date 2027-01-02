@@ -110,3 +110,11 @@ describe("the checks a form makes before it asks", () => {
     expect(requiredTodayWarning(row({ lawCodes: ["a:§29"] }))).not.toBeNull()
   })
 })
+
+// DP-20: the firm that set the organisation up may give jobs; it gets no other owner action.
+test("the firm that set a client up is offered Give to someone", () => {
+  expect(availableActions(row(), { ...viewer("ca"), setUpByMe: true })).toEqual(["note", "assign"])
+  expect(availableActions(row({ isGroup: true, by: "All staff" }), { ...viewer("ca"), setUpByMe: true })).toEqual(["note"])
+  expect(availableActions(row({ yes: true }), { ...viewer("ca"), setUpByMe: true })).toEqual(["note"])
+  expect(availableActions(row(), viewer("ca"))).toEqual(["note"])
+})

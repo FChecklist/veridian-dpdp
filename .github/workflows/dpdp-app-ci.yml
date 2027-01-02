@@ -87,6 +87,15 @@ jobs:
       - run: bun run lint
       - run: bun test
 
+      # Type check of every Edge Function entry file, with the runtime that runs them. The app's own type check does not
+      # read these files, and the tests import only their helper files, so a missing import reached the live project once.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Edge Function type check
+        working-directory: .
+        run: deno check --no-lock supabase/functions/*/index.ts
+
       # The function tests (inbound mail, sign-in mail and others). No network, no e-mail is sent.
       - name: Edge Function tests
         working-directory: .

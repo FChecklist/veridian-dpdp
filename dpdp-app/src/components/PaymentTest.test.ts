@@ -12,8 +12,8 @@ describe("/paytest/", () => {
     expect(read("paytest/index.html")).toContain('content="noindex, nofollow"')
     expect([...PUBLIC_PAGES.map((p) => p.path), ...PRIVATE_PAGES.map((p) => p.prefix)]).not.toContain("/paytest/")
   })
-  test("the footer link is there while the test is on", () => {
-    expect(read("index.html")).toContain('<a href="/paytest/">Payment test</a>')
+  test("no public footer links to it (DP-18)", () => {
+    expect(read("index.html")).not.toContain('href="/paytest/"')
   })
   test("the platform owner's panel inside the app links to it", () => {
     const panel = read("src/components/OwnerPaymentAdmin.tsx")

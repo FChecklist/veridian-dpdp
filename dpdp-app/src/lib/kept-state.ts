@@ -39,6 +39,36 @@ export function dropAllKept(): void {
   }
 }
 
+export function dropKeptStarting(start: string): void {
+  try {
+    for (const k of Object.keys(window.sessionStorage)) if (k.startsWith(PREFIX + start)) window.sessionStorage.removeItem(k)
+  } catch {
+    // nothing to drop
+  }
+}
+
+/** Call with whoever is signed in, before their screens open: what another person typed in this tab is dropped. */
+export function keptBelongsTo(email: string): void {
+  const who = email.trim().toLowerCase()
+  if (readKept("whose", "") === who) return
+  dropAllKept()
+  writeKept("whose", who)
+}
+
+// DP-05: "Who looks after what?" is still owed after the tab is closed, so this one mark is kept on the device (no typed text in it).
+const OWED = "dpdp-owed:"
+export function isOwed(key: string): boolean {
+  try { return window.localStorage.getItem(OWED + key) === "1" } catch { return false }
+}
+export function setOwed(key: string, owed: boolean): void {
+  try {
+    if (owed) window.localStorage.setItem(OWED + key, "1")
+    else window.localStorage.removeItem(OWED + key)
+  } catch {
+    // storage blocked: the screen is shown once, as before
+  }
+}
+
 export function useKeptState<T>(key: string, fallback: T) {
   const [value, setValue] = useState<T>(() => readKept(key, fallback))
   useEffect(() => { writeKept(key, value) }, [key, value])
