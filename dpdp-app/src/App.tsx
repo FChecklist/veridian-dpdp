@@ -526,7 +526,7 @@ function Page({
   const [myDataOpen, setMyDataOpen] = useState(false)
   const [savedNote, setSavedNote] = useState<string | null>(null)
   const { org, viewer: v, rows } = page
-  const viewer = viewerContext(v)
+  const viewer = { ...viewerContext(v), setUpByMe: clients.some((c) => c.org.id === org.id && c.setUpByMe) }
   const createClient = async (c: NewClient): Promise<AddResult> => {
     const made = await createClientOrg(client, c.name, c.product, c.ownerEmail)
     const save = (k: ClientContacts) => setClientContacts(client, made.orgId, k)

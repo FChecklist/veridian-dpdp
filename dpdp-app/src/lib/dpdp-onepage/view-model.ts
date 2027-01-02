@@ -47,6 +47,8 @@ export type ViewerContext = {
   kind: RoleKind
   me: string // the viewer's own email (or group label for a group answer)
   caSub?: "partner" | "manager" | "staff"
+  /** DP-20: true when this viewer is the firm that set the organisation up. */
+  setUpByMe?: boolean
 }
 
 export const PARTS: Array<{ n: number; name: string; color: string }> = [
