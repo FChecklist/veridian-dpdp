@@ -101,7 +101,7 @@ export const ENDPOINTS: ReadonlyArray<Endpoint> = [
     summary: "The append-only change log for this view, newest first.",
     query: [{ name: "page, per_page", meaning: "pagination (default per_page 100, max 500)" }],
     formats: ["json", "md"],
-    returns: "{ items: [{ id, kind, summary, detail, actorLabel, occurredAt }], page, perPage, total, pages }",
+    returns: "{ items: [{ id, kind, summary, detail, actorLabel, doneBy, jobId, jobName, jobState, occurredAt }], page, perPage, total, pages }",
     example: "GET /history",
   },
   {

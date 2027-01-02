@@ -429,7 +429,7 @@ export function maskPersonal(text: string, keepEmail: string): string {
   return maskPhoneNumbers(emails)
 }
 
-export type HistoryEntry = { id: string; kind: string; summary: string; detail: string | null; actorLabel: string; occurredAt: string }
+export type HistoryEntry = { id: string; kind: string; summary: string; detail: string | null; actorLabel: string; occurredAt: string; doneBy?: string; jobId?: string | null; jobName?: string | null; jobState?: "open" | "closed" | "not applicable" | null }
 
 export function renderHistoryMarkdown(page: Page<HistoryEntry>, orgName: string): string {
   const lines = [`# History at ${oneLine(orgName, 80)}`, "", `${page.total} entr${page.total === 1 ? "y" : "ies"} · page ${page.page} of ${page.pages} · newest first`, ""]
