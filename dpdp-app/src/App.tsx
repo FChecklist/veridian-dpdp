@@ -498,6 +498,11 @@ function Session({ client, landing, initialDraft, initialUndo }: { client: DpdpC
   )
 }
 
+/** A choice from the header menu closes it, so it does not stay open over what was chosen. */
+function closeMenu(from: HTMLElement) {
+  from.closest("details")?.removeAttribute("open")
+}
+
 function Page({
   client, page, clients, refetch, email, onSignOut, view, onView, onOpenOrg, draft, onDraftDone, undo, onUndoDone, onOpenPartner, copyInfo, onMarkYes,
 }: {
@@ -571,7 +576,7 @@ function Page({
   } else if (viewer.kind !== "owner" && v.saidNotMeAt && rows.some((r) => r.by === v.email && !r.na)) {
     body = <NotMeWaiting orgName={org.name} />
   } else if (view === "clients") {
-    body = <CaClients loadRisks={loadRisks} loadAccount={loadAccount} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} />
+    body = <CaClients loadRisks={loadRisks} loadAccount={loadAccount} clients={clients} onOpen={(id) => void onOpenOrg(id)} onCreate={createClient} onBack={() => onView("page")} refetch={refetch} onResend={(id) => resendOwnerInvite(client, id)} onSetOwner={(id, email) => setClientOwner(client, id, email)} ownListPending={viewer.kind === "owner" && !v.firstVisitSeenAt} />
   } else {
     body = (
       <>
@@ -628,10 +633,10 @@ function Page({
         <details style={{ position: "relative" }}>
           <summary className="font-semibold rounded-lg cursor-pointer" style={{ background: "var(--dpdp-vL)", color: "var(--dpdp-v)", fontSize: 12.5, padding: "5px 10px" }}>Menu</summary>
           <div className="flex flex-col items-start gap-2 rounded-xl border p-3" style={{ position: "absolute", right: 0, zIndex: 30, minWidth: 180, background: "#fff", borderColor: "var(--dpdp-line)" }}>
-            <button type="button" onClick={onOpenPartner} className="font-semibold" style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, padding: "4px 0" }}>
+            <button type="button" onClick={(e) => { closeMenu(e.currentTarget); onOpenPartner() }} className="font-semibold" style={{ background: "transparent", color: "var(--dpdp-v)", fontSize: 13, padding: "4px 0" }}>
               🤝 Sales Partner
             </button>
-            <button type="button" onClick={() => setMyDataOpen(true)} style={{ background: "transparent", color: "var(--dpdp-ink2)", textDecoration: "underline", padding: "4px 0" }}>My data</button>
+            <button type="button" onClick={(e) => { closeMenu(e.currentTarget); setMyDataOpen(true) }} style={{ background: "transparent", color: "var(--dpdp-ink2)", textDecoration: "underline", padding: "4px 0" }}>My data</button>
           </div>
         </details>
         {email && <span>Signed in as <b>{email}</b></span>}

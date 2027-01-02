@@ -9,7 +9,15 @@ export const IMPORT_MAX = 100
 
 /** Splits one line on tabs (a paste from a sheet), else on commas or semicolons; quoted cells may hold the separator. */
 function cells(line: string): string[] {
-  const sep = line.includes("\t") ? "\t" : line.includes(",") ? "," : ";"
+  if (line.includes("\t")) return split(line, "\t")
+  // A semicolon sheet may have a comma inside a name, so the separator that puts the address in the second cell wins.
+  // Not when the first cell already holds an address: that is a comma sheet with two addresses in one cell, which is refused.
+  const semi = split(line, ";")
+  const isSemi = (semi[1] ?? "").includes("@") && !semi[0].split(",").some((v) => EMAIL.test(v.trim()))
+  return isSemi || !line.includes(",") ? semi : split(line, ",")
+}
+
+function split(line: string, sep: string): string[] {
   const out: string[] = []
   let cell = ""
   let quoted = false

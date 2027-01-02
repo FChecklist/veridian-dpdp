@@ -264,8 +264,10 @@ function OwnerChange({ name, onSave }: { name: string; onSave: (email: string) =
 }
 
 export function CaClients({
-  clients, onOpen, onCreate, onBack, refetch, loadRisks, loadAccount, onResend, onSetOwner,
+  clients, onOpen, onCreate, onBack, refetch, loadRisks, loadAccount, onResend, onSetOwner, ownListPending,
 }: {
+  /** The firm has not made its own list yet. */
+  ownListPending?: boolean
   loadAccount?: () => Promise<MyAccountPayload>
   onResend?: (orgId: string) => Promise<void>
   onSetOwner?: (orgId: string, email: string) => Promise<void>
@@ -316,7 +318,7 @@ export function CaClients({
         <p style={{ fontSize: 14.5, color: "var(--dpdp-ink2)", margin: "0 0 20px" }}>
           Every organisation that named you as their CA manager or CA partner.
         </p>
-        {clients.length === 0 && <JourneySteps current={3} />}
+        {clients.length === 0 && <JourneySteps current={3} skipped={ownListPending ? 2 : undefined} />}
         {clients.length > 0 && <FirmDashboard clients={clients} />}
         <HowTo clients={clients} onAdd={startAdding} />
         {added && <ClientAdded name={added} onDone={() => setAdded(null)} />}
@@ -384,7 +386,8 @@ export function CaClients({
             + Add a client
           </button>
         )}
-        {!adding && <ImportClients loadAccount={loadAccount} existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} />}
+        {/* Hidden, not removed, while one client is being added: the pasted rows and the result list are kept. */}
+        <div hidden={adding} style={{ display: adding ? "none" : "contents" }}><ImportClients loadAccount={loadAccount} existing={clients.map((c) => c.org.name)} onCreate={onCreate} refetch={refetch} /></div>
       </div>
     </div>
   )

@@ -19,7 +19,7 @@ test("saved numbers come back into the two boxes and join to the same line", () 
 
 test("a pasted full number keeps every digit", () => {
   const pasted = "+91 98765 43210"
-  expect(pasted.length).toBeLessThanOrEqual(LINE_MAX) // the box limit is LINE_MAX, so the paste is not cut
+  expect(pasted.length).toBeLessThanOrEqual(LINE_MAX) // it fits what the database keeps
   expect(typeNumber(openBoxes(""), "91", pasted).line).toBe(pasted)
   // Spaces that would push the line past the database's 20 characters are dropped, not digits.
   expect(joinPhone("971", "50 123 45 67 89 01")).toBe("+971 5012345678901")
@@ -43,4 +43,12 @@ test("a number saved without a code, edited from abroad, gets no code until one 
 test("the longest line from the longest code still fits", () => {
   const longest = Math.max(...DIAL_CODES.map(([, d]) => d.length))
   expect(joinPhone("9".repeat(longest), "1".repeat(14)).length).toBeLessThanOrEqual(LINE_MAX)
+})
+
+test("a typed code that is not in the list shows no code, and the number is saved as typed", () => {
+  const typed = typeNumber(openBoxes(""), "91", "+355 69 123 4567")
+  expect(shownCode(typed.boxes, "91")).toBe("")
+  expect(typed.line).toBe("+355 69 123 4567")
+  // Deleting it brings the chosen code back.
+  expect(shownCode(typeNumber(typed.boxes, "91", "98765").boxes, "91")).toBe("91")
 })
