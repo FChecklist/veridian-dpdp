@@ -55,3 +55,15 @@ test("a semicolon sheet with a comma in the client name is split on the semicolo
   const [row] = parseClientSheet("Mehta, Sons and Co;owner@client.example;Asha Mehta")
   expect([row.name, row.ownerEmail, row.problem]).toEqual(["Mehta, Sons and Co", "owner@client.example", null])
 })
+
+test("a comma sheet with two addresses in the e-mail cell is refused", () => {
+  for (const line of ["Acme,a@x.example;b@y.example", "Acme,a@x.example;b@y.example,Asha"]) {
+    const [row] = parseClientSheet(line)
+    expect([row.name, row.problem]).toEqual(["Acme", "The owner’s email is missing or wrong"])
+  }
+})
+
+test("an @ that is not an address does not turn a semicolon sheet into a comma sheet", () => {
+  const [row] = parseClientSheet("Cafe @ Home, Ltd;owner@client.example")
+  expect([row.name, row.ownerEmail, row.problem]).toEqual(["Cafe @ Home, Ltd", "owner@client.example", null])
+})

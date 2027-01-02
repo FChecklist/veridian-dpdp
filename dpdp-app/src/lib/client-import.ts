@@ -11,8 +11,10 @@ export const IMPORT_MAX = 100
 function cells(line: string): string[] {
   if (line.includes("\t")) return split(line, "\t")
   // A semicolon sheet may have a comma inside a name, so the separator that puts the address in the second cell wins.
+  // Not when the first cell already holds an address: that is a comma sheet with two addresses in one cell, which is refused.
   const semi = split(line, ";")
-  return (semi[1] ?? "").includes("@") || !line.includes(",") ? semi : split(line, ",")
+  const isSemi = (semi[1] ?? "").includes("@") && !semi[0].split(",").some((v) => EMAIL.test(v.trim()))
+  return isSemi || !line.includes(",") ? semi : split(line, ",")
 }
 
 function split(line: string, sep: string): string[] {

@@ -11,7 +11,7 @@ export const DIAL_CODES: Array<[string, string]> = [
 export const DEFAULT_CODE = "91"
 /** The database keeps at most 20 characters. */
 export const LINE_MAX = 20
-/** The number box takes more, so a pasted number with many spaces or brackets is not cut; joinPhone drops them. A line still too long is refused by the database, not shortened. */
+/** The number box takes more, so a pasted number with many spaces or brackets is not cut; joinPhone drops them. A line still too long is not refused or shortened: the database leaves it out of the saved profile and saves the rest. */
 export const INPUT_MAX = 32
 
 export function codeForCountry(country: string | null | undefined): string {
