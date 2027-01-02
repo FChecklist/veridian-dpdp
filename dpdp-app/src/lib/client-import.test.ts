@@ -50,3 +50,8 @@ test("account not read: both rules are stated and nothing is counted", () => {
   expect(note).toContain("yearly plan includes 20 clients")
   expect(note).not.toContain("With these")
 })
+
+test("a semicolon sheet with a comma in the client name is split on the semicolons", () => {
+  const [row] = parseClientSheet("Mehta, Sons and Co;owner@client.example;Asha Mehta")
+  expect([row.name, row.ownerEmail, row.problem]).toEqual(["Mehta, Sons and Co", "owner@client.example", null])
+})

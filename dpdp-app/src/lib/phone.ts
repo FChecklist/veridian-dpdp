@@ -9,8 +9,10 @@ export const DIAL_CODES: Array<[string, string]> = [
 ]
 
 export const DEFAULT_CODE = "91"
-/** The database keeps at most 20 characters, so the number box takes a whole pasted number with its code and spaces. */
+/** The database keeps at most 20 characters. */
 export const LINE_MAX = 20
+/** The number box takes more, so a pasted number with many spaces or brackets is not cut; joinPhone drops them. A line still too long is refused by the database, not shortened. */
+export const INPUT_MAX = 32
 
 export function codeForCountry(country: string | null | undefined): string {
   return DIAL_CODES.find(([c]) => c === country)?.[1] ?? DEFAULT_CODE
@@ -47,10 +49,12 @@ export function openBoxes(saved: string): PhoneBoxes {
   return { chosen: code ?? (number ? "" : null), number }
 }
 
-export const shownCode = (boxes: PhoneBoxes, guess: string): string => boxes.chosen ?? guess
+/** A number typed with its own "+" and a code that is not in the list shows no code, because none of the list is what gets saved. */
+export const shownCode = (boxes: PhoneBoxes, guess: string): string => (boxes.number.trim().startsWith("+") && !splitPhone(boxes.number).code ? "" : boxes.chosen ?? guess)
 
 /** Typing fixes the code on screen at that moment, so a country answer that arrives later cannot make the list differ from what is saved. */
 export function typeNumber(boxes: PhoneBoxes, guess: string, number: string): { boxes: PhoneBoxes; line: string } {
-  const code = shownCode(boxes, guess)
+  // The code that stays chosen is kept even while the typed text starts with "+".
+  const code = boxes.chosen ?? guess
   return { boxes: { chosen: code, number }, line: joinPhone(code, number) }
 }
